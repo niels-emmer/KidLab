@@ -1,0 +1,162 @@
+# Invariants
+
+Numbered, testable rules. Each states the rule, why it exists, and where it lives.
+A change that violates one is a bug even if tests are green. Treat the "Where"
+column as the place to check first.
+
+**Scope:** every rule applies to `apps/api` and `apps/web` unless stated.
+
+---
+
+### INV-1 — API response shapes are stable
+
+- **Rule.** Project files are always `{ html, css, js }`. A mentor reply is always
+  `{ reply, provider: "llm"|"offline", usage: { used, limit, remaining }, logId }`.
+  Agent responses are discriminated on `stage`: `{stage:"plan", plan, questions}`,
+  `{stage:"diff", diffs}`, `{stage:"test", tests, passed}`. Errors are always
+  `{ error: { code, message } }`.
+- **Why.** The web client types (`apps/web/src/lib/api.ts`) and any `curl` consumer
+  depend on it. Silent shape drift shows up as a blank screen, not a type error.
+- **Where.** `apps/api/src/lib/validate.ts` (`filesSchema`), `apps/api/src/routes/mentor.ts`,
+  `apps/api/src/routes/agent.ts`, `apps/api/src/lib/http.ts` (`fail`).
+
+### INV-2 — Parent routes require `X-Parent-Pin`
+
+- **Rule.** `GET/PUT /api/parent/settings`, `GET /api/mentor/logs`, and
+  `POST/PUT/DELETE /api/lessons` return 401 unless the request carries a valid
+  `X-Parent-Pin` header. The PIN is compared against a salted scrypt hash in
+  `settings.parent_pin`; the raw PIN never touches disk or logs.
+- **Why.** Profile/project routes are open by design (kids share a device); the parent
+  surface is the only place settings and logs can be changed or read.
+- **Where.** `apps/api/src/lib/http.ts` (`requireParent`, `isParent`),
+  `apps/api/src/lib/pin.ts`, `apps/api/src/lib/store.ts` (`verifyParentPin`).
+
+### INV-3 — The sandbox iframe is `sandbox="allow-scripts"` only
+
+- **Rule.** The preview iframe uses exactly `sandbox="allow-scripts"`. Never add
+  `allow-same-origin`, `allow-top-navigation`, `allow-popups`, or `allow-forms`.
+  The preview document carries exactly this CSP meta tag:
+
+  ```
+  default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:;
+  ```
+
+  Console output reaches the parent only through `postMessage` sent *from* the
+  iframe; the parent accepts a message only when `event.source === iframe.contentWindow`.
+- **Why.** `allow-same-origin` combined with `allow-scripts` lets the frame reach the
+  parent origin and defeats the sandbox. The CSP blocks network egress from child code.
+- **Where.** `apps/web/src/components/SandboxPreview.tsx` (`buildSrcdoc`,
+  `CONSOLE_BRIDGE`, the `handleMessage` source check).
+
+### INV-4 — The server runner spawns without a shell
+
+- **Rule.** `POST /api/run` uses `child_process.spawn` with an argument array, never
+  `sh -c` / `exec`. JS runs with `--max-old-space-size=64`, wall-clock timeout
+  **3000 ms** (`SANDBOX_TIMEOUT_MS`), `SIGKILL` on timeout, `env: {}`, a throwaway
+  `mkdtemp` working directory deleted afterwards, and only `pipe` stdio. Python runs
+  behind a prelude that blocks `open`, `os`, `socket`, `subprocess`, `importlib`, and
+  similar, with a best-effort `RLIMIT_AS` of 128 MB.
+- **Why.** A shell would re-introduce quoting/injection and inherit environment
+  secrets. Empty env + temp cwd means user code can neither read config nor persist.
+- **Where.** `apps/api/src/lib/sandbox.ts` (`runCode`, `JS_HARNESS`, `PY_PRELUDE`),
+  `apps/api/src/env.ts` (`sandboxTimeoutMs`, `sandboxMaxMemoryMb`).
+
+### INV-5 — Never mount the Docker socket
+
+- **Rule.** No `docker.sock` volume, no `--privileged`, no added capabilities in
+  `docker/docker-compose.yml` or the Dockerfile.
+- **Why.** The runner is a teaching sandbox, not a security boundary. A socket mount
+  converts a soft sandbox into host root.
+- **Where.** `docker/docker-compose.yml`, `docker/Dockerfile`, `README.md`.
+
+### INV-6 — Data lives under `DATA_DIR`, seed is idempotent
+
+- **Rule.** SQLite is `${DATA_DIR}/kidlab.sqlite`; media is `${DATA_DIR}/media`.
+  Schema bootstraps with `CREATE TABLE IF NOT EXISTS` DDL on every boot. Seed runs
+  once behind the sentinel `settings.seeded_v1` and every insert also uses
+  `ON CONFLICT DO NOTHING`.
+- **Why.** Re-running the container must never duplicate lessons or wipe profiles.
+- **Where.** `apps/api/src/env.ts` (`paths`), `apps/api/src/db/ddl.ts`,
+  `apps/api/src/db/seed.ts` (`SEED_SENTINEL`).
+
+### INV-7 — Zero telemetry, zero external assets
+
+- **Rule.** No analytics, no error reporting service, no external fonts, no CDN
+  scripts or styles. The only permitted runtime egress is `${LLM_BASE_URL}/chat/completions`
+  when `LLM_API_KEY` and `LLM_MODEL` are set. YouTube embeds are opt-in via lesson
+  `videoUrl` (privacy-enhanced `youtube-nocookie.com` domain), not a platform default.
+- **Why.** The product promise is "nothing leaves the house". A single font link
+  breaks it and leaks the family's IP to a third party.
+- **Where.** `apps/web/index.html` (system font stack via Tailwind `fontFamily`),
+  `apps/web/src/index.css`, `apps/api/src/lib/mentor.ts` (`callLlm`),
+  `apps/api/src/env.ts` (`llmConfigured`).
+
+### INV-8 — The daily AI cap is enforced server-side; offline mentor always works
+
+- **Rule.** Each profile has `daily_ai_limit` (default 50). Before a real LLM call,
+  the server checks today's count and returns 429 `{"error":{"code":"ai_limit"}}` when
+  exhausted. Offline (rule-based) hints are never capped and never increment usage.
+  Only a successful LLM reply increments `ai_usage`.
+- **Why.** A client-side cap is advisory; the cost boundary must be server-side. Kids
+  must never be locked out of the *learning* experience, only the paid one.
+- **Where.** `apps/api/src/routes/mentor.ts`, `apps/api/src/lib/store.ts`
+  (`getUsageCount`, `incrementUsage`, `dayKey`).
+
+### INV-9 — Timestamps are ISO 8601 on the wire, epoch ms in the DB
+
+- **Rule.** All `createdAt`/`updatedAt` columns are `INTEGER` epoch milliseconds.
+  Every route serialises them with `toIso()` before sending. The client parses with
+  `new Date(iso)`.
+- **Why.** Mixing units produces "1970" dates or `NaN` relative times. The DB integer
+  keeps sorting/`busy_timeout` cheap.
+- **Where.** `apps/api/src/lib/http.ts` (`toIso`), `apps/api/src/routes/*` (`toProfile`,
+  `toProject`, `toLesson`), `apps/api/src/db/schema.ts`.
+
+### INV-10 — Lockfiles are authoritative; `npm ci` must pass
+
+- **Rule.** Each app commits `package-lock.json`; `npm ci` in `apps/api` and `apps/web`
+  must succeed from a clean `node_modules`. Both `.npmrc` files set `package-lock=true`
+  so a machine-level `package-lock=false` cannot silently stop lockfile updates.
+- **Why.** The Dockerfile builds with `npm ci || npm install`; a drifted lockfile makes
+  image builds non-reproducible and is the usual cause of "works on my machine".
+- **Where.** `apps/api/package-lock.json`, `apps/web/package-lock.json`,
+  `apps/api/.npmrc`, `apps/web/.npmrc`, `docker/Dockerfile`.
+
+### INV-11 — UI is kid-safe by construction
+
+- **Rule.** No ads, no upsells, no dark patterns, no infinite scroll, no autoplay
+  sound, no streak/guilt mechanics. Interactive targets are at least 48×48 px in
+  Explorer mode (44 px absolute floor). Colour is never the only signal. Both light and
+  dark themes must meet WCAG 2.2 AA for body text.
+- **Why.** Children cannot distinguish ads from content and cannot be expected to
+  resist manipulative defaults. Large targets accommodate developing motor control.
+- **Where.** `apps/web/src/components/ui/button.tsx` (`size: kid`), `apps/web/src/index.css`
+  (`touch-target`), `docs/UI-SPEC.md` §11.
+
+### INV-12 — Explorer adaptation is a first-class mode
+
+- **Rule.** An `explorer`-tier profile gets larger controls, icon+label navigation,
+  one decision per screen, and the guided `ExplorerBuilder` block editor. Builder mode
+  exposes the full code editor. Neither tier may lose functionality the other has.
+- **Why.** The youngest users may not read fluently or type quickly; a wall of code is
+  a hard stop. Tier is a presentation adaptation, not a permission system.
+- **Where.** `apps/web/src/contexts/ProfileProvider.tsx` (`big`, `isExplorer`),
+  `apps/web/src/components/ExplorerBuilder.tsx`,
+  `apps/web/src/pages/StudioEditor.tsx` (`MODES`).
+
+### INV-13 — `/api/*` and `/media/*` are never shadowed by the SPA fallback
+
+- **Rule.** The static handler serves `apps/web/dist` at `/`; the not-found handler
+  returns a JSON 404 for `/api` and `/media` and `index.html` for everything else.
+- **Why.** Without the guard, a typo'd API path returns HTML and the client's
+  `JSON.parse` throws an opaque error.
+- **Where.** `apps/api/src/index.ts` (`setNotFoundHandler`, `resolveWebDist`).
+
+### INV-14 — Media access is confined to `${DATA_DIR}/media`
+
+- **Rule.** `/media/*` resolves the request path against `paths.media` and rejects with
+  403 any absolute path that is not inside it. Range requests are validated
+  (`bytes=a-b`, suffix ranges) and answered 206 with `Content-Range`; invalid ranges are
+  416.
+- **Why.** Raw path joining enables `../` traversal out of the media directory.
+- **Where.** `apps/api/src/lib/media.ts` (`serveMedia`).

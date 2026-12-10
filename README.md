@@ -25,6 +25,24 @@ never dump the full answer. Parents gate settings behind a PIN.
 
 ---
 
+## Documentation
+
+Start with **[AGENTS.md](AGENTS.md)** — the operating manual: commands, the
+definition of done, and file ownership for parallel work.
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — module map, DB schema, API routes,
+  startup/seed, Docker and volume layout.
+- [docs/INVARIANTS.md](docs/INVARIANTS.md) — numbered, testable rules (sandbox, runner,
+  contract shapes, data locations) with where each lives in code.
+- [docs/DEBUGGING.md](docs/DEBUGGING.md) — symptom → cause → command → fix.
+- [docs/SECURITY.md](docs/SECURITY.md) — trust boundaries, threats, mitigations, and
+  honest residual risks.
+- [docs/UI-SPEC.md](docs/UI-SPEC.md) — kid-friendly UI refresh spec (tokens, components,
+  page-by-page redesign, accessibility, guardrails).
+- [docs/decisions/](docs/decisions/) — short ADRs for the load-bearing choices.
+
+---
+
 ## Quick start (Docker)
 
 ```bash

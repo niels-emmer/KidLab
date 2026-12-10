@@ -1,0 +1,137 @@
+# Security
+
+KidLab runs on a trusted home network and is explicitly **not** hardened for
+untrusted internet exposure. This document is honest about what is defended and what
+is not. Read the residual risks before granting access beyond your LAN.
+
+## Trust boundaries
+
+```
+┌──────────────────────────── host / LAN ─────────────────────────────┐
+│  browser (child)                                                     │
+│    │ 1. untrusted child code: HTML/CSS/JS typed by a kid             │
+│    ▼                                                                 │
+│  iframe  sandbox=allow-scripts, opaque origin, CSP default-src none  │
+│    │ 2. console text via postMessage (source-checked)               │
+│    ▼                                                                 │
+│  SPA  ── /api ──────────────▶ Fastify                               │
+│                                 │ 3. parent PIN (X-Parent-Pin)        │
+│                                 │ 4. child code #2: /api/run child    │
+│                                 ▼    process (empty env, temp cwd)   │
+│                              SQLite + media  (DATA_DIR)              │
+└─────────────────────────────────────────────────────────────────────┘
+                                     │ 5. optional LLM egress
+                                     ▼   ${LLM_BASE_URL}/chat/completions
+                              operator-chosen provider
+```
+
+1. **Child code (client).** The preview iframe is the primary boundary.
+2. **Child code (server).** `/api/run` executes arbitrary JS/Python in a child process.
+3. **Parent PIN.** The only authentication in the system.
+4. **LLM egress.** Optional, operator-configured; child code + console are sent.
+5. **Media.** Served from a confined directory.
+
+## Threats and mitigations
+
+### T1 — Sandbox escape via the preview iframe
+
+**Mitigation.** `sandbox="allow-scripts"` only; no `allow-same-origin`, so the frame
+has an opaque origin and cannot read the parent DOM, storage, or cookies. The srcdoc
+CSP is `default-src 'none'` with inline script/style only, so child code cannot fetch
+remote resources, `eval` is not needed, and `img-src` is limited to `data:`/`blob:`.
+
+**Residual.** `allow-scripts` without `allow-same-origin` is the correct pairing, but
+a browser engine bug could still escape. The frame can `postMessage` with `*` target
+origin; the parent only accepts messages whose `event.source` is the iframe window, but
+a sibling frame with the same source-window identity is out of scope here because there
+is exactly one preview frame.
+
+### T2 — SSRF through `LLM_BASE_URL`
+
+**Mitigation.** The URL is read from server env only; no request field can influence
+it. The only outbound request is `POST {base}/chat/completions` with a fixed path,
+20 s timeout (`AbortSignal.timeout(20_000)`), and `max_tokens: 500`.
+
+**Residual.** The operator can point it at any host the container can reach (including
+`169.254.169.254` or internal services). That is an operator decision, not a child
+action. Do not expose a settings UI that writes `LLM_BASE_URL`.
+
+### T3 — Prompt injection from child code
+
+**Mitigation.** The mentor is a *hint* surface, not an executor: its output is Markdown
+rendered by `react-markdown` with raw HTML disabled (no `rehype-raw`), so model output
+cannot inject scripts. The system prompt forbids full solutions and tells the model to
+redirect unsafe/off-topic requests to a parent.
+
+**Residual.** A model can still emit misleading or unsafe prose; that is inherent to
+LLMs. Offline mode is deterministic and cannot be injected in the same way. Never wire
+mentor output into `dangerouslySetInnerHTML`, and never let a model call tools.
+
+### T4 — PIN brute force
+
+**Mitigation.** PINs are salted `scrypt` hashes compared with `timingSafeEqual`
+(`apps/api/src/lib/pin.ts`). The PIN is never logged. Login is `POST /api/parent/login`.
+
+**Residual.** There is **no rate limit and no lockout** on `/api/parent/login`. A
+4-digit PIN has 10 000 possibilities, so a LAN attacker can brute force it. The
+`@fastify/rate-limit` plugin is registered but the login route does not opt in.
+
+**Recommended fix (not yet implemented).** Add
+`{ config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }` to the login route and
+consider a longer PIN (`parentLoginSchema` already allows up to 200 chars).
+
+### T5 — Path traversal on `/media/*`
+
+**Mitigation.** The request path is `decodeURIComponent`-ed, leading slashes stripped,
+resolved against `paths.media`, and rejected with 403 unless the absolute path equals
+the media dir or starts with `media + path.sep` (`apps/api/src/lib/media.ts`). Range
+headers are parsed with a strict regex and bounds-checked (416 otherwise).
+
+**Residual.** Encoded `%2e%2e` is decoded before the check, so it is covered. Symlinks
+inside `media/` that point outside are followed by `fs.statSync`/`createReadStream` —
+only relevant if an operator plants one.
+
+### T6 — Dependency supply chain
+
+**Mitigation.** Two committed lockfiles, `npm ci` (or `npm ci || npm install` in the
+image), `.npmrc` pinning `package-lock=true`, and `npm audit` clean at the time of the
+last commit (`c87c2a4 fix(deps): clear all npm advisories`). No postinstall-running
+runtime dependencies beyond `better-sqlite3`'s native build.
+
+**Residual.** `allowScripts` in both `package.json` files is permissive for
+`better-sqlite3`, `esbuild`, `fsevents`. A compromised transitive package is still
+possible; re-run `npm audit` before publishing images.
+
+### T7 — Data exfiltration from child code
+
+**Mitigation.** The iframe cannot reach the network (CSP `default-src 'none'`). The
+server runner spawns with `env: {}` (no API keys, no `LLM_API_KEY`), a throwaway cwd,
+and no inherited file descriptors. The JS harness nulls `fetch`, `WebSocket`,
+`XMLHttpRequest`, and `process.getBuiltinModule`; Python blocks `os`, `socket`,
+`subprocess`, `urllib`, `http`, `ctypes`, `importlib`, `pathlib`, and friends.
+
+**Residual — read this.** The runner is a *teaching* sandbox, **not a security
+boundary**. Node has no seccomp/namespace isolation here, and Python's import guard is a
+denylist that can be bypassed with dynamic imports or engine features. A determined
+program may read files the `node` user can read, including `DATA_DIR/kidlab.sqlite`, and
+may reach the network via a language runtime path not covered by the prelude (DNS
+resolution is not blocked at the OS level; there is no network namespace). There is no
+container-per-run. Mitigate by trusting the people at the keyboard and by not exposing
+the service.
+
+## Non-negotiables
+
+- Never mount `/var/run/docker.sock`; never run privileged (`INV-5`).
+- Never add `allow-same-origin` to the preview iframe (`INV-3`).
+- Never spawn through a shell (`INV-4`).
+- Never log request bodies, PINs, or `LLM_API_KEY` (`logger: false` in `index.ts`).
+- Keep the 2 MB body limit and per-route rate limits on `/api/run` and `/api/mentor`.
+- Keep the app on a trusted network; put it behind a reverse proxy with auth if it
+  must be reachable, and keep `NODE_ENV=production` so CORS is disabled.
+
+## Reporting
+
+This is a family project, not a commercial product. If you find a vulnerability,
+open a private issue or contact the maintainer directly rather than publishing it.
+Include the route, a minimal reproduction, and whether it requires the parent PIN.
+Do not test against someone else's deployment.
