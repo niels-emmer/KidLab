@@ -64,7 +64,11 @@ A change is done only when all of these pass:
    ```bash
    DATA_DIR=$(mktemp -d) PORT=3100 NODE_ENV=production node apps/api/dist/index.js
    curl -fsS localhost:3100/api/health          # {"status":"ok",...}
-   curl -fsS localhost:3100/api/profiles        # 2 seeded profiles
+   curl -fsS localhost:3100/api/config          # needsSetup:true on a fresh DB
+   # create the parent account, then use the session cookie:
+   curl -fsS -c /tmp/kidlab.jar -X POST localhost:3100/api/setup \
+     -H 'Content-Type: application/json' -d '{"parentPassword":"blue-frog-jumps"}'
+   curl -fsS -b /tmp/kidlab.jar localhost:3100/api/profiles        # []
    curl -fsS 'localhost:3100/api/lessons?tier=explorer' | head -c 300
    curl -fsS 'localhost:3100/api/challenges?tier=builder' | head -c 300
    ```

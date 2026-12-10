@@ -856,7 +856,9 @@ Non-negotiable. A design that violates one is rejected regardless of aesthetics.
 - **No external trackers, pixels, fonts, or CDNs.** (INV-7.)
 - **No dark patterns:** no pre-checked consent, no confusing double-negative buttons, no
   disguised close, no "are you sure" loops that trap.
-- **No forced sign-up, email, or personal data.** Profiles are local names and emoji.
+- **No forced email or personal data.** Kids join by invite with a username and
+  password; email is optional and only used for invites and self-service reset.
+  Profiles remain local names and emoji.
 - **No leaderboards or public comparison.** Progress is private to the family.
 - **No infinite notifications.** Toasts are transient and capped at 4.
 - **No shrinking the sandbox for convenience.** Safety beats polish (INV-3, INV-5).

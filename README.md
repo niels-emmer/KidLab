@@ -66,10 +66,10 @@ docker compose -f docker/docker-compose.yml up --build
 
 Open **http://localhost:3000**.
 
-`docker/.env.example` sets `SEED_DEMO_PROFILES=true`, so the first open shows the
-Alex/Sam demo profiles. For a real family install, set it to `false` and the
-first-run wizard appears instead: create a parent PIN, add 1–4 kids, and you land
-on Home.
+`docker/.env.example` leaves `SEED_DEMO_PROFILES=false`, so the first open shows
+the first-run wizard: create the `parent` account with a password, then invite each
+kid (by code or email). Set `SEED_DEMO_PROFILES=true` only for a throwaway demo,
+which seeds `parent`, `alex`, and `sam` with the password `demo1234`.
 
 The image builds `apps/web`, builds `apps/api`, prunes dev dependencies, installs
 `python3` in the runtime, and runs as the non-root `node` user. The healthcheck
@@ -121,8 +121,15 @@ routes), and never intercepts `/api/*`.
 | `LLM_BASE_URL` | *(empty)* | OpenAI-compatible base, e.g. `http://127.0.0.1:11434/v1` |
 | `LLM_API_KEY` | *(empty)* | API key. **Required** for LLM mode (dummy value for Ollama) |
 | `LLM_MODEL` | *(empty)* | Model id, e.g. `llama3.1` or `gpt-4o-mini` |
-| `PARENT_PIN` | *(empty)* | First-boot parent PIN. Empty → a random 6-digit PIN printed once in production, or `1234` in development. Stored salted-hashed |
-| `SEED_DEMO_PROFILES` | `false` (prod) / `true` (dev) | Seed the Alex/Sam demo profiles and skip the first-run wizard |
+| `APP_URL` | *(empty)* | Public base URL used in invite/reset links, e.g. `https://kidlab.example.org` |
+| `SESSION_TTL_DAYS` | `30` | Rolling session-cookie lifetime |
+| `COOKIE_SECURE` | `false` | Force the `Secure` cookie flag (auto-on when `APP_URL` is https) |
+| `SMTP_HOST` | *(empty)* | SMTP server; empty with `SMTP_FROM` disables email |
+| `SMTP_PORT` | `587` | SMTP port (`465` implies implicit TLS) |
+| `SMTP_SECURE` | `false` | Implicit TLS (also forced for port 465) |
+| `SMTP_USER` / `SMTP_PASS` | *(empty)* | SMTP credentials (omit for an open relay) |
+| `SMTP_FROM` | *(empty)* | From address, e.g. `KidLab <kidlab@example.org>` |
+| `SEED_DEMO_PROFILES` | `false` (prod) / `true` (dev) | Seed demo accounts `parent`/`alex`/`sam` (password `demo1234`) and skip setup |
 | `WEB_ORIGIN` | `http://localhost:5173` | Allowed CORS origin in dev |
 | `RATE_LIMIT_RUN_MAX` | `60` | `/api/run` requests per minute |
 | `RATE_LIMIT_MENTOR_MAX` | `30` | `/api/mentor` requests per minute |
@@ -177,53 +184,44 @@ the default limit in the parent settings.
 
 ---
 
-## First run, onboarding & parent PIN
+## First run, logins & invites
 
-A fresh database starts in one of two ways:
+KidLab is multi-user and invite-only. Every learner and the single parent account
+log in at `/` with a username and password.
 
-- **Demo mode** — `SEED_DEMO_PROFILES=true` (the docker example sets this), or any
-  non-production install with the flag unset. Alex and Sam exist and setup is
-  already complete, so `/` shows the profile picker.
-- **Real install** — `SEED_DEMO_PROFILES=false` in production. No profiles exist;
-  `GET /api/config` returns `needsSetup: true` and `/` shows a three-step wizard
-  (parent PIN → add kids → summary). `POST /api/setup` creates the PIN and 1–4
-  profiles atomically, then answers `409 already_setup` forever after.
+- **Fresh real install** — `SEED_DEMO_PROFILES=false`. `GET /api/config` returns
+  `needsSetup: true` and `/` shows the first-run wizard. It creates the one parent
+  account (username `parent`) with a password; kids then join by invite.
+- **Demo mode** — `SEED_DEMO_PROFILES=true` (dev/demo only). `parent`, `alex`, and
+  `sam` exist with the password `demo1234`, and setup is already complete.
+- **Legacy upgrade** — an install that has profiles and the old parent PIN but no
+  accounts returns `needsMigration: true`. `/` asks for the old PIN once and a new
+  parent password, then shows a one-time claim code per existing child so they can
+  pick a username/password without losing their work.
 
-Existing databases migrate silently: if `setup_complete` is missing but profiles
-and a parent PIN exist, boot marks setup complete. Only a genuinely fresh,
-non-demo database gets the wizard. Demo profiles are never deleted from an
-existing database.
+Passwords are salted `scrypt` hashes. The policy is at least 8 characters, not a
+common password, not the name/username/email, and not a simple repeat or sequence;
+the UI teaches it with live, kid-level feedback. Sessions are httpOnly cookies
+(30-day rolling). Logout ends one session; a password reset ends them all. Login
+locks for 15 minutes after 5 failures per username+IP.
 
-The parent PIN is read **once, on first boot**, and stored only as a salted
-`scrypt` hash (`settings.parent_pin`) — the raw PIN never touches disk. Boot
-chooses it as follows:
+### Invites
 
-| Situation | Effective PIN |
-| --- | --- |
-| `PARENT_PIN` set | that value |
-| unset, `NODE_ENV=production` | a random 6-digit PIN, printed once to the log |
-| unset, non-production | `1234` (dev convenience; setup still applies on a fresh non-demo database) |
+**Grown-ups → Invites** creates a single-use code (7 days) and optionally emails it
+when SMTP is configured. The recipient opens `/join/<code>` (or types the code),
+picks a username and password, and gets a fresh profile — or claims an existing
+profile during the legacy upgrade. Unused invites can be revoked there too.
 
-The generated production PIN is printed exactly once, on the first boot only:
+### Password reset
 
-```
-FIRST-BOOT PARENT PIN: 482913 — change it in Grown-ups → Settings
-```
+**Forgot your password?** on the login screen emails a one-hour, single-use link to
+the account's registered address, with the same response whether or not the account
+exists. Accounts without an email can have a password set by the parent in
+**Grown-ups → Kids**.
 
-Only its hash is stored, so it cannot be recovered later — save it. A production
-install that still verifies as `1234` logs a `SECURITY WARNING` on every boot.
-
-Parent routes require the header `X-Parent-Pin: <pin>`. Change the PIN in
-**Grown-ups → Settings → Change parent PIN** (`PUT /api/parent/pin`); it verifies
-the current PIN, re-hashes the new one, and the browser updates its cached PIN.
-`GET /api/parent/settings` reports `pinIsDefault: true` while the stored PIN still
-verifies as `1234`, and the dashboard shows a dismissible banner that links to
-the form.
-
-Changing `PARENT_PIN` or `SEED_DEMO_PROFILES` later does **not** rewrite an
-existing database. To start over, stop the app and delete `DATA_DIR/kidlab.sqlite`
-(this also resets profiles, projects, and lessons to the seed state). See
-`docs/DEBUGGING.md` §16 for the forget-the-PIN recovery path.
+Changing `SEED_DEMO_PROFILES` later does **not** rewrite an existing database. To
+start over, stop the app and delete `DATA_DIR/kidlab.sqlite` (this resets profiles,
+projects, lessons, and accounts). See `docs/DEBUGGING.md`.
 
 ---
 
@@ -258,28 +256,45 @@ All responses are JSON under `/api`. Errors are `{"error":{"code","message"}}`.
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/api/health` | `{status,uptime,version}` |
-| GET | `/api/config` | LLM status, defaults, templates, media, `needsSetup` |
-| GET | `/api/profiles` | Profiles with `aiUsedToday` |
-| POST/PATCH/DELETE | `/api/profiles[/:id]` | Profile CRUD |
-| GET | `/api/profiles/:id/projects` | Project summaries |
-| GET/POST/PUT/DELETE | `/api/projects[/:id]` | Projects; PUT auto-snapshots (≤1/min) |
+| GET | `/api/config` | LLM/email status, defaults, templates, media, `needsSetup`, `needsMigration` |
+| POST | `/api/auth/login` | `{username,password}` → sets the session cookie |
+| POST | `/api/auth/logout` | Clears the session |
+| GET | `/api/auth/me` | `{account, profile}` for the session |
+| POST | `/api/auth/password/check` | Live policy check `{password, username?, name?, email?}` |
+| POST | `/api/auth/password/change` | `{currentPassword,newPassword}` |
+| POST | `/api/auth/password/reset-request` | `{username}`; always generic |
+| POST | `/api/auth/password/reset` | `{token,newPassword}`; ends all sessions |
+| POST | `/api/setup` | One-time `{parentPassword}`; `409 already_setup` after |
+| POST | `/api/setup/migrate` | Legacy upgrade `{pin,parentPassword}` → claim codes |
+| POST/GET | `/api/invites` | **Parent**: create `{name,avatar,tier,email?}` / list |
+| DELETE | `/api/invites/:id` | **Parent**: revoke an unused invite |
+| GET | `/api/invites/:code` | Public preview of a live invite |
+| POST | `/api/invites/:code/accept` | Public: `{username,password}` joins/claims |
+| GET | `/api/profiles` | **Parent**: profiles plus login status |
+| POST/PATCH/DELETE | `/api/profiles[/:id]` | **Parent**: profile CRUD |
+| POST | `/api/parent/profiles/:id/claim` | **Parent**: new claim code for a passwordless profile |
+| POST | `/api/parent/accounts/:id/password` | **Parent**: set a kid's password |
+| GET | `/api/profiles/:id/projects` | Own profile (parent: any) |
+| GET/POST/PUT/DELETE | `/api/projects[/:id]` | Session-scoped; PUT auto-snapshots (≤1/min) |
 | GET/POST | `/api/projects/:id/versions` | Version history / manual snapshot |
 | POST | `/api/projects/:id/versions/:versionId/restore` | Restore a version |
+| GET/POST | `/api/progress` | Own progress; check passes record challenges |
+| POST | `/api/progress/import` | One-time localStorage import |
 | GET | `/api/lessons[/:slug]` | `?tier=explorer\|builder` |
 | POST/PUT/DELETE | `/api/lessons[/:id]` | **Parent** |
-| GET | `/api/challenges[/:slug]` | `?tier=explorer\|builder` |
+| GET | `/api/challenges[/:slug]` | `?tier=`; list includes `completed` |
 | POST | `/api/challenges/:slug/simulate` | Rule-world trace for the live preview |
-| POST | `/api/challenges/:slug/check` | Deterministic server-side grading |
-| POST | `/api/run` | Sandboxed JS/Python; rate limited |
-| POST | `/api/mentor` | Offline or LLM mentor; daily cap |
+| POST | `/api/challenges/:slug/check` | Session; deterministic grading + progress |
+| POST | `/api/run` | Session; sandboxed JS/Python; rate limited |
+| POST | `/api/mentor` | Session; offline or LLM mentor; daily cap |
 | GET | `/api/mentor/logs?profileId=` | **Parent** |
-| POST | `/api/agent` | `plan` / `diff` / `test` stages |
-| POST | `/api/setup` | One-time first-run setup `{parentPin, children}`; `409 already_setup` after |
-| POST | `/api/parent/login` | `{pin} -> {ok}` |
-| PUT | `/api/parent/pin` | **Parent**; change PIN `{currentPin, newPin}` |
-| GET/PUT | `/api/parent/settings` | **Parent**; includes `pinIsDefault` |
+| POST | `/api/agent` | Session; `plan` / `diff` / `test` stages |
+| GET/PUT | `/api/parent/settings` | **Parent**: AI limit, LLM/SMTP status |
 
-**Parent** routes require `X-Parent-Pin`. Challenges come in three kinds:
+**Parent** routes require the `parent` session. Anonymous and kid requests that
+touch another profile are refused (401/403).
+
+Challenges come in three kinds:
 
 - `code` — an editor + preview, graded by `includes`, `notIncludes`, `regex`,
   `jsEval` (Node `vm` + stub DOM) and `custom` checkers. All deterministic and

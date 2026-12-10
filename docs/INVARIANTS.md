@@ -20,23 +20,24 @@ column as the place to check first.
 - **Where.** `apps/api/src/lib/validate.ts` (`filesSchema`), `apps/api/src/routes/mentor.ts`,
   `apps/api/src/routes/agent.ts`, `apps/api/src/lib/http.ts` (`fail`).
 
-### INV-2 — Parent routes require `X-Parent-Pin`
+### INV-2 — Identity is a session; parent routes require the parent role
 
-- **Rule.** `GET/PUT /api/parent/settings`, `PUT /api/parent/pin`,
-  `GET /api/mentor/logs`, and `POST/PUT/DELETE /api/lessons` return 401 unless the
-  request carries a valid `X-Parent-Pin` header. The PIN is compared against a
-  salted scrypt hash in `settings.parent_pin`; the raw PIN never touches disk or
-  logs. `PUT /api/parent/pin` verifies `currentPin`, re-hashes `newPin`, and
-  answers `401 {"error":{"code":"bad_pin"}}` on a wrong current PIN. The PIN is
-  chosen once at first boot; production has **no implicit `1234`** — it generates
-  a random 6-digit PIN and prints it exactly once, or uses `PARENT_PIN`. The only
-  other permitted plaintext copy is a generated PIN on that single log line.
-- **Why.** Profile/project routes are open by design (kids share a device); the parent
-  surface is the only place settings and logs can be changed or read. A known
-  default PIN would make that surface public on every fresh deployment.
-- **Where.** `apps/api/src/lib/http.ts` (`requireParent`, `isParent`),
-  `apps/api/src/lib/pin.ts`, `apps/api/src/lib/store.ts` (`verifyParentPin`,
-  `isSetupComplete`), `apps/api/src/routes/parent.ts`, `apps/api/src/db/seed.ts`.
+- **Rule.** Every non-public route requires a valid `kidlab_session` cookie resolved
+  through the `sessions` table (`resolveSession`). Parent-only routes
+  (`GET /api/profiles`, profile writes, invites, kid-password set, mentor logs,
+  lesson writes, parent settings) require `account.role === 'parent'`. A kid request
+  may only act on its own linked `profile_id`; a body/param `profileId` that differs
+  is `403`. Public allowlist: `GET /api/health`, `GET /api/config`, lesson and
+  challenge reads, challenge simulate, auth login/logout/password reset, invite
+  preview/accept, media, and `POST /api/setup[/migrate]` (only before a parent
+  exists). Session tokens are random, stored only as SHA-256 hashes, and sent in an
+  `HttpOnly`, `SameSite=Lax` cookie (`Secure` on HTTPS).
+- **Why.** Profile selection is no longer an identity, and an open API let any device
+  on the network read or change any learner's work. The parent surface must be
+  provably the parent, not a guessable header.
+- **Where.** `apps/api/src/lib/http.ts` (`requireSession`, `requireParentSession`,
+  `requireProfileAccess`), `apps/api/src/lib/session.ts`, and every route module.
+  `lib/pin.ts` remains only for the one-time legacy migration.
 
 ### INV-3 — The sandbox iframe is `sandbox="allow-scripts"` only
 
@@ -96,14 +97,19 @@ column as the place to check first.
 ### INV-7 — Zero telemetry, zero external assets
 
 - **Rule.** No analytics, no error reporting service, no external fonts, no CDN
-  scripts or styles. The only permitted runtime egress is `${LLM_BASE_URL}/chat/completions`
-  when `LLM_API_KEY` and `LLM_MODEL` are set. YouTube embeds are opt-in via lesson
-  `videoUrl` (privacy-enhanced `youtube-nocookie.com` domain), not a platform default.
-- **Why.** The product promise is "nothing leaves the house". A single font link
-  breaks it and leaks the family's IP to a third party.
+  scripts or styles. The only permitted runtime egress is (a)
+  `${LLM_BASE_URL}/chat/completions` when `LLM_API_KEY` and `LLM_MODEL` are set and
+  (b) SMTP to the operator-configured `SMTP_HOST` when `SMTP_HOST` and `SMTP_FROM`
+  are set. Both are opt-in and blank by default. YouTube embeds are opt-in via
+  lesson `videoUrl` (privacy-enhanced `youtube-nocookie.com` domain), not a
+  platform default.
+- **Why.** The product promise is "nothing leaves the house" unless the operator
+  deliberately connects a service. A single font link breaks it and leaks the
+  family's IP to a third party.
 - **Where.** `apps/web/index.html` (system font stack via Tailwind `fontFamily`),
   `apps/web/src/index.css`, `apps/api/src/lib/mentor.ts` (`callLlm`),
-  `apps/api/src/env.ts` (`llmConfigured`).
+  `apps/api/src/lib/mailer.ts` (`sendMail`), `apps/api/src/env.ts`
+  (`llmConfigured`, `mailerConfigured`).
 
 ### INV-8 — The daily AI cap is enforced server-side; offline mentor always works
 
@@ -175,20 +181,39 @@ column as the place to check first.
 - **Why.** Raw path joining enables `../` traversal out of the media directory.
 - **Where.** `apps/api/src/lib/media.ts` (`serveMedia`).
 
-### INV-15 — First-run setup is an atomic, one-way sentinel
+### INV-15 — Onboarding is derived from the parent account, not a client flag
 
-- **Rule.** `settings.setup_complete` gates first-run onboarding. `GET /api/config`
-  exposes `needsSetup = !has(setup_complete)`; when true the web app shows the
-  wizard, never an empty/broken profile grid. `POST /api/setup` is the only path
-  that creates a fresh install's PIN and profiles, and it must, in a single SQLite
-  transaction with a re-check under the lock: hash the PIN, replace/create 1–4
-  profiles, and set the sentinel. After it completes, every call returns
-  `409 {"error":{"code":"already_setup"}}`. Demo seeding (`SEED_DEMO_PROFILES`)
-  sets the sentinel itself. Boot sets it for a legacy database that already has
-  profiles **and** a `parent_pin`; never for a genuinely fresh database.
+- **Rule.** The existence of a `role = 'parent'` account is the source of truth.
+  `GET /api/config` reports `needsSetup = no parent && no legacy PIN` and
+  `needsMigration = no parent && a legacy parent PIN exists`. The web app shows the
+  matching screen, never an empty profile grid. `POST /api/setup` creates the
+  single `parent` account (username `parent`) and marks `setup_complete`; after it
+  succeeds, further calls return `409 already_setup`. `POST /api/setup/migrate`
+  verifies the old PIN once, creates the parent account, and issues a one-time
+  claim invite for every passwordless profile. Demo seeding creates linked demo
+  accounts and marks setup complete. A genuinely fresh database has no profiles
+  and no parent account.
 - **Why.** A half-applied setup, a double-submit, or an upgrade showing a wizard
-  over a working family install are data-loss and confusion bugs. Demo data must
-  never be part of a real install by default.
-- **Where.** `apps/api/src/routes/setup.ts`, `apps/api/src/db/seed.ts`,
-  `apps/api/src/lib/store.ts` (`isSetupComplete`, `markSetupComplete`),
-  `apps/api/src/routes/config.ts`, `apps/web/src/components/SetupWizard.tsx`.
+  over a working family install are data-loss and confusion bugs. A legacy
+  passwordless profile must never become a login without the family proving control
+  of the old PIN.
+- **Where.** `apps/api/src/lib/onboarding.ts`, `apps/api/src/routes/setup.ts`,
+  `apps/api/src/db/seed.ts`, `apps/api/src/routes/config.ts`,
+  `apps/web/src/components/SetupWizard.tsx`, `apps/web/src/pages/Migration.tsx`.
+
+### INV-16 — Accounts, passwords, and sessions
+
+- **Rule.** Passwords are salted `scrypt` hashes and never stored or logged in
+  plaintext. A password is accepted only when it passes every rule in
+  `lib/password.ts` (≥8 chars, not common, not personal, no trivial repeats or
+  sequences). Session tokens are 32 random bytes; the DB stores only their SHA-256.
+  A reset invalidates every session for that account; an in-session change keeps
+  the current one. Invites and reset tokens are single-use, expiring, and stored
+  only as hashes. Login is rate-limited and locks after 5 failures per username+IP
+  for 15 minutes. Reset requests always answer the same way.
+- **Why.** This is the trust boundary for a self-hosted service that people reach
+  from outside the house. Guessing, replay, and account enumeration are the
+  realistic attacks, not exotic ones.
+- **Where.** `apps/api/src/lib/password.ts`, `apps/api/src/lib/session.ts`,
+  `apps/api/src/routes/auth.ts`, `apps/api/src/routes/invites.ts`,
+  `apps/api/src/routes/setup.ts`.

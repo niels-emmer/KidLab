@@ -231,22 +231,22 @@ rm -rf ./data && npm --prefix apps/api run dev
 explicit re-seed for the new content. Never silently delete a family's projects in
 production; document the migration instead.
 
-## 13. Parent area returns 401
+## 13. Logged-out / 401 or "Only a grown-up can do that"
 
-**Cause.** Missing/invalid `X-Parent-Pin`, or the browser's `sessionStorage` PIN no
-longer matches the stored hash (PIN was reset on the server).
+**Cause.** No valid `kidlab_session` cookie, an expired session, a password reset
+(which ends every session), or a kid account calling a parent route.
 
 **Check.**
 
 ```bash
-curl -s -H 'X-Parent-Pin: 1234' localhost:3000/api/parent/settings
+curl -s -i localhost:3000/api/auth/me           # 200 with a session, 401 without
+curl -s -i -X POST localhost:3000/api/auth/login \
+  -H 'Content-Type: application/json' -d '{"username":"parent","password":"…"}'
 ```
 
-**Fix.** A fresh development/demo DB uses `1234`; production generates a random
-6-digit PIN printed once at first boot (`PARENT_PIN` set up front overrides both).
-The hash is written once; changing the env var later does not rewrite it. Change it
-in Grown-ups → Settings, or see §16 to reset a forgotten PIN. In the UI, "Lock"
-clears the cached PIN.
+**Fix.** Log in again. A parent action from a kid account is a deliberate `403`
+(`parent_only`); log out and log in as `parent` for admin work. If the parent
+password is forgotten, see §16.
 
 ## 14. Runner timeout / non-zero exit codes
 
@@ -276,33 +276,56 @@ something bypassed it.
 
 **Fix.** Keep `files` (editor state) and `previewFiles` (iframe input) separate.
 
-## 16. Forgot the parent PIN / missed the generated first-boot PIN
+## 16. Forgotten parent password / locked-out parent
 
-**Cause.** The PIN is stored only as a salted `scrypt` hash (`settings.parent_pin`),
-so there is nothing to read back. In production with no `PARENT_PIN`, a random
-6-digit PIN is printed **once** on the first boot and never again.
+**Cause.** Passwords are stored only as salted `scrypt` hashes, so nothing can be
+read back. A login also locks for 15 minutes after 5 failures.
 
-**Check.** Look for the one-time line in the retained startup logs:
+**Check.** Confirm the account exists and the hash is present (this cannot reveal
+the password):
 
 ```bash
-docker compose -f docker/docker-compose.yml logs kidlab | grep 'FIRST-BOOT PARENT PIN'
-# local/prod: the terminal scrollback or journald from the first run
-sqlite3 "${DATA_DIR:-./data}/kidlab.sqlite" "select key from settings where key='parent_pin';"
+sqlite3 "${DATA_DIR:-./data}/kidlab.sqlite" \
+  "select username, role from accounts; select at, success from login_attempts order by at desc limit 5;"
 ```
 
-The `sqlite3` query proves a hash exists; it cannot reveal the PIN. If the log line
-was never captured, the generated PIN is unrecoverable — that is the point of
-hashing it.
+**Fix (wait or reset).**
 
-**Fix (reset).** There is no documented way to recover a lost PIN; reset instead:
+1. Wait out the lockout window (15 minutes) and try again.
+2. If the password is truly lost, there is no recovery — that is the point of
+   hashing. On a real install, stop KidLab, back up
+   `${DATA_DIR:-./data}/kidlab.sqlite`, move it aside, and restart. A fresh database
+   shows the setup wizard; existing learners' work is in the backup, not the new DB.
+3. On a dev/demo database, the seeded demo logins are `parent` / `demo1234`.
 
-1. Stop KidLab.
-2. **Back up** the database first (this is destructive to profiles/projects):
-   `cp "${DATA_DIR:-./data}/kidlab.sqlite" kidlab.backup.sqlite`
-3. Move the file aside and restart:
-   `mv "${DATA_DIR:-./data}/kidlab.sqlite"* /tmp/ && docker compose ... up -d`
-4. On a real install (`SEED_DEMO_PROFILES=false`) the first-run wizard appears;
-   create a new parent PIN and profiles. With demo seeding on, the PIN is `1234`.
+If you still know the current parent password, don't reset: log in and use
+**Grown-ups → Settings → Change your password**.
 
-If you still know the current PIN, do **not** reset: sign in and use
-Grown-ups → Settings → **Change parent PIN** (`PUT /api/parent/pin`).
+## 17. A kid can't log in / invite acceptance fails
+
+**Check.**
+
+```bash
+curl -s localhost:3000/api/invites/XXXX-XXXX-XXXX   # preview; 404 = used/expired/revoked
+```
+
+- `404` on `GET /api/invites/:code`: the code was used, revoked, or older than 7
+  days. Create a new invite in **Grown-ups → Invites**.
+- `409 username_taken`: pick another username; `parent` and admin-style names are
+  reserved.
+- `400 weak_password`: the lesson lists the failing rule. The server enforces the
+  same policy as `/api/auth/password/check`.
+- A kid with no email cannot self-reset; set their password in **Grown-ups → Kids**
+  (the key button on the kid's row).
+
+## 18. Invite or reset email never arrives
+
+**Check.** `GET /api/config` and `GET /api/parent/settings` report
+`smtpConfigured`. If false, set `SMTP_HOST` and `SMTP_FROM` (and usually
+`SMTP_USER`/`SMTP_PASS`) and restart. Emailed invite and reset links also need
+`APP_URL` set to the address people open in a browser.
+
+**Fix.** Without SMTP the feature degrades by design: copy the invite code from the
+Invites tab, and set kid passwords directly. A reset request always answers
+`{ok:true}` even when email is off, so check the server log for
+`email send failed (<code>)`.

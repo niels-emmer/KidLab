@@ -1,35 +1,41 @@
 # Security
 
-KidLab runs on a trusted home network and is explicitly **not** hardened for
-untrusted internet exposure. This document is honest about what is defended and what
-is not. Read the residual risks before granting access beyond your LAN.
+KidLab now has real accounts, sessions, invites, and optional email, but it is
+still a **family service, not a hardened multi-tenant platform**. Put it behind a
+TLS reverse proxy before exposing it beyond the LAN, and read the residual risks
+below. The app makes no outbound call unless the operator configures the LLM or
+SMTP.
 
 ## Trust boundaries
 
 ```
 ┌──────────────────────────── host / LAN ─────────────────────────────┐
-│  browser (child)                                                     │
+│  browser (child or parent)                                          │
 │    │ 1. untrusted child code: HTML/CSS/JS typed by a kid             │
 │    ▼                                                                 │
 │  iframe  sandbox=allow-scripts, opaque origin, CSP default-src none  │
 │    │ 2. console text via postMessage (source-checked)               │
 │    ▼                                                                 │
 │  SPA  ── /api ──────────────▶ Fastify                               │
-│                                 │ 3. parent PIN (X-Parent-Pin)        │
+│                                 │ 3. account session (httpOnly cookie)│
 │                                 │ 4. child code #2: /api/run child    │
 │                                 ▼    process (empty env, temp cwd)   │
 │                              SQLite + media  (DATA_DIR)              │
 └─────────────────────────────────────────────────────────────────────┘
                                      │ 5. optional LLM egress
-                                     ▼   ${LLM_BASE_URL}/chat/completions
-                              operator-chosen provider
+                                     │ 6. optional SMTP egress
+                                     ▼
+                              operator-chosen providers
 ```
 
 1. **Child code (client).** The preview iframe is the primary boundary.
 2. **Child code (server).** `/api/run` executes arbitrary JS/Python in a child process.
-3. **Parent PIN.** The only authentication in the system.
+3. **Accounts & sessions.** The only authentication; scrypt passwords, hashed
+   session tokens in httpOnly cookies. The parent role is the admin boundary.
 4. **LLM egress.** Optional, operator-configured; child code + console are sent.
-5. **Media.** Served from a confined directory.
+5. **SMTP egress.** Optional, operator-configured; recipient addresses and
+   invite/reset links are sent.
+6. **Media.** Served from a confined directory.
 
 ## Threats and mitigations
 
@@ -67,20 +73,47 @@ redirect unsafe/off-topic requests to a parent.
 LLMs. Offline mode is deterministic and cannot be injected in the same way. Never wire
 mentor output into `dangerouslySetInnerHTML`, and never let a model call tools.
 
-### T4 — PIN brute force
+### T4 — Password guessing, lockout, and account enumeration
 
-**Mitigation.** PINs are salted `scrypt` hashes compared with `timingSafeEqual`
-(`apps/api/src/lib/pin.ts`). The PIN is never logged. Login is `POST /api/parent/login`.
+**Mitigation.** Passwords are salted `scrypt` hashes compared with
+`timingSafeEqual`; the raw password never touches disk or logs. `/api/auth/login`
+is rate-limited to 20 requests/min/IP and locks a username+IP pair for 15 minutes
+after 5 failures, persisted in `login_attempts` so a restart does not reset the
+window. A missing username still pays a dummy scrypt comparison, and failures
+return the same message. Reset requests always return the same generic response.
+The password policy rejects common passwords, personal data, and simple
+sequences.
 
-**Residual.** There is **no rate limit and no lockout** on `/api/parent/login`. A
-4-digit PIN has 10 000 possibilities, so a LAN attacker can brute force it. The
-`@fastify/rate-limit` plugin is registered but the login route does not opt in.
+**Residual.** Scrypt makes offline cracking expensive but not impossible for a very
+weak password; the policy is the real defense. Distributed attacks across many IPs
+are not stopped by the per-IP lock. Login is plaintext over HTTP unless a TLS
+proxy terminates in front — **always use HTTPS for real exposure**.
 
-**Recommended fix (not yet implemented).** Add
-`{ config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }` to the login route and
-consider a longer PIN (`parentLoginSchema` already allows up to 200 chars).
+### T5 — Session theft / CSRF
 
-### T5 — Path traversal on `/media/*`
+**Mitigation.** The session cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, and
+`Secure` when HTTPS is configured. Session tokens are random and stored only as
+SHA-256 hashes. `SameSite=Lax` blocks cross-site POSTs from carrying the cookie;
+the SPA and API are same-origin in production. A password reset deletes every
+session; a password change deletes all but the current one.
+
+**Residual.** XSS in the SPA (unlikely; no raw HTML, no third-party scripts) could
+act as the logged-in user, though it cannot read the httpOnly cookie. A stolen
+cookie is valid until it expires; there is no per-session device list yet.
+
+### T6 — Email abuse / SMTP credentials
+
+**Mitigation.** SMTP is opt-in and read from env only; blank host/from disables it
+entirely, so there is no mail egress by default. Reset requests are capped at three
+per account per hour and always answer generically. Tokens are single-use, hashed
+at rest, and short-lived (invite 7 days, reset 1 hour). The recipient and message
+body are never logged.
+
+**Residual.** A compromised SMTP credential lets an attacker send mail as the
+operator; keep it in the environment/secret store, not in the image. Deliverability
+depends on the chosen provider.
+
+### T7 — Path traversal on `/media/*`
 
 **Mitigation.** The request path is `decodeURIComponent`-ed, leading slashes stripped,
 resolved against `paths.media`, and rejected with 403 unless the absolute path equals
@@ -91,7 +124,7 @@ headers are parsed with a strict regex and bounds-checked (416 otherwise).
 inside `media/` that point outside are followed by `fs.statSync`/`createReadStream` —
 only relevant if an operator plants one.
 
-### T6 — Dependency supply chain
+### T8 — Dependency supply chain
 
 **Mitigation.** Two committed lockfiles, `npm ci` (or `npm ci || npm install` in the
 image), `.npmrc` pinning `package-lock=true`, and `npm audit` clean at the time of the
@@ -102,7 +135,7 @@ runtime dependencies beyond `better-sqlite3`'s native build.
 `better-sqlite3`, `esbuild`, `fsevents`. A compromised transitive package is still
 possible; re-run `npm audit` before publishing images.
 
-### T7 — Data exfiltration from child code
+### T9 — Data exfiltration from child code
 
 **Mitigation.** The iframe cannot reach the network (CSP `default-src 'none'`). The
 server runner spawns with `env: {}` (no API keys, no `LLM_API_KEY`), a throwaway cwd,
@@ -124,14 +157,19 @@ the service.
 - Never mount `/var/run/docker.sock`; never run privileged (`INV-5`).
 - Never add `allow-same-origin` to the preview iframe (`INV-3`).
 - Never spawn through a shell (`INV-4`).
-- Never log request bodies, PINs, or `LLM_API_KEY` (`logger: false` in `index.ts`).
-- Keep the 2 MB body limit and per-route rate limits on `/api/run` and `/api/mentor`.
-- Keep the app on a trusted network; put it behind a reverse proxy with auth if it
-  must be reachable, and keep `NODE_ENV=production` so CORS is disabled.
+- Never log request bodies, passwords, reset/invite tokens, or `LLM_API_KEY`
+  (`logger: false` in `index.ts`).
+- Keep the 2 MB body limit and per-route rate limits on auth, `/api/run`, and
+  `/api/mentor`.
+- Serve the SPA and API from one origin, use HTTPS for reachability beyond the LAN,
+  and keep `NODE_ENV=production` so CORS is disabled.
+- Never make a parent-only route reachable by a kid session; check
+  `requireParentSession` or `requireProfileAccess` (`INV-2`).
+- Never store a password or token in plaintext; hash and expire (`INV-16`).
 
 ## Reporting
 
 This is a family project, not a commercial product. If you find a vulnerability,
 open a private issue or contact the maintainer directly rather than publishing it.
-Include the route, a minimal reproduction, and whether it requires the parent PIN.
-Do not test against someone else's deployment.
+Include the route, a minimal reproduction, and whether it requires a login or the
+parent role. Do not test against someone else's deployment.

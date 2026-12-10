@@ -2,8 +2,10 @@
 
 ## System shape
 
-One Node process serves everything on one port. There is no reverse proxy, no
-separate web server, no message queue, and no WebSocket.
+One Node process serves everything on one port. There is no separate web server,
+message queue, or WebSocket. For reachability beyond the LAN, run a TLS reverse
+proxy in front; the app itself serves plain HTTP on `:3000` and sets `Secure`
+cookies when `APP_URL` is https.
 
 ```
                         ┌──────────────────────────────────────────────┐
@@ -48,8 +50,12 @@ apps/api/
   src/data/curriculum.ts  Stage 2 seeds (modules 9-14), starter code inline.
   src/data/logic-curriculum.ts  Stage 1 seeds (modules 1-8): unplugged + puzzles.
   src/lib/ruleworld.ts    Rule-world/choice puzzle types, simulator, grading.
-  src/routes/*.ts         health, config, setup, profiles, projects, lessons,
-                          challenges, run, mentor, agent, parent.
+  src/routes/*.ts         health, config, auth, setup, invites, profiles,
+                          progress, projects, lessons, challenges, run, mentor,
+                          agent, parent.
+  src/lib/password.ts     scrypt hashes, password policy, invite codes.
+  src/lib/session.ts      httpOnly session cookie <-> hashed sessions row.
+  src/lib/mailer.ts       optional SMTP (invites, password resets).
   src/lib/sandbox.ts      runCode(): JS harness + Python prelude, spawn/timeout.
   src/lib/mentor.ts       MENTOR_SYSTEM_PROMPT, offlineMentor() rules, callLlm().
   src/lib/agent.ts        planStage / diffStage (LCS unified diff) / testStage (vm).
@@ -72,7 +78,7 @@ apps/web/
   src/components/MentorDrawer.tsx    Radix Dialog side sheet, 4 mentor modes.
   src/pages/*.tsx         Launch, Home, Learn, LessonDetail, Challenges, ChallengeDetail,
                           Studio, StudioEditor, Parent (+ parent/ tabs).
-  src/lib/api.ts          Typed fetch client, ApiError, sessionStorage PIN.
+  src/lib/api.ts          Typed fetch client, ApiError, session cookie.
   src/lib/templates.ts    5 starter templates + explorer template generator.
   src/lib/storage.ts      localStorage: completed challenges, profile id, theme.
   src/index.css           HSL design tokens, .touch-target, prose styles.
@@ -86,14 +92,20 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 
 | Table | Columns |
 | --- | --- |
-| `profiles` | `id` TEXT PK · `name` · `avatar` · `tier` CHECK(explorer,builder) · `daily_ai_limit` INT default 50 · `created_at` INT |
+| `accounts` | `id` PK · `username` (unique, lowercase) · `email` null (unique when set) · `password_hash` · `password_salt` · `role` CHECK(kid,parent) · timestamps |
+| `profiles` | `id` PK · `account_id` null (unique when set) · `name` · `avatar` · `tier` CHECK(explorer,builder) · `daily_ai_limit` INT default 50 · `created_at` INT |
+| `sessions` | `id` PK (SHA-256 of the cookie token) · `account_id` (idx) · `created_at` · `last_seen_at` · `expires_at` (idx) |
+| `invites` | `id` PK · `code_hash` (unique) · `name` · `avatar` · `tier` · `email` null · `profile_id` null (claim target) · `created_by` · timestamps · `used_at` · `used_by` · `revoked_at` |
+| `password_resets` | `id` PK · `account_id` (idx) · `token_hash` (unique) · `created_at` · `expires_at` · `used_at` |
+| `login_attempts` | `id` PK · `username` · `ip` · `success` INT · `at` (idx on username+ip+at) |
+| `progress` | `id` PK · `profile_id` · `kind` CHECK(challenge,lesson) · `slug` · `created_at` — unique `(profile_id, kind, slug)` |
 | `lessons` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` CHECK(explorer,builder,both) · `ord` (idx) · `content_md` · `diagram` JSON null · `video_url` null · `video_path` null · `starter` JSON · `kind` CHECK(code,unplugged) default `code` · `created_at` |
 | `challenges` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` · `ord` (idx) · `instructions_md` · `starter_files` JSON · `hints` JSON · `checks` JSON · `kind` CHECK(code,ruleworld,choice) default `code` · `puzzle` JSON null · `created_at` |
 | `projects` | `id` PK · `profile_id` (idx) · `title` · `template` · `files` JSON · `created_at` · `updated_at` |
 | `project_versions` | `id` PK · `project_id` (idx) · `label` · `files` JSON · `created_at` |
 | `mentor_logs` | `id` PK · `profile_id` (idx) · `mode` · `provider` · `code` JSON · `question` null · `reply` · `created_at` |
 | `ai_usage` | `id` PK · `profile_id` · `day` TEXT `YYYY-MM-DD` · `count` INT — unique `(profile_id, day)` |
-| `settings` | `key` PK · `value` JSON — holds `parent_pin`, `daily_ai_limit_default`, `seeded_v1`, `seeded_v2`, `content_revision`, `setup_complete` |
+| `settings` | `key` PK · `value` JSON — holds `parent_pin` (legacy only), `daily_ai_limit_default`, `seeded_v1`, `seeded_v2`, `content_revision`, `setup_complete` |
 
 `projects.files`, `project_versions.files`, `challenges.starter_files`, and
 `mentor_logs.code` all hold `{ html, css, js }`.
@@ -105,40 +117,53 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | Method | Path | Purpose | Auth |
 | --- | --- | --- | --- |
 | GET | `/api/health` | `{status,uptime,version}` for Docker healthcheck | — |
-| GET | `/api/config` | LLM status, default daily limit, template gallery, media presence, `needsSetup` | — |
-| POST | `/api/setup` | One-time first-run: `{parentPin, children[1-4]}` → create PIN + profiles, mark complete; `409 already_setup` afterwards | — |
-| GET | `/api/profiles` | Profiles incl. `aiUsedToday`, sorted by `createdAt` | — |
-| POST | `/api/profiles` | Create profile | — |
-| PATCH | `/api/profiles/:id` | Rename / avatar / tier / limit | — |
-| DELETE | `/api/profiles/:id` | Cascade delete projects, versions, logs, usage (transaction) | — |
-| GET | `/api/profiles/:id/projects` | Project summaries, newest first | — |
-| GET | `/api/projects/:id` | Full project incl. files | — |
-| POST | `/api/projects` | Create project (validates profile exists) | — |
-| PUT | `/api/projects/:id` | Save; auto-snapshot when files changed and ≥60 s since last | — |
-| DELETE | `/api/projects/:id` | Delete project + its versions | — |
-| GET | `/api/projects/:id/versions` | Version list (metadata only) | — |
-| POST | `/api/projects/:id/versions` | Manual snapshot (`label` optional) | — |
-| POST | `/api/projects/:id/versions/:versionId/restore` | Restore files from version | — |
-| GET | `/api/lessons` | `?tier=explorer\|builder` filter (includes `both`) | — |
+| GET | `/api/config` | LLM/SMTP status, defaults, templates, media, `needsSetup`, `needsMigration` | — |
+| POST | `/api/auth/login` | `{username,password}` → session cookie + `{account,profile}` | — |
+| POST | `/api/auth/logout` | Clear the session | session |
+| GET | `/api/auth/me` | Current `{account,profile}` | session |
+| POST | `/api/auth/password/check` | Live policy rules `{password, username?, name?, email?}` | — |
+| POST | `/api/auth/password/change` | `{currentPassword,newPassword}`; keeps this session | session |
+| POST | `/api/auth/password/reset-request` | `{username}`; always generic | — |
+| POST | `/api/auth/password/reset` | `{token,newPassword}`; ends all sessions | — |
+| POST | `/api/setup` | First run `{parentPassword}`; `409 already_setup` after | — |
+| POST | `/api/setup/migrate` | Legacy `{pin,parentPassword}` → claim codes | — |
+| POST/GET | `/api/invites` | Create / list invites | **Parent** |
+| DELETE | `/api/invites/:id` | Revoke an unused invite | **Parent** |
+| GET | `/api/invites/:code` | Preview a live invite | — |
+| POST | `/api/invites/:code/accept` | `{username,password}` → join or claim | — |
+| GET | `/api/profiles` | Profiles plus login status, sorted by `createdAt` | **Parent** |
+| POST | `/api/profiles` | Create a (login-less) profile | **Parent** |
+| PATCH | `/api/profiles/:id` | Rename / avatar / tier / limit | **Parent** |
+| DELETE | `/api/profiles/:id` | Cascade delete profile, account, projects, logs, progress | **Parent** |
+| POST | `/api/parent/profiles/:id/claim` | New claim code for a passwordless profile | **Parent** |
+| POST | `/api/parent/accounts/:id/password` | Set a kid's password | **Parent** |
+| GET | `/api/profiles/:id/projects` | Project summaries, newest first | own profile |
+| GET | `/api/projects/:id` | Full project incl. files | own profile |
+| POST | `/api/projects` | Create project (validates ownership) | own profile |
+| PUT | `/api/projects/:id` | Save; auto-snapshot ≥60 s after the last one | own profile |
+| DELETE | `/api/projects/:id` | Delete project + versions | own profile |
+| GET | `/api/projects/:id/versions` | Version list (metadata only) | own profile |
+| POST | `/api/projects/:id/versions` | Manual snapshot | own profile |
+| POST | `/api/projects/:id/versions/:versionId/restore` | Restore files | own profile |
+| GET | `/api/progress` | `{challenges,lessons}` for the session profile | session |
+| POST | `/api/progress` | `{kind,slug}` mark | session |
+| POST | `/api/progress/import` | One-time localStorage import | session |
+| GET | `/api/lessons` | `?tier=` filter (includes `both`) | — |
 | GET | `/api/lessons/:slug` | Full lesson incl. `starter` | — |
-| POST | `/api/lessons` | Create lesson (ord = max+1) | **Parent** |
-| PUT | `/api/lessons/:id` | Partial update | **Parent** |
-| DELETE | `/api/lessons/:id` | Delete | **Parent** |
-| GET | `/api/challenges` | `?tier=` filter | — |
-| GET | `/api/challenges/:slug` | Full challenge; `checks` reduced to `{id,label}`; puzzle answer keys stripped | — |
-| POST | `/api/challenges/:slug/simulate` | Body `{ruleIds,ticks}`; rule-world trace, ungraded | — |
-| POST | `/api/challenges/:slug/check` | Body `{files, puzzle?}`; grades by `kind` + `earnedHint` | — |
-| POST | `/api/run` | Run JS/Python; rate limit `RATE_LIMIT_RUN_MAX`/min | — |
-| POST | `/api/mentor` | Hint; rate limit 30/min; daily cap only for LLM | — |
+| POST/PUT/DELETE | `/api/lessons[/:id]` | Write lessons | **Parent** |
+| GET | `/api/challenges` | `?tier=` filter; includes `completed` | — |
+| GET | `/api/challenges/:slug` | Full challenge; answer keys stripped | — |
+| POST | `/api/challenges/:slug/simulate` | Body `{ruleIds,ticks}`; ungraded trace | — |
+| POST | `/api/challenges/:slug/check` | Grade by `kind`; records a pass | session |
+| POST | `/api/run` | Run JS/Python; rate limit `RATE_LIMIT_RUN_MAX`/min | session |
+| POST | `/api/mentor` | Hint; rate limit; daily cap only for LLM | session |
 | GET | `/api/mentor/logs` | `?profileId=`, newest first | **Parent** |
-| POST | `/api/agent` | `plan` / `diff` / `test` stage; requires existing profile | — |
-| POST | `/api/parent/login` | `{pin} -> {ok}` | PIN in body |
-| GET | `/api/parent/settings` | `{pinEnabled,pinIsDefault,llmConfigured,llmModel,dailyAiLimitDefault}` | **Parent** |
-| PUT | `/api/parent/settings` | `{dailyAiLimitDefault}` | **Parent** |
-| PUT | `/api/parent/pin` | `{currentPin,newPin}` → re-hash; wrong current → `401 bad_pin` | **Parent** |
+| POST | `/api/agent` | `plan` / `diff` / `test` stage | own profile |
+| GET/PUT | `/api/parent/settings` | AI limit, LLM/SMTP status | **Parent** |
 | GET | `/media/*` | Local media with HTTP Range | — |
 
-**Parent** = `X-Parent-Pin` header must match the stored scrypt hash.
+Session = a valid `kidlab_session` cookie. **Parent** = a session whose account
+role is `parent`. A kid may only act on its own `profile_id`; anything else is 403.
 
 ## Startup and seed sequence
 
@@ -146,26 +171,25 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
    `kidlab.sqlite`, set WAL / `foreign_keys` / `busy_timeout`, run `DDL`.
 2. `seedIfNeeded()` runs in generations, all idempotent:
    - **v1** (`seeded_v1`): demo profiles (`prof_alex` builder 🚀, `prof_sam`
-     explorer 🐣) **only when `SEED_DEMO_PROFILES` is enabled**; the original
-     modules; `parent_pin` (see below); `daily_ai_limit_default` (50). Demo
-     seeding also writes `setup_complete`.
+     explorer 🐣) and linked demo accounts **only when `SEED_DEMO_PROFILES` is
+     enabled**; the original modules; `daily_ai_limit_default` (50). Demo seeding
+     also writes `setup_complete`. No `parent_pin` is written on a new install.
    - **v2** (`seeded_v2`): inserts Stage 1 (modules 1-8) and re-slots every `ord`
      so the pre-syntax modules come first.
    - **content revisions** (`content_revision` < `CONTENT_REVISION`): inserts any
      new rows, then overwrites the authored fields of slugs listed in
      `REFRESHED_*_SLUGS`, then deletes `RETIRED_CHALLENGE_SLUGS`. Order matters:
      insert before overwrite, or a row introduced by a revision never appears.
-   - **setup migration**: if `setup_complete` is absent but at least one profile
-     and `parent_pin` exist, mark it complete. Legacy databases therefore never
-     show the wizard; only a fresh non-demo database stays `needsSetup: true`.
+   - **demo top-up**: if demo mode is on and no parent account exists, link the
+     Alex/Sam profiles to demo accounts so an older dev database can log in.
    Total seed: **14 lessons, 18 challenges** (8 code, 7 rule world, 3 choice).
 
-   The first-boot PIN is resolved once: `PARENT_PIN` when set; otherwise a random
-   6-digit PIN printed once to the log in production (`FIRST-BOOT PARENT PIN: …`),
-   or `1234` in development. Only the salted hash is stored. `GET /api/config`
-   reports `needsSetup` from the `setup_complete` sentinel; `POST /api/setup`
-   creates the PIN and profiles in one transaction, and a boot-time warning fires
-   when a production install still verifies as `1234`.
+   Onboarding is derived from the `accounts` table, not a flag:
+   `needsSetup` = no `parent` account and no legacy PIN; `needsMigration` = no
+   parent account but a legacy `parent_pin` exists. `POST /api/setup` creates the
+   one parent account; `POST /api/setup/migrate` verifies the old PIN once and
+   issues claim invites for passwordless profiles. `GET /api/config` exposes both
+   flags. The `setup_complete` sentinel is still written for compatibility.
 3. `buildApp()`: helmet (CSP disabled here because the SPA sets its own iframe CSP),
    body parser that accepts empty JSON bodies as `{}`, CORS only when not production,
    rate-limit plugin registered but non-global, routes, `/media`, static SPA.
@@ -218,9 +242,13 @@ and `AGENTS.md` are deliberately not baked into the image.
   means a manual migration or a fresh `DATA_DIR`.
 - **Synchronous SQLite calls.** better-sqlite3 is sync; a large query blocks the
   event loop. Acceptable at family scale, not for many concurrent users.
-- **No auth beyond the parent PIN.** Profile selection is a local-storage choice, not
-  an identity. Any device on the LAN can pick any profile (`docs/SECURITY.md`).
-- **No server-side progress tracking.** Challenge completion lives in
-  `localStorage` (`apps/web/src/lib/storage.ts`), so it is per-browser.
+- **Single parent account.** There is exactly one `parent`; a second grown-up is a
+  follow-up, not a role you can invite.
+- **Sessions are cookie-based and single-origin.** The SPA and API must be served
+  from the same origin (true in production and through the Vite proxy in dev).
+- **Email is optional.** Without SMTP, invites are on-screen codes and
+  self-service password reset is unavailable; the parent sets kid passwords.
+- **No server-push channel.** Challenge progress is stored server-side and read on
+  navigation; there is no WebSocket/SSE live update between devices.
 - **`/api/run` has no UI caller.** The Studio previews in the iframe instead; the
   runner exists for API use and future features.

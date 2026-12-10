@@ -182,9 +182,15 @@ cd apps/web && npx tsc --noEmit && npm run build
 drive the HTTP API:
 
 ```bash
-DATA_DIR=/tmp/kidlab-check PORT=3100 NODE_ENV=production PARENT_PIN=1234 \
+DATA_DIR=/tmp/kidlab-check PORT=3100 NODE_ENV=production \
   node apps/api/dist/index.js
+# first create a parent session (fresh DB), then reuse its cookie jar:
+curl -c /tmp/kidlab.jar -X POST localhost:3100/api/setup \
+  -H 'Content-Type: application/json' -d '{"parentPassword":"blue-frog-jumps"}'
 ```
+
+Challenge checking now requires a session, so pass `-b /tmp/kidlab.jar` to every
+`POST /api/challenges/:slug/check` in the matrix below.
 
 Then assert, for every puzzle: the intended answer passes, and **each distractor
 fails on its own**. For every `kind: 'code'` challenge: the untouched starter
