@@ -78,7 +78,7 @@ export const env = {
   sandboxTimeoutMs: Number(process.env.SANDBOX_TIMEOUT_MS ?? 3000),
   sandboxMaxMemoryMb: Number(process.env.SANDBOX_MAX_MEMORY_MB ?? 64),
 
-  version: process.env.APP_VERSION ?? '1.1.0',
+  version: process.env.APP_VERSION ?? '1.2.0',
 } as const;
 
 export const paths = {

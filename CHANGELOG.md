@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-10
+
+Adds the trophy board and a new Stage 0 that teaches logic before any code.
+
+### Added
+
+- **Trophy board and scoreboard.** Weekly and career trophy views with a
+  timeline of awards, collectible badges, and a leaderboard toggle so a family
+  can switch between time windows. Backed by `/api/scoreboard`,
+  `/api/scoreboard/timeline`, and `/api/scoreboard/badges`; the board is
+  learner-only and shows names/avatars/scores, never account details.
+- **Stage 0: pre-code labs.** Four unplugged lessons and twelve no-typing
+  challenges that come before HTML/CSS/JS:
+  - a **turtle** lab that walks, turns, and repeats to draw shapes;
+  - a **drag-and-drop rule builder** for AND / OR / NOT logic;
+  - **sequence-ordering** puzzles that put everyday steps in the right order.
+
 ## [1.1.0] - 2026-12-10
 
 Multi-user accounts replace the single parent PIN, alongside the first public
