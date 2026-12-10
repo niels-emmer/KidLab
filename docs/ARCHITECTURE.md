@@ -48,8 +48,8 @@ apps/api/
   src/data/curriculum.ts  Stage 2 seeds (modules 9-14), starter code inline.
   src/data/logic-curriculum.ts  Stage 1 seeds (modules 1-8): unplugged + puzzles.
   src/lib/ruleworld.ts    Rule-world/choice puzzle types, simulator, grading.
-  src/routes/*.ts         health, config, profiles, projects, lessons, challenges,
-                          run, mentor, agent, parent.
+  src/routes/*.ts         health, config, setup, profiles, projects, lessons,
+                          challenges, run, mentor, agent, parent.
   src/lib/sandbox.ts      runCode(): JS harness + Python prelude, spawn/timeout.
   src/lib/mentor.ts       MENTOR_SYSTEM_PROMPT, offlineMentor() rules, callLlm().
   src/lib/agent.ts        planStage / diffStage (LCS unified diff) / testStage (vm).
@@ -93,7 +93,7 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | `project_versions` | `id` PK · `project_id` (idx) · `label` · `files` JSON · `created_at` |
 | `mentor_logs` | `id` PK · `profile_id` (idx) · `mode` · `provider` · `code` JSON · `question` null · `reply` · `created_at` |
 | `ai_usage` | `id` PK · `profile_id` · `day` TEXT `YYYY-MM-DD` · `count` INT — unique `(profile_id, day)` |
-| `settings` | `key` PK · `value` JSON — holds `parent_pin`, `daily_ai_limit_default`, `seeded_v1`, `seeded_v2`, `content_revision` |
+| `settings` | `key` PK · `value` JSON — holds `parent_pin`, `daily_ai_limit_default`, `seeded_v1`, `seeded_v2`, `content_revision`, `setup_complete` |
 
 `projects.files`, `project_versions.files`, `challenges.starter_files`, and
 `mentor_logs.code` all hold `{ html, css, js }`.
@@ -105,7 +105,8 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | Method | Path | Purpose | Auth |
 | --- | --- | --- | --- |
 | GET | `/api/health` | `{status,uptime,version}` for Docker healthcheck | — |
-| GET | `/api/config` | LLM status, default daily limit, template gallery, media presence | — |
+| GET | `/api/config` | LLM status, default daily limit, template gallery, media presence, `needsSetup` | — |
+| POST | `/api/setup` | One-time first-run: `{parentPin, children[1-4]}` → create PIN + profiles, mark complete; `409 already_setup` afterwards | — |
 | GET | `/api/profiles` | Profiles incl. `aiUsedToday`, sorted by `createdAt` | — |
 | POST | `/api/profiles` | Create profile | — |
 | PATCH | `/api/profiles/:id` | Rename / avatar / tier / limit | — |
@@ -132,8 +133,9 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | GET | `/api/mentor/logs` | `?profileId=`, newest first | **Parent** |
 | POST | `/api/agent` | `plan` / `diff` / `test` stage; requires existing profile | — |
 | POST | `/api/parent/login` | `{pin} -> {ok}` | PIN in body |
-| GET | `/api/parent/settings` | `{pinEnabled,llmConfigured,llmModel,dailyAiLimitDefault}` | **Parent** |
+| GET | `/api/parent/settings` | `{pinEnabled,pinIsDefault,llmConfigured,llmModel,dailyAiLimitDefault}` | **Parent** |
 | PUT | `/api/parent/settings` | `{dailyAiLimitDefault}` | **Parent** |
+| PUT | `/api/parent/pin` | `{currentPin,newPin}` → re-hash; wrong current → `401 bad_pin` | **Parent** |
 | GET | `/media/*` | Local media with HTTP Range | — |
 
 **Parent** = `X-Parent-Pin` header must match the stored scrypt hash.
@@ -143,16 +145,27 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 1. `start()` → `initDb()`: create `DATA_DIR`, `DATA_DIR/media`, open
    `kidlab.sqlite`, set WAL / `foreign_keys` / `busy_timeout`, run `DDL`.
 2. `seedIfNeeded()` runs in generations, all idempotent:
-   - **v1** (`seeded_v1`): 2 profiles (`prof_alex` builder 🚀, `prof_sam` explorer
-     🐣), the original modules, `parent_pin` (hash of `PARENT_PIN` or `1234`),
-     `daily_ai_limit_default` (50).
+   - **v1** (`seeded_v1`): demo profiles (`prof_alex` builder 🚀, `prof_sam`
+     explorer 🐣) **only when `SEED_DEMO_PROFILES` is enabled**; the original
+     modules; `parent_pin` (see below); `daily_ai_limit_default` (50). Demo
+     seeding also writes `setup_complete`.
    - **v2** (`seeded_v2`): inserts Stage 1 (modules 1-8) and re-slots every `ord`
      so the pre-syntax modules come first.
    - **content revisions** (`content_revision` < `CONTENT_REVISION`): inserts any
      new rows, then overwrites the authored fields of slugs listed in
      `REFRESHED_*_SLUGS`, then deletes `RETIRED_CHALLENGE_SLUGS`. Order matters:
      insert before overwrite, or a row introduced by a revision never appears.
+   - **setup migration**: if `setup_complete` is absent but at least one profile
+     and `parent_pin` exist, mark it complete. Legacy databases therefore never
+     show the wizard; only a fresh non-demo database stays `needsSetup: true`.
    Total seed: **14 lessons, 18 challenges** (8 code, 7 rule world, 3 choice).
+
+   The first-boot PIN is resolved once: `PARENT_PIN` when set; otherwise a random
+   6-digit PIN printed once to the log in production (`FIRST-BOOT PARENT PIN: …`),
+   or `1234` in development. Only the salted hash is stored. `GET /api/config`
+   reports `needsSetup` from the `setup_complete` sentinel; `POST /api/setup`
+   creates the PIN and profiles in one transaction, and a boot-time warning fires
+   when a production install still verifies as `1234`.
 3. `buildApp()`: helmet (CSP disabled here because the SPA sets its own iframe CSP),
    body parser that accepts empty JSON bodies as `{}`, CORS only when not production,
    rate-limit plugin registered but non-global, routes, `/media`, static SPA.

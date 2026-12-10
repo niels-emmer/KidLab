@@ -16,6 +16,17 @@ export function setSetting(db: DB, key: string, value: unknown): void {
     .run();
 }
 
+/** First-run sentinel: present once a parent has completed setup (or a demo seed ran). */
+export const SETUP_COMPLETE_KEY = 'setup_complete';
+
+export function isSetupComplete(db: DB = getDb()): boolean {
+  return getSetting<unknown>(db, SETUP_COMPLETE_KEY) !== null;
+}
+
+export function markSetupComplete(db: DB = getDb()): void {
+  setSetting(db, SETUP_COMPLETE_KEY, { at: Date.now() });
+}
+
 export function defaultDailyLimit(db: DB = getDb()): number {
   const rec = getSetting<{ value: number }>(db, 'daily_ai_limit_default');
   return typeof rec?.value === 'number' ? rec.value : 50;

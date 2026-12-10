@@ -18,8 +18,16 @@ export const env = {
   llmApiKey: process.env.LLM_API_KEY ?? '',
   llmModel: process.env.LLM_MODEL ?? '',
 
-  // Parent PIN default when unset
-  parentPin: process.env.PARENT_PIN ?? '1234',
+  // Parent PIN. No implicit default in production: a fresh production database
+  // generates a random PIN on first boot and prints it once (see db/seed.ts).
+  parentPin: process.env.PARENT_PIN ?? '',
+
+  // Demo profiles (Alex/Sam) are a convenience for demos and local dev, never a
+  // default for a real family install. Unset => enabled in non-production only.
+  seedDemoProfiles:
+    process.env.SEED_DEMO_PROFILES === undefined
+      ? !isProd
+      : bool(process.env.SEED_DEMO_PROFILES),
 
   // Dev CORS origin for the Vite server
   webOrigin: process.env.WEB_ORIGIN ?? 'http://localhost:5173',

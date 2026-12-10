@@ -1,5 +1,5 @@
 import * as React from "react";
-import { KeyRound, Lock, LockOpen, Shield } from "lucide-react";
+import { KeyRound, Lock, LockOpen, Shield, X } from "lucide-react";
 import { api, ApiError, getParentPin, setParentPin } from "@/lib/api";
 import { PageHeading } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,8 @@ export function ParentPage() {
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [tab, setTab] = React.useState("profiles");
+  const [pinIsDefault, setPinIsDefault] = React.useState(false);
+  const [bannerDismissed, setBannerDismissed] = React.useState(false);
 
   React.useEffect(() => {
     const stored = getParentPin();
@@ -29,8 +31,11 @@ export function ParentPage() {
     let cancelled = false;
     api
       .parentSettings()
-      .then(() => {
-        if (!cancelled) setAuthed(true);
+      .then((settings) => {
+        if (!cancelled) {
+          setAuthed(true);
+          setPinIsDefault(settings.pinIsDefault);
+        }
       })
       .catch(() => {
         if (!cancelled) {
@@ -60,6 +65,12 @@ export function ParentPage() {
         setParentPin(pin.trim());
         setAuthed(true);
         setPin("");
+        api
+          .parentSettings()
+          .then((settings) => setPinIsDefault(settings.pinIsDefault))
+          .catch(() => {
+            /* the dashboard still works without the banner state */
+          });
       } else {
         setError("That PIN didn't work. Try again.");
       }
@@ -142,6 +153,33 @@ export function ParentPage() {
         }
       />
 
+      {pinIsDefault && !bannerDismissed ? (
+        <div className="mb-5 flex flex-col gap-3 rounded-2xl border-2 border-warning/40 bg-warning/10 p-4 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-warning/20 text-warning">
+              <KeyRound className="size-5" />
+            </span>
+            <p className="min-w-0 text-sm font-semibold text-foreground">
+              Your parent PIN is still the demo default <span className="font-mono">1234</span>.
+              Change it so the kids can't guess it.
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => setTab("settings")}>
+              Change PIN
+            </Button>
+            <button
+              type="button"
+              aria-label="Dismiss this notice"
+              onClick={() => setBannerDismissed(true)}
+              className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-card"
+            >
+              <X className="size-5" />
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="mb-5 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
         <p className="font-semibold text-foreground">All of this data stays on your home server.</p>
         <p className="mt-1">
@@ -168,7 +206,7 @@ export function ParentPage() {
           <LogsTab />
         </TabsContent>
         <TabsContent value="settings">
-          <SettingsTab />
+          <SettingsTab onPinChanged={setPinIsDefault} />
         </TabsContent>
       </Tabs>
     </div>

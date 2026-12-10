@@ -244,6 +244,14 @@ export interface AppConfig {
   defaults: { dailyAiLimit: number };
   templates: TemplateInfo[];
   media: boolean;
+  /** True on a fresh database that has not run the first-run wizard yet. */
+  needsSetup: boolean;
+}
+
+export interface SetupChild {
+  name: string;
+  avatar: string;
+  tier: Tier;
 }
 
 export interface RunResult {
@@ -288,6 +296,8 @@ export type AgentResponse =
 
 export interface ParentSettings {
   pinEnabled: boolean;
+  /** True when the stored PIN still verifies as the demo default `1234`. */
+  pinIsDefault: boolean;
   llmConfigured: boolean;
   llmModel: string | null;
   dailyAiLimitDefault: number;
@@ -481,10 +491,18 @@ export const api = {
     consoleOutput?: string;
   }) => request<AgentResponse>("/agent", jsonBody(body)),
 
+  setup: (body: { parentPin: string; children: SetupChild[] }) =>
+    request<{ ok: true; profiles: Profile[] }>("/setup", jsonBody(body)),
+
   parentLogin: (pin: string) => request<{ ok: boolean }>("/parent/login", jsonBody({ pin })),
   parentSettings: () => parentFetch<ParentSettings>("/parent/settings"),
   updateParentSettings: (body: { dailyAiLimitDefault?: number }) =>
     parentFetch<{ ok: true }>("/parent/settings", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  changeParentPin: (body: { currentPin: string; newPin: string }) =>
+    parentFetch<{ ok: true }>("/parent/pin", {
       method: "PUT",
       body: JSON.stringify(body),
     }),

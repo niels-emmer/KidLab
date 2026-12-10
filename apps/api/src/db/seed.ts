@@ -1,7 +1,9 @@
+import crypto from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { getDb, schema, type DB } from '../db';
 import { env } from '../env';
 import { hashPin } from '../lib/pin';
+import { getParentPinRecord, isSetupComplete, markSetupComplete } from '../lib/store';
 import {
   CHALLENGE_SEEDS,
   DEFAULT_DAILY_AI_LIMIT,
@@ -68,6 +70,24 @@ function setContentRevision(db: DB, revision: number): void {
       set: { value: { revision } },
     })
     .run();
+}
+
+/**
+ * Choose the PIN hashed on first boot.
+ *
+ * - `PARENT_PIN` set → use it verbatim.
+ * - unset + production → random 6-digit PIN, returned as `generated` so the
+ *   caller can print it exactly once. Only its hash is stored.
+ * - unset + non-production → `1234` for dev convenience (setup still applies on
+ *   a fresh non-demo database).
+ */
+function resolveParentPin(): { pin: string; generated: boolean } {
+  if (env.parentPin) return { pin: env.parentPin, generated: false };
+  if (env.isProd) {
+    const pin = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+    return { pin, generated: true };
+  }
+  return { pin: '1234', generated: false };
 }
 
 function insertLessons(db: DB, now: number): void {
@@ -198,34 +218,41 @@ export function seedIfNeeded(db: DB = getDb()): void {
 
   if (!hasSentinel(db, SEED_SENTINEL)) {
     // --- Profiles -----------------------------------------------------
-    db.insert(schema.profiles)
-      .values([
-        {
-          id: 'prof_alex',
-          name: 'Alex',
-          avatar: '🚀',
-          tier: 'builder',
-          dailyAiLimit: DEFAULT_DAILY_AI_LIMIT,
-          createdAt: now,
-        },
-        {
-          id: 'prof_sam',
-          name: 'Sam',
-          avatar: '🐣',
-          tier: 'explorer',
-          dailyAiLimit: DEFAULT_DAILY_AI_LIMIT,
-          createdAt: now,
-        },
-      ])
-      .onConflictDoNothing()
-      .run();
+    // Demo learners are gated by SEED_DEMO_PROFILES; a real family install
+    // starts empty and runs the first-run setup wizard instead.
+    if (env.seedDemoProfiles) {
+      db.insert(schema.profiles)
+        .values([
+          {
+            id: 'prof_alex',
+            name: 'Alex',
+            avatar: '🚀',
+            tier: 'builder',
+            dailyAiLimit: DEFAULT_DAILY_AI_LIMIT,
+            createdAt: now,
+          },
+          {
+            id: 'prof_sam',
+            name: 'Sam',
+            avatar: '🐣',
+            tier: 'explorer',
+            dailyAiLimit: DEFAULT_DAILY_AI_LIMIT,
+            createdAt: now,
+          },
+        ])
+        .onConflictDoNothing()
+        .run();
+    }
 
     insertLessons(db, now);
     insertChallenges(db, now);
 
     // --- Settings: parent PIN + editable defaults ---------------------
-    const pin = hashPin(env.parentPin);
-    db.insert(schema.settings).values({ key: 'parent_pin', value: pin }).onConflictDoNothing().run();
+    const { pin, generated } = resolveParentPin();
+    db.insert(schema.settings)
+      .values({ key: 'parent_pin', value: hashPin(pin) })
+      .onConflictDoNothing()
+      .run();
 
     db.insert(schema.settings)
       .values({ key: 'daily_ai_limit_default', value: { value: DEFAULT_DAILY_AI_LIMIT } })
@@ -235,6 +262,17 @@ export function seedIfNeeded(db: DB = getDb()): void {
     markSeeded(db, SEED_SENTINEL, now);
     // A fresh install already has everything v2 adds.
     markSeeded(db, SEED_V2_SENTINEL, now);
+
+    // Demo mode needs no wizard; a real install waits for POST /api/setup.
+    if (env.seedDemoProfiles) markSetupComplete(db);
+
+    // The one intentional plaintext PIN log line in the whole app. It cannot be
+    // recovered later, so it is printed here and never again.
+    if (generated) {
+      console.log(
+        `\nFIRST-BOOT PARENT PIN: ${pin} — change it in Grown-ups → Settings\n`,
+      );
+    }
   } else if (!hasSentinel(db, SEED_V2_SENTINEL)) {
     // --- v2 top-up: add Stage 1 and re-slot Stage 2 -------------------
     insertLessons(db, now);
@@ -246,5 +284,15 @@ export function seedIfNeeded(db: DB = getDb()): void {
   if (contentRevision(db) < CONTENT_REVISION) {
     applyContentRevisions(db, now);
     setContentRevision(db, CONTENT_REVISION);
+  }
+
+  // --- Existing-install migration -------------------------------------
+  // Databases created before first-run onboarding already have profiles and a
+  // parent PIN but no setup sentinel. Mark them complete so upgrading never
+  // shows the wizard to a family that is already using KidLab. A genuinely
+  // fresh non-demo database has no profiles and stays `needsSetup: true`.
+  if (!isSetupComplete(db)) {
+    const hasProfiles = db.select().from(schema.profiles).all().length > 0;
+    if (hasProfiles && getParentPinRecord(db) !== null) markSetupComplete(db);
   }
 }

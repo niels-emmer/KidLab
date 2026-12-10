@@ -1,6 +1,6 @@
 import * as React from "react";
-import { Cpu, Loader2, Save, Server, ShieldCheck } from "lucide-react";
-import { api, type ParentSettings } from "@/lib/api";
+import { Cpu, KeyRound, Loader2, Save, Server, ShieldCheck } from "lucide-react";
+import { api, ApiError, setParentPin, type ParentSettings } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,13 +9,25 @@ import { Label } from "@/components/ui/label";
 import { ErrorState, LoadingState } from "@/components/States";
 import { errorMessage } from "@/lib/utils";
 
-export function SettingsTab() {
+const PIN_RE = /^[A-Za-z0-9]{4,20}$/;
+
+export function SettingsTab({
+  onPinChanged,
+}: {
+  onPinChanged?: (pinIsDefault: boolean) => void;
+}) {
   const { toast } = useToast();
   const [settings, setSettings] = React.useState<ParentSettings | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [limit, setLimit] = React.useState("50");
   const [saving, setSaving] = React.useState(false);
+
+  const [currentPin, setCurrentPin] = React.useState("");
+  const [newPin, setNewPin] = React.useState("");
+  const [confirmNewPin, setConfirmNewPin] = React.useState("");
+  const [pinSaving, setPinSaving] = React.useState(false);
+  const [pinError, setPinError] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -53,12 +65,107 @@ export function SettingsTab() {
     }
   }
 
+  async function changePin() {
+    setPinError(null);
+    if (!currentPin) {
+      setPinError("Enter your current PIN.");
+      return;
+    }
+    if (!PIN_RE.test(newPin)) {
+      setPinError("The new PIN needs 4–20 letters or numbers.");
+      return;
+    }
+    if (newPin !== confirmNewPin) {
+      setPinError("The new PINs don't match.");
+      return;
+    }
+    setPinSaving(true);
+    try {
+      await api.changeParentPin({ currentPin, newPin });
+      // Keep this tab's cached PIN in step with the server, or every later
+      // parent request would use the old value.
+      setParentPin(newPin);
+      setSettings((prev) => (prev ? { ...prev, pinIsDefault: false } : prev));
+      onPinChanged?.(false);
+      setCurrentPin("");
+      setNewPin("");
+      setConfirmNewPin("");
+      toast({ title: "Parent PIN changed", variant: "success" });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setPinError("That current PIN is wrong.");
+      } else {
+        setPinError(errorMessage(err));
+      }
+    } finally {
+      setPinSaving(false);
+    }
+  }
+
   if (loading) return <LoadingState label="Loading settings…" />;
   if (error) return <ErrorState message={error} onRetry={() => void load()} />;
   if (!settings) return null;
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      <section className="space-y-4 rounded-xl border border-border bg-card p-5">
+        <div className="flex items-center gap-2">
+          <KeyRound className="size-5 text-primary" />
+          <h3 className="font-bold">Change parent PIN</h3>
+          {settings.pinIsDefault ? <Badge variant="warning">Demo default</Badge> : null}
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {settings.pinIsDefault
+            ? "This is still the default 1234. Pick your own PIN before the kids guess it."
+            : "Update the PIN that unlocks the Grown-ups area."}
+        </p>
+
+        <div className="space-y-3">
+          <div className="space-y-2">
+            <Label htmlFor="current-pin">Current PIN</Label>
+            <Input
+              id="current-pin"
+              type="password"
+              autoComplete="current-password"
+              value={currentPin}
+              onChange={(event) => setCurrentPin(event.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="new-pin">New PIN</Label>
+            <Input
+              id="new-pin"
+              type="password"
+              autoComplete="new-password"
+              value={newPin}
+              onChange={(event) => setNewPin(event.target.value)}
+              placeholder="4–20 letters or numbers"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="confirm-new-pin">Type the new PIN again</Label>
+            <Input
+              id="confirm-new-pin"
+              type="password"
+              autoComplete="new-password"
+              value={confirmNewPin}
+              onChange={(event) => setConfirmNewPin(event.target.value)}
+            />
+          </div>
+        </div>
+
+        {pinError ? (
+          <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm font-semibold text-destructive">
+            {pinError}
+          </p>
+        ) : null}
+
+        <Button onClick={() => void changePin()} disabled={pinSaving}>
+          {pinSaving ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
+          Change PIN
+        </Button>
+      </section>
+
       <section className="space-y-4 rounded-xl border border-border bg-card p-5">
         <div className="flex items-center gap-2">
           <ShieldCheck className="size-5 text-primary" />

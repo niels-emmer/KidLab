@@ -22,14 +22,21 @@ column as the place to check first.
 
 ### INV-2 — Parent routes require `X-Parent-Pin`
 
-- **Rule.** `GET/PUT /api/parent/settings`, `GET /api/mentor/logs`, and
-  `POST/PUT/DELETE /api/lessons` return 401 unless the request carries a valid
-  `X-Parent-Pin` header. The PIN is compared against a salted scrypt hash in
-  `settings.parent_pin`; the raw PIN never touches disk or logs.
+- **Rule.** `GET/PUT /api/parent/settings`, `PUT /api/parent/pin`,
+  `GET /api/mentor/logs`, and `POST/PUT/DELETE /api/lessons` return 401 unless the
+  request carries a valid `X-Parent-Pin` header. The PIN is compared against a
+  salted scrypt hash in `settings.parent_pin`; the raw PIN never touches disk or
+  logs. `PUT /api/parent/pin` verifies `currentPin`, re-hashes `newPin`, and
+  answers `401 {"error":{"code":"bad_pin"}}` on a wrong current PIN. The PIN is
+  chosen once at first boot; production has **no implicit `1234`** — it generates
+  a random 6-digit PIN and prints it exactly once, or uses `PARENT_PIN`. The only
+  other permitted plaintext copy is a generated PIN on that single log line.
 - **Why.** Profile/project routes are open by design (kids share a device); the parent
-  surface is the only place settings and logs can be changed or read.
+  surface is the only place settings and logs can be changed or read. A known
+  default PIN would make that surface public on every fresh deployment.
 - **Where.** `apps/api/src/lib/http.ts` (`requireParent`, `isParent`),
-  `apps/api/src/lib/pin.ts`, `apps/api/src/lib/store.ts` (`verifyParentPin`).
+  `apps/api/src/lib/pin.ts`, `apps/api/src/lib/store.ts` (`verifyParentPin`,
+  `isSetupComplete`), `apps/api/src/routes/parent.ts`, `apps/api/src/db/seed.ts`.
 
 ### INV-3 — The sandbox iframe is `sandbox="allow-scripts"` only
 
@@ -167,3 +174,21 @@ column as the place to check first.
   416.
 - **Why.** Raw path joining enables `../` traversal out of the media directory.
 - **Where.** `apps/api/src/lib/media.ts` (`serveMedia`).
+
+### INV-15 — First-run setup is an atomic, one-way sentinel
+
+- **Rule.** `settings.setup_complete` gates first-run onboarding. `GET /api/config`
+  exposes `needsSetup = !has(setup_complete)`; when true the web app shows the
+  wizard, never an empty/broken profile grid. `POST /api/setup` is the only path
+  that creates a fresh install's PIN and profiles, and it must, in a single SQLite
+  transaction with a re-check under the lock: hash the PIN, replace/create 1–4
+  profiles, and set the sentinel. After it completes, every call returns
+  `409 {"error":{"code":"already_setup"}}`. Demo seeding (`SEED_DEMO_PROFILES`)
+  sets the sentinel itself. Boot sets it for a legacy database that already has
+  profiles **and** a `parent_pin`; never for a genuinely fresh database.
+- **Why.** A half-applied setup, a double-submit, or an upgrade showing a wizard
+  over a working family install are data-loss and confusion bugs. Demo data must
+  never be part of a real install by default.
+- **Where.** `apps/api/src/routes/setup.ts`, `apps/api/src/db/seed.ts`,
+  `apps/api/src/lib/store.ts` (`isSetupComplete`, `markSetupComplete`),
+  `apps/api/src/routes/config.ts`, `apps/web/src/components/SetupWizard.tsx`.

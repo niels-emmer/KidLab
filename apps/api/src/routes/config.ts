@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { getDb } from '../db';
 import { env, llmConfigured, paths } from '../env';
-import { defaultDailyLimit } from '../lib/store';
+import { defaultDailyLimit, isSetupComplete } from '../lib/store';
 
 // Must stay in sync with the web template gallery (apps/web/src/lib/templates.ts):
 // these ids are what Studio sends as `project.template`.
@@ -48,6 +48,7 @@ export async function configRoutes(app: FastifyInstance): Promise<void> {
       defaults: { dailyAiLimit: defaultDailyLimit(db) },
       templates: TEMPLATES,
       media: fs.existsSync(paths.media),
+      needsSetup: !isSetupComplete(db),
     };
   });
 }

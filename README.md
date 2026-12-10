@@ -66,6 +66,11 @@ docker compose -f docker/docker-compose.yml up --build
 
 Open **http://localhost:3000**.
 
+`docker/.env.example` sets `SEED_DEMO_PROFILES=true`, so the first open shows the
+Alex/Sam demo profiles. For a real family install, set it to `false` and the
+first-run wizard appears instead: create a parent PIN, add 1–4 kids, and you land
+on Home.
+
 The image builds `apps/web`, builds `apps/api`, prunes dev dependencies, installs
 `python3` in the runtime, and runs as the non-root `node` user. The healthcheck
 (`GET /api/health`) reports container health.
@@ -116,7 +121,8 @@ routes), and never intercepts `/api/*`.
 | `LLM_BASE_URL` | *(empty)* | OpenAI-compatible base, e.g. `http://127.0.0.1:11434/v1` |
 | `LLM_API_KEY` | *(empty)* | API key. **Required** for LLM mode (dummy value for Ollama) |
 | `LLM_MODEL` | *(empty)* | Model id, e.g. `llama3.1` or `gpt-4o-mini` |
-| `PARENT_PIN` | `1234` | Parent PIN used **on first boot** (stored salted-hashed) |
+| `PARENT_PIN` | *(empty)* | First-boot parent PIN. Empty → a random 6-digit PIN printed once in production, or `1234` in development. Stored salted-hashed |
+| `SEED_DEMO_PROFILES` | `false` (prod) / `true` (dev) | Seed the Alex/Sam demo profiles and skip the first-run wizard |
 | `WEB_ORIGIN` | `http://localhost:5173` | Allowed CORS origin in dev |
 | `RATE_LIMIT_RUN_MAX` | `60` | `/api/run` requests per minute |
 | `RATE_LIMIT_MENTOR_MAX` | `30` | `/api/mentor` requests per minute |
@@ -171,22 +177,53 @@ the default limit in the parent settings.
 
 ---
 
-## Parent PIN
+## First run, onboarding & parent PIN
 
-The default PIN is **1234** when `PARENT_PIN` is unset. On first boot the PIN is
-stored as a salted `scrypt` hash in the `settings` table — the raw PIN is never
-written to disk or logs.
+A fresh database starts in one of two ways:
 
-Parent routes require the header:
+- **Demo mode** — `SEED_DEMO_PROFILES=true` (the docker example sets this), or any
+  non-production install with the flag unset. Alex and Sam exist and setup is
+  already complete, so `/` shows the profile picker.
+- **Real install** — `SEED_DEMO_PROFILES=false` in production. No profiles exist;
+  `GET /api/config` returns `needsSetup: true` and `/` shows a three-step wizard
+  (parent PIN → add kids → summary). `POST /api/setup` creates the PIN and 1–4
+  profiles atomically, then answers `409 already_setup` forever after.
+
+Existing databases migrate silently: if `setup_complete` is missing but profiles
+and a parent PIN exist, boot marks setup complete. Only a genuinely fresh,
+non-demo database gets the wizard. Demo profiles are never deleted from an
+existing database.
+
+The parent PIN is read **once, on first boot**, and stored only as a salted
+`scrypt` hash (`settings.parent_pin`) — the raw PIN never touches disk. Boot
+chooses it as follows:
+
+| Situation | Effective PIN |
+| --- | --- |
+| `PARENT_PIN` set | that value |
+| unset, `NODE_ENV=production` | a random 6-digit PIN, printed once to the log |
+| unset, non-production | `1234` (dev convenience; setup still applies on a fresh non-demo database) |
+
+The generated production PIN is printed exactly once, on the first boot only:
 
 ```
-X-Parent-Pin: 1234
+FIRST-BOOT PARENT PIN: 482913 — change it in Grown-ups → Settings
 ```
 
-Set `PARENT_PIN` **before the first boot** to choose a different PIN. Changing
-the env var later does not rewrite an existing hash; to reset, stop the app and
-delete `DATA_DIR/kidlab.sqlite` (this also resets profiles, projects, and
-lessons to the seed state).
+Only its hash is stored, so it cannot be recovered later — save it. A production
+install that still verifies as `1234` logs a `SECURITY WARNING` on every boot.
+
+Parent routes require the header `X-Parent-Pin: <pin>`. Change the PIN in
+**Grown-ups → Settings → Change parent PIN** (`PUT /api/parent/pin`); it verifies
+the current PIN, re-hashes the new one, and the browser updates its cached PIN.
+`GET /api/parent/settings` reports `pinIsDefault: true` while the stored PIN still
+verifies as `1234`, and the dashboard shows a dismissible banner that links to
+the form.
+
+Changing `PARENT_PIN` or `SEED_DEMO_PROFILES` later does **not** rewrite an
+existing database. To start over, stop the app and delete `DATA_DIR/kidlab.sqlite`
+(this also resets profiles, projects, and lessons to the seed state). See
+`docs/DEBUGGING.md` §16 for the forget-the-PIN recovery path.
 
 ---
 
@@ -221,7 +258,7 @@ All responses are JSON under `/api`. Errors are `{"error":{"code","message"}}`.
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/api/health` | `{status,uptime,version}` |
-| GET | `/api/config` | LLM status, defaults, templates, media |
+| GET | `/api/config` | LLM status, defaults, templates, media, `needsSetup` |
 | GET | `/api/profiles` | Profiles with `aiUsedToday` |
 | POST/PATCH/DELETE | `/api/profiles[/:id]` | Profile CRUD |
 | GET | `/api/profiles/:id/projects` | Project summaries |
@@ -237,8 +274,10 @@ All responses are JSON under `/api`. Errors are `{"error":{"code","message"}}`.
 | POST | `/api/mentor` | Offline or LLM mentor; daily cap |
 | GET | `/api/mentor/logs?profileId=` | **Parent** |
 | POST | `/api/agent` | `plan` / `diff` / `test` stages |
+| POST | `/api/setup` | One-time first-run setup `{parentPin, children}`; `409 already_setup` after |
 | POST | `/api/parent/login` | `{pin} -> {ok}` |
-| GET/PUT | `/api/parent/settings` | **Parent** |
+| PUT | `/api/parent/pin` | **Parent**; change PIN `{currentPin, newPin}` |
+| GET/PUT | `/api/parent/settings` | **Parent**; includes `pinIsDefault` |
 
 **Parent** routes require `X-Parent-Pin`. Challenges come in three kinds:
 
@@ -304,8 +343,8 @@ extra privileges. Run it on a trusted home network.
 ```
 
 The database schema is created with idempotent DDL on boot and seeded in
-generations (two profiles, then the 14-module curriculum and its 18 challenges,
-then content revisions). Re-running the app is always safe: seeding inserts only
+generations (the optional demo profiles, then the always-seeded 14-module
+curriculum and its 18 challenges, then content revisions). Re-running the app is always safe: seeding inserts only
 what is missing, and authored-text updates are gated by a `CONTENT_REVISION`
 counter so a rewritten lesson reaches an existing install exactly once. See
 `docs/CONTENT-GUIDE.md` § Seeding.

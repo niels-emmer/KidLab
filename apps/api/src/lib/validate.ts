@@ -116,3 +116,24 @@ export const parentLoginSchema = z.object({
 export const parentSettingsSchema = z.object({
   dailyAiLimitDefault: z.number().int().min(0).max(100000).optional(),
 });
+
+/** A parent PIN: 4–20 letters or digits, never stored raw. */
+export const pinValueSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9]{4,20}$/, 'Use 4–20 letters or numbers');
+
+export const setupChildSchema = z.object({
+  name: z.string().trim().min(1, 'Give each child a name').max(24),
+  avatar: z.string().min(1).max(8),
+  tier: tierSchema,
+});
+
+export const setupSchema = z.object({
+  parentPin: pinValueSchema,
+  children: z.array(setupChildSchema).min(1).max(4),
+});
+
+export const changePinSchema = z.object({
+  currentPin: z.string().min(1).max(200),
+  newPin: pinValueSchema,
+});

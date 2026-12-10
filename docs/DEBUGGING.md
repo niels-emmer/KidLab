@@ -242,10 +242,11 @@ longer matches the stored hash (PIN was reset on the server).
 curl -s -H 'X-Parent-Pin: 1234' localhost:3000/api/parent/settings
 ```
 
-**Fix.** The default PIN is `1234` on a fresh DB (`PARENT_PIN` before first boot
-chooses another). The hash is written once; changing the env var later does not rewrite
-it. To reset, stop the app and remove `DATA_DIR/kidlab.sqlite` (`README.md` → Parent
-PIN). In the UI, "Lock" clears the cached PIN.
+**Fix.** A fresh development/demo DB uses `1234`; production generates a random
+6-digit PIN printed once at first boot (`PARENT_PIN` set up front overrides both).
+The hash is written once; changing the env var later does not rewrite it. Change it
+in Grown-ups → Settings, or see §16 to reset a forgotten PIN. In the UI, "Lock"
+clears the cached PIN.
 
 ## 14. Runner timeout / non-zero exit codes
 
@@ -274,3 +275,34 @@ something bypassed it.
 `setPreviewFiles`. If `previewFiles` is set inside `updateFile`, the debounce is gone.
 
 **Fix.** Keep `files` (editor state) and `previewFiles` (iframe input) separate.
+
+## 16. Forgot the parent PIN / missed the generated first-boot PIN
+
+**Cause.** The PIN is stored only as a salted `scrypt` hash (`settings.parent_pin`),
+so there is nothing to read back. In production with no `PARENT_PIN`, a random
+6-digit PIN is printed **once** on the first boot and never again.
+
+**Check.** Look for the one-time line in the retained startup logs:
+
+```bash
+docker compose -f docker/docker-compose.yml logs kidlab | grep 'FIRST-BOOT PARENT PIN'
+# local/prod: the terminal scrollback or journald from the first run
+sqlite3 "${DATA_DIR:-./data}/kidlab.sqlite" "select key from settings where key='parent_pin';"
+```
+
+The `sqlite3` query proves a hash exists; it cannot reveal the PIN. If the log line
+was never captured, the generated PIN is unrecoverable — that is the point of
+hashing it.
+
+**Fix (reset).** There is no documented way to recover a lost PIN; reset instead:
+
+1. Stop KidLab.
+2. **Back up** the database first (this is destructive to profiles/projects):
+   `cp "${DATA_DIR:-./data}/kidlab.sqlite" kidlab.backup.sqlite`
+3. Move the file aside and restart:
+   `mv "${DATA_DIR:-./data}/kidlab.sqlite"* /tmp/ && docker compose ... up -d`
+4. On a real install (`SEED_DEMO_PROFILES=false`) the first-run wizard appears;
+   create a new parent PIN and profiles. With demo seeding on, the PIN is `1234`.
+
+If you still know the current PIN, do **not** reset: sign in and use
+Grown-ups → Settings → **Change parent PIN** (`PUT /api/parent/pin`).

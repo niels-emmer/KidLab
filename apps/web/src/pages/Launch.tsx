@@ -1,5 +1,7 @@
+import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Lock, Shield, Sparkles } from "lucide-react";
+import { api, type AppConfig } from "@/lib/api";
 import { useProfile } from "@/contexts/ProfileProvider";
 import { ThemeToggle } from "@/contexts/ThemeProvider";
 import { Badge } from "@/components/ui/badge";
@@ -7,15 +9,50 @@ import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/States";
 import { Byte } from "@/components/Byte";
 import { ReadAloud } from "@/components/ReadAloud";
+import { SetupWizard } from "@/components/SetupWizard";
 import { cn } from "@/lib/utils";
 
 export function LaunchPage() {
   const { profiles, loading, error, refresh, selectProfile } = useProfile();
   const navigate = useNavigate();
+  const [config, setConfig] = React.useState<AppConfig | null>(null);
+  const [configLoading, setConfigLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    api
+      .config()
+      .then((next) => {
+        if (!cancelled) setConfig(next);
+      })
+      .catch(() => {
+        if (!cancelled) setConfig(null);
+      })
+      .finally(() => {
+        if (!cancelled) setConfigLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function choose(id: string) {
     selectProfile(id);
     navigate("/home");
+  }
+
+  if (configLoading) {
+    return (
+      <div className="sunny-shell flex min-h-screen items-center justify-center">
+        <LoadingState label="Getting things ready…" />
+      </div>
+    );
+  }
+
+  // A fresh database never renders a broken/empty profile grid: it shows the
+  // first-run wizard instead.
+  if (config?.needsSetup) {
+    return <SetupWizard />;
   }
 
   return (
