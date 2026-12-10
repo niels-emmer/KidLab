@@ -23,6 +23,7 @@ export const lessons = sqliteTable(
     videoUrl: text('video_url'),
     videoPath: text('video_path'),
     starter: text('starter', { mode: 'json' }).notNull(),
+    kind: text('kind', { enum: ['code', 'unplugged'] }).notNull().default('code'),
     createdAt: integer('created_at').notNull(),
   },
   (t) => ({
@@ -44,6 +45,8 @@ export const challenges = sqliteTable(
     starterFiles: text('starter_files', { mode: 'json' }).notNull(),
     hints: text('hints', { mode: 'json' }).notNull(),
     checks: text('checks', { mode: 'json' }).notNull(),
+    kind: text('kind', { enum: ['code', 'ruleworld', 'choice'] }).notNull().default('code'),
+    puzzle: text('puzzle', { mode: 'json' }),
     createdAt: integer('created_at').notNull(),
   },
   (t) => ({

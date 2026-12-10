@@ -1,9 +1,12 @@
 /**
  * Seed curriculum for KidLab.
  *
- * Six modules, each with:
+ * Stage 1 (ord 1-8) lives in ./logic-curriculum.ts: logic before syntax.
+ * Stage 2 (ord 9-14) is the original six projects/games/AI modules.
+ *
+ * Each module has:
  *  - rich markdown lesson content
- *  - a REAL, working starter project (html/css/js)
+ *  - a REAL, working starter project (html/css/js) — or a puzzle
  *  - at least one challenge with deterministic server-side checks
  *
  * The bug-hunt module intentionally ships three broken mini-apps whose checks
@@ -13,11 +16,17 @@
  * them so they survive the TS template literals below.
  */
 
+import { LOGIC_CHALLENGES, LOGIC_LESSONS } from './logic-curriculum';
+import type { Puzzle } from '../lib/ruleworld';
+
 export interface StarterFiles {
   html: string;
   css: string;
   js: string;
 }
+
+export type LessonKind = 'code' | 'unplugged';
+export type ChallengeKind = 'code' | 'ruleworld' | 'choice';
 
 export type CheckType = 'includes' | 'notIncludes' | 'regex' | 'jsEval' | 'custom';
 
@@ -51,6 +60,8 @@ export interface LessonSeed {
   videoUrl: string | null;
   videoPath: string | null;
   starter: { title: string; files: StarterFiles };
+  /** 'unplugged' hides the editor and starter project entirely. */
+  kind?: LessonKind;
 }
 
 export interface ChallengeSeed {
@@ -64,6 +75,10 @@ export interface ChallengeSeed {
   starterFiles: StarterFiles;
   hints: string[];
   checks: CheckSeed[];
+  /** Defaults to 'code' (the editor + preview flow). */
+  kind?: ChallengeKind;
+  /** Required for 'ruleworld' and 'choice'; ignored for 'code'. */
+  puzzle?: Puzzle;
 }
 
 /* ------------------------------------------------------------------ */
@@ -128,7 +143,7 @@ const lesson1: LessonSeed = {
   title: 'How Apps Actually Work',
   summary: 'Three languages, one web page: HTML gives structure, CSS gives style, JavaScript gives behavior and state.',
   tier: 'both',
-  ord: 1,
+  ord: 9,
   contentMd: `# How Apps Actually Work
 
 Every app you have ever used is built from the same three ideas. A web app is
@@ -215,7 +230,7 @@ const challenge1: ChallengeSeed = {
   title: 'Make It Yours: Soundboard',
   summary: 'Add a fourth sound button tuned to high C, and give the page a brand-new color.',
   tier: 'both',
-  ord: 1,
+  ord: 11,
   instructionsMd: `# Make It Yours
 
 The starter soundboard has three pads: Do, Mi, and Sol.
@@ -377,7 +392,7 @@ const lesson2: LessonSeed = {
   title: 'Game Loop & Physics',
   summary: 'requestAnimationFrame, coordinates, velocity, and collision — the four ingredients of every game.',
   tier: 'both',
-  ord: 2,
+  ord: 10,
   contentMd: `# Game Loop & Physics
 
 A game is a loop that runs about 60 times every second. Each trip around the
@@ -462,7 +477,7 @@ const challenge2: ChallengeSeed = {
   title: 'Count Your Bounces',
   summary: 'Add a live score that goes up every time the ball smashes a brick.',
   tier: 'both',
-  ord: 2,
+  ord: 12,
   instructionsMd: `# Count Your Bounces
 
 Right now bricks disappear but nothing is counted. Add a **scoreboard**.
@@ -545,7 +560,7 @@ const lesson3: LessonSeed = {
   title: 'Logic, State & Debugging',
   summary: 'Conditionals, arrays, and the single skill that matters most: reading an error message calmly.',
   tier: 'both',
-  ord: 3,
+  ord: 11,
   contentMd: `# Logic, State & Debugging
 
 Bugs are not failures. They are the app telling you where your *mental model* and
@@ -616,7 +631,7 @@ const bug1: ChallengeSeed = {
   title: 'Bug 1 — The Fair Judge',
   summary: 'The win check is always true. Find the assignment where a comparison belongs.',
   tier: 'both',
-  ord: 3,
+  ord: 13,
   instructionsMd: `# Bug 1 — The Fair Judge
 
 This app is supposed to win only when \`score\` is exactly \`10\`.
@@ -682,7 +697,7 @@ const bug2: ChallengeSeed = {
   title: 'Bug 2 — The Shy List',
   summary: 'The loop runs one step too far and prints a mystery fourth item.',
   tier: 'both',
-  ord: 4,
+  ord: 14,
   instructionsMd: `# Bug 2 — The Shy List
 
 The list should show exactly three fruits: apple, banana, cherry.
@@ -746,7 +761,7 @@ const bug3: ChallengeSeed = {
   title: 'Bug 3 — The Missing Element',
   summary: 'A typo in an id makes getElementById return null and the app throws.',
   tier: 'both',
-  ord: 5,
+  ord: 15,
   instructionsMd: `# Bug 3 — The Missing Element
 
 Open the console. You will see something like:
@@ -869,7 +884,7 @@ const lesson4: LessonSeed = {
   title: 'How AI Models Learn & Predict',
   summary: 'Patterns, training examples, and why a model can sound confident while being completely wrong.',
   tier: 'both',
-  ord: 4,
+  ord: 12,
   contentMd: `# How AI Models Learn & Predict
 
 An AI model is a **pattern machine**. It does not "know" facts the way you do.
@@ -944,7 +959,7 @@ const challenge4: ChallengeSeed = {
   title: 'Teach It Doubt',
   summary: 'Make the model admit when an input is outside its training examples.',
   tier: 'both',
-  ord: 6,
+  ord: 16,
   instructionsMd: `# Teach It Doubt
 
 The model is always 100% confident. That is a hallucination waiting to happen.
@@ -1053,7 +1068,7 @@ const lesson5: LessonSeed = {
   title: 'Prompt Engineering & Guardrails',
   summary: 'Vague vs precise specs, system instructions, and constraints that keep an AI on the rails.',
   tier: 'both',
-  ord: 5,
+  ord: 13,
   contentMd: `# Prompt Engineering & Guardrails
 
 A prompt is a **specification**. The clearer the spec, the less the model has to
@@ -1122,7 +1137,7 @@ const challenge5: ChallengeSeed = {
   title: 'Rewrite the Prompt',
   summary: 'Turn "make a game" into a precise spec with a role, constraints, and an output format.',
   tier: 'both',
-  ord: 7,
+  ord: 17,
   instructionsMd: `# Rewrite the Prompt
 
 The starter prompt is vague: \`make a game\`.
@@ -1281,7 +1296,7 @@ const lesson6: LessonSeed = {
   title: 'Your First Agentic Build',
   summary: 'Spec → Plan → Diff → Test: how to work with an AI agent like a senior engineer, not a vending machine.',
   tier: 'both',
-  ord: 6,
+  ord: 14,
   contentMd: `# Your First Agentic Build
 
 An **agent** is an AI that does more than chat: it plans, edits files, and runs
@@ -1359,7 +1374,7 @@ const challenge6: ChallengeSeed = {
   title: 'Power-Ups & Scoreboard',
   summary: 'Add a scoreboard and a power-up star that doubles points for a few seconds.',
   tier: 'builder',
-  ord: 8,
+  ord: 18,
   instructionsMd: `# Power-Ups & Scoreboard
 
 Ship the spec from the lesson against the Star Catcher game.
@@ -1423,6 +1438,7 @@ and power-up wiring. Then run the game and play it for real.
 /* ------------------------------------------------------------------ */
 
 export const LESSON_SEEDS: LessonSeed[] = [
+  ...LOGIC_LESSONS,
   lesson1,
   lesson2,
   lesson3,
@@ -1432,6 +1448,7 @@ export const LESSON_SEEDS: LessonSeed[] = [
 ];
 
 export const CHALLENGE_SEEDS: ChallengeSeed[] = [
+  ...LOGIC_CHALLENGES,
   challenge1,
   challenge2,
   bug1,
