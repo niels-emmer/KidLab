@@ -6,6 +6,7 @@ import { env, llmConfigured, mailerConfigured } from '../env';
 import { badRequest, fail, notFound, requireParentSession, toIso, zodMessage } from '../lib/http';
 import { parentSettingsSchema } from '../lib/validate';
 import { defaultDailyLimit, setSetting } from '../lib/store';
+import { getLeaderboardEnabled, setLeaderboardEnabled } from '../lib/gamification';
 import {
   findAccountById,
   profileForAccountId,
@@ -26,6 +27,7 @@ export async function parentRoutes(app: FastifyInstance): Promise<void> {
       dailyAiLimitDefault: defaultDailyLimit(db),
       smtpConfigured: mailerConfigured(),
       appUrlConfigured: Boolean(env.appUrl),
+      leaderboardEnabled: getLeaderboardEnabled(db),
     };
   });
 
@@ -37,6 +39,9 @@ export async function parentRoutes(app: FastifyInstance): Promise<void> {
     const db = getDb();
     if (parsed.data.dailyAiLimitDefault !== undefined) {
       setSetting(db, 'daily_ai_limit_default', { value: parsed.data.dailyAiLimitDefault });
+    }
+    if (parsed.data.leaderboardEnabled !== undefined) {
+      setLeaderboardEnabled(db, parsed.data.leaderboardEnabled);
     }
     return { ok: true };
   });

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, BookOpen, Clock, Play, Sparkles, Swords, Wand2 } from "lucide-react";
-import { api, type ProjectSummary } from "@/lib/api";
+import { ArrowRight, BookOpen, Clock, Flame, Play, Sparkles, Swords, Trophy, Wand2 } from "lucide-react";
+import { api, type ProjectSummary, type Scoreboard } from "@/lib/api";
 import { useProfile } from "@/contexts/ProfileProvider";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/Progress";
@@ -47,6 +47,23 @@ function greeting(): string {
 export function HomePage() {
   const { profile } = useProfile();
   const [recent, setRecent] = React.useState<ProjectSummary | null>(null);
+  const [board, setBoard] = React.useState<Scoreboard | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!profile) return;
+    api
+      .scoreboard("week")
+      .then((next) => {
+        if (!cancelled) setBoard(next);
+      })
+      .catch(() => {
+        /* the home page still works without a trophy teaser */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -76,6 +93,14 @@ export function HomePage() {
   const ratio = limit > 0 ? Math.min(used / limit, 1) : 0;
   const atLimit = limit > 0 && remaining === 0;
   const greetingText = `${greeting()}, ${profile.name}! What do you want to make today?`;
+  const gapToNext = board?.leaderboardEnabled
+    ? (() => {
+        const index = board.players.findIndex((player) => player.isMe);
+        if (index <= 0) return null;
+        const ahead = board.players[index - 1];
+        return { name: ahead.name, gap: Math.max(ahead.points - board.me.points, 0) };
+      })()
+    : null;
 
   return (
     <div className="space-y-7">
@@ -95,6 +120,46 @@ export function HomePage() {
         </div>
         <Byte className="hidden size-28 sm:block" />
       </div>
+
+      {board ? (
+        <Link
+          to="/scoreboard"
+          className="focus-ring group flex flex-wrap items-center gap-4 rounded-3xl border-[3px] border-accent-sunshine/60 bg-accent-sunshine-soft p-5 shadow-[0_6px_0_hsl(var(--accent-sunshine)/.35)] transition-transform hover:-translate-y-0.5 sm:p-6"
+        >
+          <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-accent-sunshine text-3xl" aria-hidden>
+            🏆
+          </span>
+          <span className="min-w-0 flex-1 basis-48">
+            <span className="block text-xs font-extrabold uppercase tracking-[0.14em] text-[#5A3B00] dark:text-accent-sunshine">
+              Trophies
+            </span>
+            <span className="block text-xl font-extrabold leading-tight tracking-tight sm:text-2xl">
+              {board.me.points} point{board.me.points === 1 ? "" : "s"} · #{board.me.rank}
+            </span>
+            <span className="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold text-muted-foreground">
+              <span className="inline-flex items-center gap-1">
+                <Flame className="size-4 text-[hsl(var(--accent-coral))]" />
+                {board.me.streakDays}-day streak
+              </span>
+              {gapToNext ? (
+                <>
+                  <span aria-hidden>·</span>
+                  <span>
+                    {gapToNext.gap > 0
+                      ? `${gapToNext.gap} points to catch ${gapToNext.name}`
+                      : `tied with ${gapToNext.name}`}
+                  </span>
+                </>
+              ) : null}
+            </span>
+          </span>
+          <span className="inline-flex min-h-12 w-full items-center justify-center rounded-2xl border-2 border-accent-sunshine/70 bg-card px-6 text-[17px] font-extrabold text-[#5A3B00] dark:text-accent-sunshine sm:w-auto">
+            <Trophy className="mr-2 size-5" />
+            See trophies
+            <ArrowRight className="ml-2 size-5 transition-transform group-hover:translate-x-1" />
+          </span>
+        </Link>
+      ) : null}
 
       {recent ? (
         <Link

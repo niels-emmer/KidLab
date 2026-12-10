@@ -12,6 +12,7 @@ import { LessonDetailPage } from "@/pages/LessonDetail";
 import { ChallengesPage } from "@/pages/Challenges";
 import { StudioPage } from "@/pages/Studio";
 import { ParentPage } from "@/pages/Parent";
+import { ScoreboardPage } from "@/pages/Scoreboard";
 
 // CodeMirror lives in these routes, so load them on demand to keep the initial bundle small.
 const ChallengeDetailPage = React.lazy(() =>
@@ -107,6 +108,14 @@ export function App() {
           element={
             <RequireKid>
               <StudioPage />
+            </RequireKid>
+          }
+        />
+        <Route
+          path="/scoreboard"
+          element={
+            <RequireKid>
+              <ScoreboardPage />
             </RequireKid>
           }
         />

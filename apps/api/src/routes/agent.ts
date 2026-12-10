@@ -4,6 +4,7 @@ import { getDb, schema } from '../db';
 import { badRequest, notFound, requireProfileAccess, requireSession, zodMessage } from '../lib/http';
 import { agentSchema } from '../lib/validate';
 import { diffStage, planStage, testStage, type AgentFiles } from '../lib/agent';
+import { awardAgentTest } from '../lib/gamification';
 
 export async function agentRoutes(app: FastifyInstance): Promise<void> {
   app.post('/agent', async (req, reply) => {
@@ -31,6 +32,14 @@ export async function agentRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const { tests, passed } = testStage(code, data.approvedDiffIds);
+    if (passed) {
+      const project = data.projectId
+        ? db.select().from(schema.projects).where(eq(schema.projects.id, data.projectId)).all()[0]
+        : undefined;
+      if (!project || project.profileId === data.profileId) {
+        awardAgentTest(data.profileId, data.projectId ?? null, project?.title ?? null);
+      }
+    }
     return { stage: 'test', tests, passed };
   });
 }

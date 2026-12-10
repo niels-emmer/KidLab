@@ -256,6 +256,7 @@ export function StudioEditorPage() {
     ) : (
       <AgentWorkflow
         profileId={profile.id}
+        projectId={project.id}
         files={files}
         consoleOutput={consoleOutput}
         onApply={replaceFiles}

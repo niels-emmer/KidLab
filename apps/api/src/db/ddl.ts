@@ -164,6 +164,35 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+-- Gamification. Points are awarded only by the server (lib/gamification.ts),
+-- never accepted from a client. Kind deliberately has no 'champion' row: the
+-- weekly bonus is derived from weekly_champions so a closed week's score is
+-- never rewritten.
+CREATE TABLE IF NOT EXISTS activity_events (
+  id TEXT PRIMARY KEY,
+  profile_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('lesson','challenge','project','version','agent_test','streak')),
+  slug TEXT NOT NULL,
+  points INTEGER NOT NULL,
+  meta TEXT,
+  created_at INTEGER NOT NULL
+);
+-- One award per (profile, kind, slug). Repeatable kinds encode their own
+-- uniqueness in the slug: version -> "<projectId>:<epoch-ms>",
+-- agent_test -> "<projectId>:<YYYY-MM-DD>", streak -> "<YYYY-MM-DD>".
+CREATE UNIQUE INDEX IF NOT EXISTS activity_events_unique_idx
+  ON activity_events(profile_id, kind, slug);
+CREATE INDEX IF NOT EXISTS activity_events_profile_time_idx
+  ON activity_events(profile_id, created_at);
+CREATE INDEX IF NOT EXISTS activity_events_time_idx ON activity_events(created_at);
+
+CREATE TABLE IF NOT EXISTS weekly_champions (
+  week_start TEXT PRIMARY KEY,
+  profile_id TEXT NOT NULL,
+  points INTEGER NOT NULL,
+  awarded_at INTEGER NOT NULL
+);
 `;
 
 /**

@@ -368,6 +368,83 @@ export interface ParentSettings {
   dailyAiLimitDefault: number;
   smtpConfigured: boolean;
   appUrlConfigured: boolean;
+  leaderboardEnabled: boolean;
+}
+
+export type ScoreWindow = "week" | "month" | "all";
+
+export type ActivityKind = "lesson" | "challenge" | "project" | "version" | "agent_test" | "streak";
+
+export interface ScoreBadge {
+  id: string;
+  label: string;
+  description: string;
+  earnedAt: string | null;
+}
+
+export interface NextBadge {
+  id: string;
+  label: string;
+  progress: number;
+  target: number;
+}
+
+export interface ScorePlayer {
+  profileId: string;
+  name: string;
+  avatar: string;
+  tier: Tier;
+  points: number;
+  rank: number;
+  streakDays: number;
+  isMe: boolean;
+}
+
+export interface Scoreboard {
+  window: ScoreWindow;
+  startsAt: string;
+  endsAt: string;
+  updatedAt: string;
+  me: {
+    profileId: string;
+    name: string;
+    avatar: string;
+    tier: Tier;
+    points: number;
+    rank: number;
+    streakDays: number;
+    badges: ScoreBadge[];
+    nextBadge: NextBadge | null;
+  };
+  players: ScorePlayer[];
+  champion: { profileId: string; name: string; weekStart: string; points: number } | null;
+  leaderboardEnabled: boolean;
+}
+
+export interface TimelineEvent {
+  kind: ActivityKind;
+  slug: string;
+  title: string;
+  points: number;
+  at: string;
+}
+
+export interface TimelineDay {
+  date: string;
+  total: number;
+  events: TimelineEvent[];
+}
+
+export interface Timeline {
+  days: TimelineDay[];
+  totals: {
+    points: number;
+    lessons: number;
+    challenges: number;
+    projects: number;
+    activeDays: number;
+  };
+  byKind: Record<ActivityKind, number>;
 }
 
 export class ApiError extends Error {
@@ -570,7 +647,15 @@ export const api = {
     code?: ProjectFiles;
     approvedDiffIds?: string[];
     consoleOutput?: string;
+    projectId?: string;
   }) => request<AgentResponse>("/agent", jsonBody(body)),
+
+  // --- Trophies -----------------------------------------------------------
+  scoreboard: (window: ScoreWindow = "week") =>
+    request<Scoreboard>(`/scoreboard?window=${window}`),
+  scoreboardTimeline: (window: ScoreWindow = "week") =>
+    request<Timeline>(`/scoreboard/timeline?window=${window}`),
+  scoreboardBadges: () => request<ScoreBadge[]>("/scoreboard/badges"),
 
   // --- Invites ------------------------------------------------------------
   listInvites: () => parentFetch<Invite[]>("/invites"),
@@ -584,7 +669,7 @@ export const api = {
 
   // --- Parent settings ----------------------------------------------------
   parentSettings: () => parentFetch<ParentSettings>("/parent/settings"),
-  updateParentSettings: (body: { dailyAiLimitDefault?: number }) =>
+  updateParentSettings: (body: { dailyAiLimitDefault?: number; leaderboardEnabled?: boolean }) =>
     parentFetch<{ ok: true }>("/parent/settings", {
       method: "PUT",
       body: JSON.stringify(body),

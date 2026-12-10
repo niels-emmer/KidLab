@@ -15,6 +15,7 @@ import {
   projectVersionSchema,
   updateProjectSchema,
 } from '../lib/validate';
+import { awardProject, awardVersion } from '../lib/gamification';
 
 function toProject(p: typeof schema.projects.$inferSelect) {
   return {
@@ -83,6 +84,7 @@ export async function projectRoutes(app: FastifyInstance): Promise<void> {
       updatedAt: now,
     };
     db.insert(schema.projects).values(row).run();
+    awardProject(data.profileId, row.id, data.title, now);
     return toProject(row as typeof schema.projects.$inferSelect);
   });
 
@@ -133,6 +135,8 @@ export async function projectRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const updated = db.select().from(schema.projects).where(eq(schema.projects.id, id)).all()[0];
+    // A real content change is a "version saved" award, capped at two per day.
+    if (filesChanged) awardVersion(existing.profileId, id, updated.title, now);
     return toProject(updated);
   });
 
@@ -173,20 +177,24 @@ export async function projectRoutes(app: FastifyInstance): Promise<void> {
     if (!project) return;
     const db = getDb();
 
-    const count = db
+    const versions = db
       .select()
       .from(schema.projectVersions)
       .where(eq(schema.projectVersions.projectId, id))
-      .all().length;
+      .all()
+      .sort((a, b) => b.createdAt - a.createdAt);
+    const latest = versions[0];
+    const filesChanged = !latest || JSON.stringify(latest.files) !== JSON.stringify(project.files);
 
     const version = {
       id: 'ver_' + randomUUID(),
       projectId: id,
-      label: parsed.data.label ?? `Snapshot ${count + 1}`,
+      label: parsed.data.label ?? `Snapshot ${versions.length + 1}`,
       files: project.files,
       createdAt: Date.now(),
     };
     db.insert(schema.projectVersions).values(version).run();
+    if (filesChanged) awardVersion(project.profileId, id, project.title, version.createdAt);
     return { id: version.id, label: version.label, createdAt: toIso(version.createdAt) };
   });
 

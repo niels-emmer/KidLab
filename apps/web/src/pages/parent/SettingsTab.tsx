@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Cpu, KeyRound, Loader2, Mail, Save, Server, ShieldCheck } from "lucide-react";
+import { Cpu, KeyRound, Loader2, Mail, Save, Server, ShieldCheck, Trophy } from "lucide-react";
 import { api, type ParentSettings } from "@/lib/api";
 import { useProfile } from "@/contexts/ProfileProvider";
 import { useToast } from "@/components/ui/toast";
@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { ErrorState, LoadingState } from "@/components/States";
 import { PasswordLesson } from "@/components/PasswordLesson";
 import { errorMessage } from "@/lib/utils";
@@ -19,6 +20,7 @@ export function SettingsTab() {
   const [error, setError] = React.useState<string | null>(null);
   const [limit, setLimit] = React.useState("50");
   const [saving, setSaving] = React.useState(false);
+  const [savingBoard, setSavingBoard] = React.useState(false);
 
   const [currentPassword, setCurrentPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
@@ -59,6 +61,25 @@ export function SettingsTab() {
       toast({ title: "Couldn't save settings", description: errorMessage(err), variant: "error" });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function toggleLeaderboard(next: boolean) {
+    setSavingBoard(true);
+    try {
+      await api.updateParentSettings({ leaderboardEnabled: next });
+      setSettings((prev) => (prev ? { ...prev, leaderboardEnabled: next } : prev));
+      toast({
+        title: next ? "Family board is on" : "Family board is off",
+        description: next
+          ? "Kids can compare points again. Their own score is always visible."
+          : "Kids still see their own score and badges; other players are hidden.",
+        variant: "success",
+      });
+    } catch (err) {
+      toast({ title: "Couldn't change the family board", description: errorMessage(err), variant: "error" });
+    } finally {
+      setSavingBoard(false);
     }
   }
 
@@ -182,6 +203,35 @@ export function SettingsTab() {
             Change password
           </Button>
         </form>
+      </section>
+
+      <section className="space-y-3 rounded-xl border border-border bg-card p-5 lg:col-span-2">
+        <div className="flex items-center gap-2">
+          <Trophy className="size-5 text-primary" />
+          <h3 className="font-bold">Family board</h3>
+          {settings.leaderboardEnabled ? <Badge variant="mint">on</Badge> : <Badge variant="secondary">off</Badge>}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="max-w-prose space-y-1">
+            <p className="font-semibold">Let kids see the family scoreboard</p>
+            <p className="text-sm text-muted-foreground">
+              On: kids compare weekly and all-time points, with names and avatars only. Off: each kid
+              still sees their own score and badges, and other players are hidden. There are no ads,
+              notifications, or “you will lose your points” warnings either way.
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-bold text-muted-foreground">
+              {savingBoard ? "Saving…" : settings.leaderboardEnabled ? "On" : "Off"}
+            </span>
+            <Switch
+              checked={settings.leaderboardEnabled}
+              disabled={savingBoard}
+              onCheckedChange={(checked) => void toggleLeaderboard(checked)}
+              aria-label="Show the family scoreboard"
+            />
+          </div>
+        </div>
       </section>
 
       <section className="space-y-3 rounded-xl border border-border bg-card p-5 lg:col-span-2">

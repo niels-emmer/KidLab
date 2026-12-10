@@ -23,7 +23,9 @@ import { setupRoutes } from './routes/setup';
 import { authRoutes } from './routes/auth';
 import { inviteRoutes } from './routes/invites';
 import { progressRoutes } from './routes/progress';
+import { scoreboardRoutes } from './routes/scoreboard';
 import { purgeExpiredSessions } from './lib/session';
+import { backfillActivity, sweepChampions } from './lib/gamification';
 
 function resolveWebDist(): string | null {
   const candidates = [
@@ -112,6 +114,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(authRoutes, { prefix: '/api' });
   await app.register(inviteRoutes, { prefix: '/api' });
   await app.register(progressRoutes, { prefix: '/api' });
+  await app.register(scoreboardRoutes, { prefix: '/api' });
 
   // --- Media (Range-capable) -----------------------------------------
   app.get('/media/*', async (req, reply) => {
@@ -145,6 +148,9 @@ export async function buildApp(): Promise<FastifyInstance> {
 export async function start(): Promise<void> {
   const db = initDb();
   seedIfNeeded(db);
+  // History -> events once, then settle any week that closed while we were off.
+  backfillActivity();
+  sweepChampions();
   purgeExpiredSessions();
 
   fs.mkdirSync(paths.media, { recursive: true });

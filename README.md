@@ -95,6 +95,12 @@ engineering, and an agentic build.
 - **Server-side progress.** Lesson and challenge completion is stored per profile in
   SQLite and served through `/api/progress`, so a kid's progress follows their
   account across devices instead of living in the browser.
+- **A family trophy board.** Lessons, challenges, projects, saved changes and
+  agent tests earn server-awarded points; active days add a small streak bonus and
+  a closed week crowns one champion. **Trophies** shows a weekly/monthly/all-time
+  leaderboard, a per-day story, and a badge shelf. Points never go down, and a
+  parent can switch the family board off in Settings while each kid keeps their
+  own score. See [docs/GAMIFICATION.md](docs/GAMIFICATION.md).
 - **A teaching sandbox, honestly labelled.** JS and Python run in a child process
   with a 3-second timeout, a 64 MB V8 cap, an empty environment, and a throwaway
   working directory.
@@ -299,8 +305,11 @@ All responses are JSON under `/api`; errors are
 | POST | `/api/run` | Session; sandboxed JS/Python; rate limited |
 | POST | `/api/mentor` | Session; offline or LLM mentor; daily cap |
 | GET | `/api/mentor/logs?profileId=` | **Parent** |
-| POST | `/api/agent` | Session; `plan` / `diff` / `test` stages |
-| GET/PUT | `/api/parent/settings` | **Parent**: AI limit, LLM/SMTP status |
+| POST | `/api/agent` | Session; `plan` / `diff` / `test` stages; optional `projectId` |
+| GET | `/api/scoreboard?window=` | Learner only; points, rank, streak, badges, champion |
+| GET | `/api/scoreboard/timeline?window=` | Learner only; days, totals, per-kind counts |
+| GET | `/api/scoreboard/badges` | Learner only; earned and locked badges |
+| GET/PUT | `/api/parent/settings` | **Parent**: AI limit, LLM/SMTP status, `leaderboardEnabled` |
 
 Routes marked **Parent** require the `parent` session; anonymous and kid requests
 that touch another profile are refused (401/403). See
@@ -361,6 +370,8 @@ a trusted network.
 - [docs/INVARIANTS.md](docs/INVARIANTS.md) — numbered, testable rules with where
   each lives in code.
 - [docs/DEBUGGING.md](docs/DEBUGGING.md) — symptom → cause → command → fix.
+- [docs/GAMIFICATION.md](docs/GAMIFICATION.md) — scoring, week boundaries, caps,
+  badges, privacy, and anti-dark-pattern rules.
 - [docs/SECURITY.md](docs/SECURITY.md) — trust boundaries, threats, mitigations and
   residual risks.
 - [docs/UI-SPEC.md](docs/UI-SPEC.md) — kid-friendly UI specification.

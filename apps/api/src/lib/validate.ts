@@ -107,6 +107,8 @@ export const agentSchema = z.object({
   code: filesSchema.optional(),
   approvedDiffIds: z.array(z.string()).max(50).optional(),
   consoleOutput: consoleLinesSchema,
+  /** Optional owning project, used to cap the daily test-pass award per project. */
+  projectId: z.string().max(120).optional(),
 });
 
 export const parentLoginSchema = z.object({
@@ -115,6 +117,7 @@ export const parentLoginSchema = z.object({
 
 export const parentSettingsSchema = z.object({
   dailyAiLimitDefault: z.number().int().min(0).max(100000).optional(),
+  leaderboardEnabled: z.boolean().optional(),
 });
 
 // --- Accounts / auth -------------------------------------------------------

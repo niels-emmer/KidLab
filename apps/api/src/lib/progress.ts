@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
-import { getDb, schema } from '../db';
+import { getDb, getSqlite, schema } from '../db';
+import { awardProgress } from './gamification';
 
 export type ProgressKind = 'challenge' | 'lesson';
 
@@ -16,12 +17,24 @@ export function listProgress(profileId: string): ProgressSummary {
   };
 }
 
-export function recordProgress(profileId: string, kind: ProgressKind, slug: string): void {
-  getDb()
-    .insert(schema.progress)
-    .values({ id: `prg_${profileId}_${kind}_${slug}`, profileId, kind, slug, createdAt: Date.now() })
-    .onConflictDoNothing()
-    .run();
+/**
+ * Mark a lesson/challenge complete. A first-time insert also awards its
+ * gamification event; re-marking an existing row is a no-op (points are never
+ * paid twice because the event's (profile, kind, slug) is unique).
+ */
+export function recordProgress(
+  profileId: string,
+  kind: ProgressKind,
+  slug: string,
+  at = Date.now(),
+): void {
+  const result = getSqlite()
+    .prepare(
+      `INSERT INTO progress (id, profile_id, kind, slug, created_at)
+       VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+    )
+    .run(`prg_${profileId}_${kind}_${slug}`, profileId, kind, slug, at);
+  if (result.changes > 0) awardProgress(profileId, kind, slug, at);
 }
 
 export function isCompleted(profileId: string, kind: ProgressKind, slug: string): boolean {

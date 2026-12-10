@@ -261,3 +261,32 @@
 .prose-kidlab hr {
   @apply my-6 border-border;
 }
+
+/* One-shot confetti for the "you reached number one" celebration. The global
+   prefers-reduced-motion rule above collapses its duration, leaving a static
+   banner instead. */
+@keyframes confetti-fall {
+  0% {
+    transform: translateY(-12vh) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(105vh) rotate(540deg);
+    opacity: 0.9;
+  }
+}
+
+.confetti-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: 0;
+  display: block;
+  width: 10px;
+  height: 16px;
+  border-radius: 3px;
+  animation: confetti-fall 1.8s cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+}

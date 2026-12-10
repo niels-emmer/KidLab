@@ -11,6 +11,7 @@ import {
   Shield,
   Sparkles,
   Swords,
+  Trophy,
   Wand2,
 } from "lucide-react";
 import { ThemeToggle } from "@/contexts/ThemeProvider";
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
   { to: "/learn", label: "Learn", icon: BookOpen, accent: "sky" },
   { to: "/challenges", label: "Play", icon: Swords, accent: "bubblegum" },
   { to: "/studio", label: "Make", icon: Wand2, accent: "grape" },
+  { to: "/scoreboard", label: "Trophies", icon: Trophy, accent: "sunshine" },
 ] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -141,7 +143,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur md:hidden"
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         >
-          <div className="grid grid-cols-3">
+          <div className="grid grid-cols-4">
             {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}
@@ -202,6 +204,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onNavigate={() => setStuffOpen(false)}
               >
                 My lessons
+              </SheetLink>
+              <SheetLink
+                to="/scoreboard"
+                icon={<Trophy className="size-5" />}
+                onNavigate={() => setStuffOpen(false)}
+              >
+                My trophies
               </SheetLink>
             </ul>
 

@@ -52,7 +52,7 @@ apps/api/
   src/lib/ruleworld.ts    Rule-world/choice puzzle types, simulator, grading.
   src/routes/*.ts         health, config, auth, setup, invites, profiles,
                           progress, projects, lessons, challenges, run, mentor,
-                          agent, parent.
+                          agent, parent, scoreboard.
   src/lib/password.ts     scrypt hashes, password policy, invite codes.
   src/lib/session.ts      httpOnly session cookie <-> hashed sessions row.
   src/lib/mailer.ts       optional SMTP (invites, password resets).
@@ -62,6 +62,8 @@ apps/api/
   src/lib/checks.ts       File checks for `kind:'code'` (includes/regex/jsEval/custom).
   src/lib/media.ts        serveMedia(): traversal guard + HTTP Range (206/416).
   src/lib/pin.ts          scrypt hash / timingSafeEqual verify.
+  src/lib/gamification.ts server-authoritative points, ISO weeks, caps, badges,
+                          backfill and weekly-champion sweep.
   src/lib/store.ts        settings helpers, dayKey, ai_usage counters.
   src/lib/validate.ts     Zod schemas for every request body.
   src/lib/http.ts         fail/notFound/badRequest, requireParent, toIso.
@@ -105,7 +107,9 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | `project_versions` | `id` PK · `project_id` (idx) · `label` · `files` JSON · `created_at` |
 | `mentor_logs` | `id` PK · `profile_id` (idx) · `mode` · `provider` · `code` JSON · `question` null · `reply` · `created_at` |
 | `ai_usage` | `id` PK · `profile_id` · `day` TEXT `YYYY-MM-DD` · `count` INT — unique `(profile_id, day)` |
-| `settings` | `key` PK · `value` JSON — holds `parent_pin` (legacy only), `daily_ai_limit_default`, `seeded_v1`, `seeded_v2`, `content_revision`, `setup_complete` |
+| `activity_events` | `id` PK · `profile_id` (idx) · `kind` CHECK(lesson,challenge,project,version,agent_test,streak) · `slug` · `points` INT · `meta` JSON null · `created_at` (idx) — unique `(profile_id, kind, slug)` |
+| `weekly_champions` | `week_start` TEXT `YYYY-MM-DD` PK · `profile_id` · `points` INT · `awarded_at` |
+| `settings` | `key` PK · `value` JSON — holds `parent_pin` (legacy only), `daily_ai_limit_default`, `leaderboard_enabled`, `activity_backfill_v1`, `seeded_v1`, `seeded_v2`, `content_revision`, `setup_complete` |
 
 `projects.files`, `project_versions.files`, `challenges.starter_files`, and
 `mentor_logs.code` all hold `{ html, css, js }`.
@@ -158,8 +162,11 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | POST | `/api/run` | Run JS/Python; rate limit `RATE_LIMIT_RUN_MAX`/min | session |
 | POST | `/api/mentor` | Hint; rate limit; daily cap only for LLM | session |
 | GET | `/api/mentor/logs` | `?profileId=`, newest first | **Parent** |
-| POST | `/api/agent` | `plan` / `diff` / `test` stage | own profile |
-| GET/PUT | `/api/parent/settings` | AI limit, LLM/SMTP status | **Parent** |
+| POST | `/api/agent` | `plan` / `diff` / `test` stage; optional `projectId` | own profile |
+| GET | `/api/scoreboard` | `?window=week/month/all`; player rows, me, champion | learner profile |
+| GET | `/api/scoreboard/timeline` | `?window=`; per-day events and totals | learner profile |
+| GET | `/api/scoreboard/badges` | Earned/locked badge shelf | learner profile |
+| GET/PUT | `/api/parent/settings` | AI limit, LLM/SMTP status, `leaderboardEnabled` | **Parent** |
 | GET | `/media/*` | Local media with HTTP Range | — |
 
 Session = a valid `kidlab_session` cookie. **Parent** = a session whose account
@@ -168,7 +175,8 @@ role is `parent`. A kid may only act on its own `profile_id`; anything else is 4
 ## Startup and seed sequence
 
 1. `start()` → `initDb()`: create `DATA_DIR`, `DATA_DIR/media`, open
-   `kidlab.sqlite`, set WAL / `foreign_keys` / `busy_timeout`, run `DDL`.
+   `kidlab.sqlite`, set WAL / `foreign_keys` / `busy_timeout`, run `DDL` (which
+   also creates `activity_events` and `weekly_champions` on an older database).
 2. `seedIfNeeded()` runs in generations, all idempotent:
    - **v1** (`seeded_v1`): demo profiles (`prof_alex` builder 🚀, `prof_sam`
      explorer 🐣) and linked demo accounts **only when `SEED_DEMO_PROFILES` is
@@ -190,6 +198,9 @@ role is `parent`. A kid may only act on its own `profile_id`; anything else is 4
    one parent account; `POST /api/setup/migrate` verifies the old PIN once and
    issues claim invites for passwordless profiles. `GET /api/config` exposes both
    flags. The `setup_complete` sentinel is still written for compatibility.
+   Then `backfillActivity()` turns pre-gamification `progress` and `projects`
+   rows into `activity_events` once (sentinel `activity_backfill_v1`), and
+   `sweepChampions()` settles every ISO week that closed while the app was off.
 3. `buildApp()`: helmet (CSP disabled here because the SPA sets its own iframe CSP),
    body parser that accepts empty JSON bodies as `{}`, CORS only when not production,
    rate-limit plugin registered but non-global, routes, `/media`, static SPA.

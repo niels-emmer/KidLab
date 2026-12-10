@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 
 interface AgentWorkflowProps {
   profileId: string;
+  projectId?: string;
   files: ProjectFiles;
   consoleOutput: string;
   onApply: (files: ProjectFiles) => void;
@@ -60,7 +61,7 @@ function StepHeader({
   );
 }
 
-export function AgentWorkflow({ profileId, files, consoleOutput, onApply }: AgentWorkflowProps) {
+export function AgentWorkflow({ profileId, projectId, files, consoleOutput, onApply }: AgentWorkflowProps) {
   const { toast } = useToast();
   const [spec, setSpec] = React.useState("");
   const [plan, setPlan] = React.useState<AgentPlanStep[] | null>(null);
@@ -86,7 +87,7 @@ export function AgentWorkflow({ profileId, files, consoleOutput, onApply }: Agen
     }
     setBusy("plan");
     try {
-      const response = await api.agent({ profileId, stage: "plan", spec });
+      const response = await api.agent({ profileId, projectId, stage: "plan", spec });
       if (response.stage === "plan") {
         setPlan(response.plan);
         setQuestions(response.questions);
@@ -104,7 +105,7 @@ export function AgentWorkflow({ profileId, files, consoleOutput, onApply }: Agen
   async function proposeChanges() {
     setBusy("diff");
     try {
-      const response = await api.agent({ profileId, stage: "diff", spec, code: files });
+      const response = await api.agent({ profileId, projectId, stage: "diff", spec, code: files });
       if (response.stage === "diff") {
         setDiffs(response.diffs);
         setApproved(new Set());
@@ -152,6 +153,7 @@ export function AgentWorkflow({ profileId, files, consoleOutput, onApply }: Agen
     try {
       const response = await api.agent({
         profileId,
+        projectId,
         stage: "test",
         spec,
         code: files,

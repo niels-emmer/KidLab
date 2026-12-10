@@ -145,7 +145,9 @@ column as the place to check first.
 ### INV-11 — UI is kid-safe by construction
 
 - **Rule.** No ads, no upsells, no dark patterns, no infinite scroll, no autoplay
-  sound, no streak/guilt mechanics. Interactive targets are at least 48×48 px in
+  sound, and no loss-aversion or guilt mechanics. An informational active-day
+  streak is allowed because points never decrease and nothing expires; the UI must
+  never say "don't lose your streak". Interactive targets are at least 48×48 px in
   Explorer mode (44 px absolute floor). Colour is never the only signal. Both light and
   dark themes must meet WCAG 2.2 AA for body text.
 - **Why.** Children cannot distinguish ads from content and cannot be expected to
@@ -217,3 +219,25 @@ column as the place to check first.
 - **Where.** `apps/api/src/lib/password.ts`, `apps/api/src/lib/session.ts`,
   `apps/api/src/routes/auth.ts`, `apps/api/src/routes/invites.ts`,
   `apps/api/src/routes/setup.ts`.
+
+### INV-17 — Gamification points are server-authoritative and the board is opt-out
+
+- **Rule.** The server maps an action to a fixed point value in
+  `apps/api/src/lib/gamification.ts`; no request body may supply a point amount,
+  and an award is written once per `(profile_id, kind, slug)`. Weeks are ISO weeks
+  in UTC and active days are UTC days. Weekly champions are settled from stored
+  events, never by rewriting a closed week. The family leaderboard is on by
+  default and a parent can disable it (`settings.leaderboard_enabled`); when it is
+  off, `GET /api/scoreboard` still returns the learner's own `me` block and badge
+  shelf but lists no other players. Scoreboard routes require a learner profile,
+  so a parent account gets `403 profile_required`. The board exposes names,
+  avatars, tiers, points, ranks and streaks only — never usernames, emails,
+  account ids, project contents, mentor logs or usage.
+- **Why.** A client-supplied score is trivially forgeable and turns a family game
+  into a cheat surface. A leaderboard that cannot be switched off is pressure a
+  child cannot escape; an off switch that also hides the child's own score is a
+  different punishment.
+- **Where.** `apps/api/src/lib/gamification.ts`, `apps/api/src/db/ddl.ts`
+  (`activity_events`, `weekly_champions`), `apps/api/src/routes/scoreboard.ts`,
+  `apps/api/src/routes/parent.ts` (`leaderboardEnabled`),
+  `apps/web/src/pages/Scoreboard.tsx`.

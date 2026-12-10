@@ -329,13 +329,16 @@ the OS setting is unchanged.
 
 ### 5.1 Destinations
 
-Exactly **three** primary destinations for a child:
+Four primary destinations for a child. (Trophies was added after this spec was
+written; it is a destination because the family board is a place a kid returns to,
+not a settings page. Keep it last so Learn/Play/Make stay the first choice.)
 
 | Order | Label | Route | Accent | Icon |
 | --- | --- | --- | --- | --- |
 | 1 | **Learn** | `/learn` | sky | `BookOpen` |
 | 2 | **Play** | `/challenges` | bubblegum | `Swords` |
 | 3 | **Make** | `/studio` | grape | `Wand2` |
+| 4 | **Trophies** | `/scoreboard` | sunshine | `Trophy` |
 
 `Home` becomes the *landing state* of a persistent **My stuff** surface rather than a
 fourth tab. **My stuff** is a header affordance (avatar + name) opening a sheet with:
@@ -848,8 +851,9 @@ Non-negotiable. A design that violates one is rejected regardless of aesthetics.
 
 - **No ads, no upsells, no "premium".** A child cannot distinguish promotion from
   content (P4).
-- **No streaks, no loss-aversion, no guilt.** Never "don't lose your streak", never a
-  countdown that punishes leaving, never red for "you used your help".
+- **No loss-aversion, no guilt.** Never "don't lose your streak", never a countdown
+  that punishes leaving, never red for "you used your help". An informational
+  active-day count ("4 days in a row") is allowed because points never decrease.
 - **No infinite scroll.** Pagination or a fixed list; a child needs a stopping point.
 - **No autoplay sound or video.** Media starts only on an explicit tap; sound defaults
   to muted.
@@ -859,7 +863,10 @@ Non-negotiable. A design that violates one is rejected regardless of aesthetics.
 - **No forced email or personal data.** Kids join by invite with a username and
   password; email is optional and only used for invites and self-service reset.
   Profiles remain local names and emoji.
-- **No leaderboards or public comparison.** Progress is private to the family.
+- **No public comparison.** The trophy board is family-only (the profiles in this
+  one install), exposes names/avatars/points only, and a parent can turn it off in
+  Settings; with it off a kid still sees their own score and badges. It is never
+  public and never shown to the parent account.
 - **No infinite notifications.** Toasts are transient and capped at 4.
 - **No shrinking the sandbox for convenience.** Safety beats polish (INV-3, INV-5).
 
@@ -878,3 +885,4 @@ Non-negotiable. A design that violates one is rejected regardless of aesthetics.
 | `/studio` | Raw template ids, 36 px delete beside Open | Human labels, delete in overflow menu, Continue section | P4, P6 |
 | `/studio/:id` | Dense 36 px header, 13.5 px editor, 12.5 px console | Tier-default mode, 48 px header controls, 16–18 px editor, console drawer | P2, P7, P12 |
 | `/parent` | 36 px tabs, placeholder 20 vs default 50 | 56 px tabs, real default, a11y toggles (motion/sound/reading) | P4, P5 |
+| `/scoreboard` | — (new) | Weekly/monthly/all-time hero ring, podium, family rows, per-day story, badge shelf, champion banner; Explorer sees bigger cards and fewer rows | P3, P5, P9 |

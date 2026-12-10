@@ -350,3 +350,80 @@ curl -s -H 'X-Forwarded-For: 203.0.113.9' localhost:3000/api/health >/dev/null
 and restart. Leave it `false` when clients reach KidLab directly — otherwise a
 client can spoof its address and evade the lockout. If you run multiple proxies,
 use the exact hop count, not `true`.
+
+## 20. A kid's score does not go up
+
+**Cause.** Points are awarded by the server at the mutation point, not by the
+score endpoint. A save that changed nothing, a replayed lesson/challenge, a third
+version save in one day, or a second agent test for the same project that day are
+all deduped on purpose.
+
+**Check.** Look at the event rows for that profile:
+
+```bash
+DATA_DIR=./data sqlite3 "$DATA_DIR/kidlab.sqlite" \
+  "SELECT kind, slug, points, datetime(created_at/1000,'unixepoch') FROM activity_events
+   WHERE profile_id='prof_alex' ORDER BY created_at DESC LIMIT 20;"
+```
+
+If a lesson/challenge is missing, confirm the action actually passed
+(`recordProgress` only runs on a first-time insert). If a version is missing,
+check that the files really differ from the stored project and that fewer than two
+`version` events exist today. If an agent test is missing, the request must have
+`stage:"test"`, `passed:true`, and an optional `projectId` (without one it is
+capped at one per day for `none`).
+
+**Fix.** Do not insert points by hand. Re-run the action through its normal route
+(`POST /api/progress`, the challenge check, `PUT /api/projects/:id`, or
+`POST /api/agent`); the unique index makes a repeat safe. Remember the +5 active
+day is only paid on the first event of a UTC day.
+
+## 21. Points moved to "last week" at an odd hour / the week boundary
+
+**Cause.** Gamification weeks are **ISO weeks in UTC**, Monday 00:00 UTC. A family
+in a non-UTC timezone sees the reset happen at a local evening/morning hour, and
+the active-day streak also uses the UTC day. `lib/store.ts` `dayKey()` is local
+time and is only for the AI cap; the two clocks are intentionally different.
+
+**Check.** Ask the server what it thinks:
+
+```bash
+node -e "const g=require('./apps/api/dist/lib/gamification');
+console.log(g.weekStartKey(Date.now()), g.windowBounds('week'));"
+```
+
+**Fix.** This is expected, not a bug. Do not "fix" it by switching one path to
+local time — a mixed clock makes a Sunday-evening event land in two weeks. If the
+family wants a different reset day, that is a design change across weeks,
+streaks and champion settlement, not a config toggle.
+
+## 22. The board is empty after upgrading an older install
+
+**Cause.** Pre-gamification data lives in `progress` and `projects`; the board
+reads `activity_events`. The one-time `backfillActivity()` must have run, which
+happens on the first boot after the upgrade and is guarded by
+`settings.activity_backfill_v1`.
+
+**Check.**
+
+```bash
+sqlite3 "$DATA_DIR/kidlab.sqlite" \
+  "SELECT key, value FROM settings WHERE key='activity_backfill_v1';"
+sqlite3 "$DATA_DIR/kidlab.sqlite" \
+  "SELECT kind, COUNT(*), COALESCE(SUM(points),0) FROM activity_events GROUP BY kind;"
+```
+
+Zero `activity_events` rows with a sentinel present means the sentinel was written
+on an earlier boot when there was no history to import. Delete the sentinel row and
+restart; every award is idempotent, so a re-run cannot duplicate points.
+
+```bash
+sqlite3 "$DATA_DIR/kidlab.sqlite" \
+  "DELETE FROM settings WHERE key='activity_backfill_v1';"
+```
+
+The backfill keeps each row's original `created_at`, so a closed week that
+predates the upgrade can still crown its champion on the next boot. If the board
+shows points but no champion for a past week, check `weekly_champions` and the
+`week_start` values; `sweepChampions()` only settles weeks strictly before the
+current Monday.

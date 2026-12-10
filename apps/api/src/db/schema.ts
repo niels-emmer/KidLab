@@ -220,6 +220,33 @@ export const settings = sqliteTable('settings', {
   value: text('value', { mode: 'json' }).notNull(),
 });
 
+export type ActivityKind = 'lesson' | 'challenge' | 'project' | 'version' | 'agent_test' | 'streak';
+
+export const activityEvents = sqliteTable(
+  'activity_events',
+  {
+    id: text('id').primaryKey(),
+    profileId: text('profile_id').notNull(),
+    kind: text('kind', { enum: ['lesson', 'challenge', 'project', 'version', 'agent_test', 'streak'] }).notNull(),
+    slug: text('slug').notNull(),
+    points: integer('points').notNull(),
+    meta: text('meta', { mode: 'json' }),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => ({
+    uniq: uniqueIndex('activity_events_unique_idx').on(t.profileId, t.kind, t.slug),
+    profileTimeIdx: index('activity_events_profile_time_idx').on(t.profileId, t.createdAt),
+    timeIdx: index('activity_events_time_idx').on(t.createdAt),
+  }),
+);
+
+export const weeklyChampions = sqliteTable('weekly_champions', {
+  weekStart: text('week_start').primaryKey(),
+  profileId: text('profile_id').notNull(),
+  points: integer('points').notNull(),
+  awardedAt: integer('awarded_at').notNull(),
+});
+
 export type Account = typeof accounts.$inferSelect;
 export type Profile = typeof profiles.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
@@ -233,3 +260,5 @@ export type ProjectVersion = typeof projectVersions.$inferSelect;
 export type MentorLog = typeof mentorLogs.$inferSelect;
 export type AiUsage = typeof aiUsage.$inferSelect;
 export type Setting = typeof settings.$inferSelect;
+export type ActivityEvent = typeof activityEvents.$inferSelect;
+export type WeeklyChampion = typeof weeklyChampions.$inferSelect;
