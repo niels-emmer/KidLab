@@ -1,0 +1,28 @@
+# VCS
+.git
+.gitignore
+
+# deps & builds (rebuilt inside the image)
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+
+# runtime data must never be baked into the image
+data
+**/*.sqlite
+**/*.sqlite-journal
+**/*.sqlite-wal
+**/*.sqlite-shm
+
+# env / secrets
+.env
+**/.env
+**/.env.local
+
+# docs, editor, os
+*.md
+!README.md
+.idea
+.vscode
+.DS_Store
+Thumbs.db

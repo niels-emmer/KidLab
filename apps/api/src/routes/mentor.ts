@@ -1,0 +1,106 @@
+import type { FastifyInstance } from 'fastify';
+import { eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { getDb, schema } from '../db';
+import { env, llmConfigured } from '../env';
+import { badRequest, notFound, requireParent, zodMessage } from '../lib/http';
+import { mentorSchema } from '../lib/validate';
+import { callLlm, offlineMentor, type MentorInput } from '../lib/mentor';
+import { dayKey, getUsageCount, incrementUsage } from '../lib/store';
+
+function logRow(l: typeof schema.mentorLogs.$inferSelect) {
+  return {
+    id: l.id,
+    profileId: l.profileId,
+    mode: l.mode,
+    provider: l.provider,
+    code: l.code,
+    question: l.question,
+    reply: l.reply,
+    createdAt: l.createdAt,
+  };
+}
+
+export async function mentorRoutes(app: FastifyInstance): Promise<void> {
+  app.post(
+    '/mentor',
+    { config: { rateLimit: { max: env.rateLimitMentorMax, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const parsed = mentorSchema.safeParse(req.body);
+      if (!parsed.success) return badRequest(reply, zodMessage(parsed.error));
+      const db = getDb();
+      const data = parsed.data;
+
+      const profiles = db.select().from(schema.profiles).where(eq(schema.profiles.id, data.profileId)).all();
+      if (profiles.length === 0) return notFound(reply, 'Profile not found');
+      const profile = profiles[0];
+
+      const limit = profile.dailyAiLimit;
+      let used = getUsageCount(profile.id, dayKey());
+
+      // Daily AI cap applies to real LLM calls. Offline hints always work.
+      if (llmConfigured() && used >= limit) {
+        return reply.code(429).send({
+          error: { code: 'ai_limit', message: 'Daily AI limit reached for this profile.' },
+        });
+      }
+
+      const input: MentorInput = {
+        mode: data.mode,
+        message: data.message,
+        code: data.code,
+        consoleOutput: data.consoleOutput,
+        lessonSlug: data.lessonSlug,
+      };
+
+      let provider: 'llm' | 'offline' = 'offline';
+      let replyText: string | null = null;
+
+      if (llmConfigured()) {
+        replyText = await callLlm(input);
+        if (replyText) provider = 'llm';
+      }
+
+      if (!replyText) {
+        provider = 'offline';
+        replyText = offlineMentor(input);
+      } else {
+        used = incrementUsage(profile.id, dayKey());
+      }
+
+      const logId = 'log_' + randomUUID();
+      db.insert(schema.mentorLogs)
+        .values({
+          id: logId,
+          profileId: profile.id,
+          mode: data.mode,
+          provider,
+          code: data.code,
+          question: data.message ?? null,
+          reply: replyText,
+          createdAt: Date.now(),
+        })
+        .run();
+
+      return {
+        reply: replyText,
+        provider,
+        usage: {
+          used,
+          limit,
+          remaining: Math.max(0, limit - used),
+        },
+        logId,
+      };
+    },
+  );
+
+  app.get('/mentor/logs', async (req, reply) => {
+    if (!requireParent(req, reply)) return;
+    const { profileId } = req.query as { profileId?: string };
+    const db = getDb();
+    let rows = db.select().from(schema.mentorLogs).all();
+    if (profileId) rows = rows.filter((r) => r.profileId === profileId);
+    return rows.sort((a, b) => b.createdAt - a.createdAt).map(logRow);
+  });
+}

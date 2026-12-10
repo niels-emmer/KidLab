@@ -1,0 +1,18 @@
+{
+  "name": "kidlab",
+  "private": true,
+  "version": "1.0.0",
+  "description": "KidLab — a self-hosted family coding & AI playground (convenience scripts, no workspaces)",
+  "scripts": {
+    "api:install": "npm --prefix apps/api install",
+    "api:dev": "npm --prefix apps/api run dev",
+    "api:build": "npm --prefix apps/api run build",
+    "api:start": "npm --prefix apps/api run start",
+    "api:typecheck": "npm --prefix apps/api run typecheck",
+    "web:install": "npm --prefix apps/web install",
+    "web:dev": "npm --prefix apps/web run dev",
+    "web:build": "npm --prefix apps/web run build",
+    "docker:build": "docker build -f docker/Dockerfile -t kidlab:local .",
+    "docker:up": "docker compose -f docker/docker-compose.yml up --build"
+  }
+}

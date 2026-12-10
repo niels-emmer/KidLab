@@ -1,0 +1,94 @@
+import { z } from 'zod';
+
+export const filesSchema = z.object({
+  html: z.string().default(''),
+  css: z.string().default(''),
+  js: z.string().default(''),
+});
+
+export const tierSchema = z.enum(['explorer', 'builder']);
+export const lessonTierSchema = z.enum(['explorer', 'builder', 'both']);
+
+export const createProfileSchema = z.object({
+  name: z.string().min(1).max(60),
+  avatar: z.string().min(1).max(16),
+  tier: tierSchema,
+  dailyAiLimit: z.number().int().min(0).max(100000).optional(),
+});
+
+export const patchProfileSchema = z.object({
+  name: z.string().min(1).max(60).optional(),
+  avatar: z.string().min(1).max(16).optional(),
+  tier: tierSchema.optional(),
+  dailyAiLimit: z.number().int().min(0).max(100000).optional(),
+});
+
+export const createProjectSchema = z.object({
+  profileId: z.string().min(1),
+  title: z.string().min(1).max(120),
+  template: z.string().min(1).max(60),
+  files: filesSchema,
+});
+
+export const updateProjectSchema = z.object({
+  title: z.string().min(1).max(120).optional(),
+  files: filesSchema.optional(),
+});
+
+export const projectVersionSchema = z.object({
+  label: z.string().max(120).optional(),
+});
+
+export const lessonBodySchema = z.object({
+  slug: z.string().min(1).max(120),
+  title: z.string().min(1).max(160),
+  summary: z.string().max(400).optional().default(''),
+  tier: lessonTierSchema.optional().default('both'),
+  order: z.number().int().optional(),
+  ord: z.number().int().optional(),
+  contentMd: z.string().optional().default(''),
+  diagram: z.any().optional().nullable(),
+  videoUrl: z.string().nullable().optional(),
+  videoPath: z.string().nullable().optional(),
+  starter: z
+    .object({ title: z.string().default('Starter'), files: filesSchema })
+    .optional(),
+});
+
+export const lessonUpdateSchema = lessonBodySchema.partial();
+
+export const checkSubmissionSchema = z.object({
+  files: filesSchema,
+});
+
+export const runSchema = z.object({
+  language: z.enum(['javascript', 'python']),
+  code: z.string().max(200_000),
+  stdin: z.string().max(100_000).optional(),
+});
+
+export const mentorSchema = z.object({
+  profileId: z.string().min(1),
+  mode: z.enum(['explain', 'debug', 'hint', 'challenge']),
+  message: z.string().max(4000).optional(),
+  code: filesSchema,
+  consoleOutput: z.array(z.string()).max(500).optional(),
+  lessonSlug: z.string().max(120).optional(),
+});
+
+export const agentSchema = z.object({
+  profileId: z.string().min(1),
+  stage: z.enum(['plan', 'diff', 'test']),
+  spec: z.string().max(8000).optional(),
+  code: filesSchema.optional(),
+  approvedDiffIds: z.array(z.string()).max(50).optional(),
+  consoleOutput: z.array(z.string()).max(500).optional(),
+});
+
+export const parentLoginSchema = z.object({
+  pin: z.string().min(1).max(200),
+});
+
+export const parentSettingsSchema = z.object({
+  dailyAiLimitDefault: z.number().int().min(0).max(100000).optional(),
+});
