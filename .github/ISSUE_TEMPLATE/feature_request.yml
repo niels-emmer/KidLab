@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest an improvement that fits KidLab's scope.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        KidLab is intentionally small: self-hosted, offline-first, no telemetry,
+        no third-party runtime calls, and a narrow curriculum for roughly ages
+        6–11. Please explain how the idea fits that scope.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Who is it for — child, parent, or operator — and what is hard today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the change you would like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Scope check
+      options:
+        - label: This does not require telemetry, analytics, a CDN, or an external font.
+          required: true
+        - label: This does not weaken the sandbox or require the Docker socket.
+          required: true
+        - label: This keeps working without an LLM configured.
+          required: true
