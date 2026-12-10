@@ -8,7 +8,10 @@
 **/*.tsbuildinfo
 
 # runtime data must never be baked into the image
-data
+# (explicit paths — a bare `data` pattern also swallowed apps/api/src/data/*.ts)
+/data
+docker/data
+apps/api/data
 **/*.sqlite
 **/*.sqlite-journal
 **/*.sqlite-wal
