@@ -14,5 +14,6 @@
     "web:build": "npm --prefix apps/web run build",
     "docker:build": "docker build -f docker/Dockerfile -t kidlab:local .",
     "docker:up": "docker compose -f docker/docker-compose.yml up --build"
-  }
+  },
+  "license": "MIT"
 }
