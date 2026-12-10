@@ -11,18 +11,32 @@ import {
 const SEED_SENTINEL = 'seeded_v1';
 /** v2 = Stage 1 logic curriculum (ord 1-8) + rule-world / choice challenges. */
 const SEED_V2_SENTINEL = 'seeded_v2';
-/** v3 = rewritten Stage 2 lesson bodies (the logic -> markup bridge). */
-const SEED_V3_SENTINEL = 'seeded_v3';
 
 /**
- * Content revisions. Inserting a seed row is a no-op once it exists, so a lesson
- * that has been rewritten needs an explicit overwrite or existing installs keep
- * the old text forever.
+ * Content revisions.
+ *
+ * Structural seeding is guarded by sentinels, but authored *text* changes — a
+ * rewritten lesson body, a replaced challenge — would never reach an existing
+ * database, because inserting a row that already exists is a no-op. So content
+ * edits are applied by slug and gated by a single counter.
+ *
+ * Bump CONTENT_REVISION whenever a lesson or challenge body changes, and add the
+ * slug to one of the lists below. Nothing else is needed.
  */
-const REFRESHED_LESSON_SLUGS = ['how-apps-work'];
-const REFRESHED_CHALLENGE_SLUGS = ['add-a-rain-button'];
+const CONTENT_REVISION = 2;
+const CONTENT_REVISION_KEY = 'content_revision';
+
+/** Lessons whose authored fields are overwritten on upgrade. */
+const REFRESHED_LESSON_SLUGS = ['how-apps-work', 'logic-state-debugging'];
+/** Challenges whose authored fields are overwritten on upgrade. */
+const REFRESHED_CHALLENGE_SLUGS = [
+  'add-a-rain-button',
+  'bug-hunt-1-fair-judge',
+  'bug-hunt-2-greedy-branch',
+  'bug-hunt-3-missing-element',
+];
 /** Seed challenges superseded by a rewrite. Removed so they stop appearing. */
-const RETIRED_CHALLENGE_SLUGS = ['make-it-yours-soundboard'];
+const RETIRED_CHALLENGE_SLUGS = ['make-it-yours-soundboard', 'bug-hunt-2-shy-list'];
 
 function hasSentinel(db: DB, key: string): boolean {
   return db.select().from(schema.settings).where(eq(schema.settings.key, key)).all().length > 0;
@@ -30,6 +44,29 @@ function hasSentinel(db: DB, key: string): boolean {
 
 function markSeeded(db: DB, key: string, at: number): void {
   db.insert(schema.settings).values({ key, value: { at } }).onConflictDoNothing().run();
+}
+
+/** The content revision already applied to this database (0 when never run). */
+function contentRevision(db: DB): number {
+  const rows = db
+    .select()
+    .from(schema.settings)
+    .where(eq(schema.settings.key, CONTENT_REVISION_KEY))
+    .all();
+  if (rows.length === 0) return 0;
+  const value = rows[0].value as { revision?: unknown } | null;
+  const revision = Number(value?.revision);
+  return Number.isFinite(revision) ? revision : 0;
+}
+
+function setContentRevision(db: DB, revision: number): void {
+  db.insert(schema.settings)
+    .values({ key: CONTENT_REVISION_KEY, value: { revision } })
+    .onConflictDoUpdate({
+      target: schema.settings.key,
+      set: { value: { revision } },
+    })
+    .run();
 }
 
 function insertLessons(db: DB, now: number): void {
@@ -205,8 +242,8 @@ export function seedIfNeeded(db: DB = getDb()): void {
     markSeeded(db, SEED_V2_SENTINEL, now);
   }
 
-  if (!hasSentinel(db, SEED_V3_SENTINEL)) {
+  if (contentRevision(db) < CONTENT_REVISION) {
     applyContentRevisions(db, now);
-    markSeeded(db, SEED_V3_SENTINEL, now);
+    setContentRevision(db, CONTENT_REVISION);
   }
 }

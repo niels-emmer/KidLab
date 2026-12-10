@@ -584,100 +584,136 @@ The checks look for the score element and the \`score +=\` update.
   ],
 };
 
-/* ------------------------------------------------------------------ */
-/* Lesson 3 — Logic, State & Debugging (3 broken apps)                 */
+/* Lesson 3 — Debugging: three kinds of wrong                            */
 /* ------------------------------------------------------------------ */
 
 const bugHuntDashboard: StarterFiles = {
-  html: `<!doctype html>
-<html>
-<head><meta charset="utf-8"><title>Bug Hunt</title></head>
-<body>
-  <main class="hub">
-    <h1>🐛 Bug Hunt</h1>
-    <p>Three tiny apps are broken. Open each challenge, read the clues, and fix it.</p>
-    <ol class="bugs">
-      <li><strong>Bug 1 — The Fair Judge:</strong> the win check is always true.</li>
-      <li><strong>Bug 2 — The Shy List:</strong> the list grows one item too far.</li>
-      <li><strong>Bug 3 — The Missing Element:</strong> the page throws a console error.</li>
-    </ol>
-    <p class="tip">Tip: open the browser console (F12) — real bugs tell you their address.</p>
-  </main>
-</body>
-</html>`,
-  css: `body { margin: 0; background: #1b1b2f; color: #eaeaff; font-family: system-ui, sans-serif; }
-.hub { max-width: 620px; margin: 48px auto; padding: 0 16px; }
-h1 { margin-bottom: 8px; }
-.bugs { line-height: 1.9; background: #26264a; border-radius: 14px; padding: 18px 30px; }
-.tip { opacity: .75; font-size: 14px; }`,
-  js: `// This dashboard is a menu. The real debugging happens in the challenges.
+  html: `<h1>🐛 Bug Hunt</h1>
+<p>Three tiny apps are broken on purpose. Open each challenge, read the clue, and fix it.</p>
+<ol>
+  <li><strong>The Fair Judge</strong> — the wrong operator</li>
+  <li><strong>The Greedy Branch</strong> — the wrong order</li>
+  <li><strong>The Missing Element</strong> — the wrong name</li>
+</ol>
+<p>Tip: the console tab shows errors. Real bugs tell you where they are.</p>`,
+  css: `body {
+  max-width: 34rem;
+  margin: 3rem auto;
+  padding: 0 1rem;
+  font-family: system-ui, sans-serif;
+  line-height: 1.6;
+}
+ol { line-height: 2; }`,
+  js: `// This dashboard is only a menu. The real debugging happens in the challenges.
 console.log('Pick a bug hunt challenge to begin.');`,
 };
 
 const lesson3: LessonSeed = {
   id: 'lsn_logic_debug',
   slug: 'logic-state-debugging',
-  title: 'Logic, State & Debugging',
-  summary: 'Conditionals, arrays, and the single skill that matters most: reading an error message calmly.',
+  title: 'Debugging: Three Kinds of Wrong',
+  summary: 'A bug is the gap between what you meant and what you wrote. Learn to spot the three shapes it takes.',
   tier: 'both',
   ord: 11,
-  contentMd: `# Logic, State & Debugging
+  contentMd: `# Debugging: Three Kinds of Wrong
 
-Bugs are not failures. They are the app telling you where your *mental model* and
-the *real code* disagree.
+A bug is not you being bad at this. A bug is the gap between what you **meant**
+and what you **wrote**. Debugging is the skill of closing that gap.
 
-## Conditionals
+You cannot see your own meaning. You can only see your code. So you compare the
+two, out loud.
 
-\`if\` asks a yes/no question. The most common bug is using \`=\` (assignment)
-where you meant \`===\` (comparison):
+## 1. Change one thing at a time
 
-\`\`\`js
-if (score = 10)  // BUG: assigns 10, always truthy
-if (score === 10) // correct: compares
-\`\`\`
+The most useful habit in this whole course:
 
-## Arrays and their edges
+> Change one thing. Run it. Look.
 
-Arrays are numbered from \`0\`. For three items the valid indexes are \`0,1,2\`.
-The classic off-by-one bug is looping \`i <= items.length\`, which reaches index 3
-and reads \`undefined\`:
+If you change three things and it works, you do not know which one fixed it. If
+you change three things and it breaks worse, you do not know which one broke it.
 
-\`\`\`js
-for (let i = 0; i < items.length; i++) { ... } // correct
-\`\`\`
+## 2. First match wins
 
-## Reading a console error
+You already know if / else if / else from module 9. Here is the rule that
+surprises almost everyone:
 
-A thrown error is a gift. Read it **top to bottom**:
+> The computer checks the branches **from the top down**, and the **first** one
+> that is true wins. It never looks at the rest.
 
-1. *What type* is it? (\`TypeError\`, \`ReferenceError\`)
-2. *What message?* e.g. "Cannot read properties of null (reading 'textContent')"
-3. *Where?* The file and line number.
+    if (score >= 1) {
+      rank = 'Beginner';
+    } else if (score >= 10) {
+      rank = 'Expert';
+    }
 
-That message means: something you expected to exist was \`null\`. Usually a typo
-in an id, or the script ran before the element existed.
+With a score of 12, ask yourself: is "the score is at least 1" true? Yes. So the
+first branch wins and the computer stops. "Expert" is never reached.
 
-## The debugging loop
+The fix is to put the **pickiest** condition first:
 
-1. Reproduce it every time.
+    if (score >= 10) {
+      rank = 'Expert';
+    } else if (score >= 1) {
+      rank = 'Beginner';
+    }
+
+The sign >= just means "at least". It is not a new idea, only a new symbol.
+
+## 3. Reading a console error
+
+A thrown error is a gift, not a punishment. It tells you three things:
+
+1. **What kind** — a ReferenceError, a TypeError.
+2. **What it says** — for example, "Cannot read properties of null (reading 'textContent')".
+3. **Where** — a file and a line number.
+
+That message means: you asked the page for an element and got **null** instead.
+Remember module 9: an id is a name tag. Null here almost always means the name
+in getElementById does not match the name in the HTML. One letter is enough to
+break it.
+
+## 4. Three kinds of wrong
+
+The three bug hunts are one of each:
+
+| Bug | Kind of wrong | What to compare |
+|---|---|---|
+| The Fair Judge | the wrong operator | = versus === |
+| The Greedy Branch | the wrong order | which branch comes first |
+| The Missing Element | the wrong name | the id in the JavaScript versus the id in the HTML |
+
+That covers most of the bugs you will ever meet. When something is broken, ask
+yourself which of those three it is. You will be right more often than you
+expect.
+
+## 5. The debugging loop
+
+1. Make it happen again.
 2. Say the expected and the actual out loud.
 3. Find the smallest line that could cause the gap.
-4. Change **one** thing.
-5. Re-run.
+4. Change one thing.
+5. Run it again.
 
 ## Try This Now
 
-Open each of the three **Bug Hunt** challenges. Each ships broken. Use the clues
-and the console to fix them. When all checks go green, you have debugged for real.
+Open each **Bug Hunt** challenge. Each one ships broken on purpose. Read the
+clue, run it, and fix it. When every check is green, you have debugged for real.
+
+## Remember
+
+- A bug is a gap between what you meant and what you wrote.
+- The first true branch wins, from the top down.
+- null from getElementById means the name did not match.
+- Change one thing at a time.
 `,
   diagram: {
-    kind: 'steps',
-    nodes: [
-      { id: 'repro', label: '1. Reproduce' },
-      { id: 'expect', label: '2. Expected vs actual' },
-      { id: 'narrow', label: '3. Narrow it down' },
-      { id: 'fix', label: '4. Fix one thing' },
-      { id: 'rerun', label: '5. Re-run' },
+    title: 'The debugging loop',
+    steps: [
+      'Reproduce it',
+      'Expected vs actual',
+      'Narrow it down',
+      'Change one thing',
+      'Run it again',
     ],
   },
   videoUrl: null,
@@ -689,36 +725,28 @@ const bug1: ChallengeSeed = {
   id: 'chg_bug_fair_judge',
   slug: 'bug-hunt-1-fair-judge',
   title: 'Bug 1 — The Fair Judge',
-  summary: 'The win check is always true. Find the assignment where a comparison belongs.',
+  summary: 'It always says you win. One character is in the wrong place.',
   tier: 'both',
   ord: 13,
   instructionsMd: `# Bug 1 — The Fair Judge
 
-This app is supposed to win only when \`score\` is exactly \`10\`.
+This app should say "You win!" only when the score is exactly **10**.
 
-But it always says "You win!" — even at score 3.
+But it says "You win!" even when the score is 3.
 
-**Your mission:** find the bug and fix it so the comparison actually compares.
+**Your mission:** find the bug and make the check actually check.
 
-Run it and check the result. Look closely at the \`if (...)\` line.
-`,
+Nothing is spelled wrong and nothing is in the wrong order. Look very closely at
+the line that starts with if.`,
   starterFiles: {
-    html: `<!doctype html>
-<html>
-<head><meta charset="utf-8"><title>Fair Judge</title></head>
-<body>
-  <main>
-    <h1>The Fair Judge</h1>
-    <p id="result">...</p>
-  </main>
-</body>
-</html>`,
-    css: `body { font-family: system-ui, sans-serif; text-align: center; margin-top: 60px; background:#101827; color:#e5e7eb; }
-#result { font-size: 28px; font-weight: 700; }`,
+    html: `<h1>The Fair Judge</h1>
+<p id="result">...</p>`,
+    css: `body { font-family: system-ui, sans-serif; text-align: center; margin-top: 4rem; }
+#result { font-size: 1.8rem; font-weight: 700; }`,
     js: `let score = 3;
 let message = '';
 
-// BUG: this assigns 10 instead of comparing.
+// BUG: this puts 10 into score instead of asking whether score is 10.
 if (score = 10) {
   message = 'You win!';
 } else {
@@ -728,8 +756,9 @@ if (score = 10) {
 document.getElementById('result').textContent = message;`,
   },
   hints: [
-    'In JavaScript, = assigns and === compares.',
-    'Change if (score = 10) to if (score === 10).',
+    'In JavaScript, one = means "put this in the box". Three === means "is it equal?".',
+    'Read if (score = 10) out loud: "if score becomes 10". That is not a question.',
+    'Change it to if (score === 10).',
   ],
   checks: [
     {
@@ -752,65 +781,65 @@ document.getElementById('result').textContent = message;`,
 };
 
 const bug2: ChallengeSeed = {
-  id: 'chg_bug_shy_list',
-  slug: 'bug-hunt-2-shy-list',
-  title: 'Bug 2 — The Shy List',
-  summary: 'The loop runs one step too far and prints a mystery fourth item.',
+  id: 'chg_bug_greedy_branch',
+  slug: 'bug-hunt-2-greedy-branch',
+  title: 'Bug 2 — The Greedy Branch',
+  summary: 'One branch swallows every score, so the Expert branch can never run.',
   tier: 'both',
   ord: 14,
-  instructionsMd: `# Bug 2 — The Shy List
+  instructionsMd: `# Bug 2 — The Greedy Branch
 
-The list should show exactly three fruits: apple, banana, cherry.
+The score is **12**. The page should say **Expert**.
 
-Instead it shows a fourth line that says "undefined".
+It says **Beginner**.
 
-**Your mission:** fix the loop so it stops at the last real item.
+**Your mission:** fix the branch order.
 
-Hint: arrays start at index 0. For three items the last index is 2.
-`,
+Nothing is misspelled. Every branch is correct on its own. The problem is
+**which one the computer reaches first**.
+
+Remember: the computer checks from the top down, and the first true branch wins.`,
   starterFiles: {
-    html: `<!doctype html>
-<html>
-<head><meta charset="utf-8"><title>Shy List</title></head>
-<body>
-  <main>
-    <h1>Fruit List</h1>
-    <ul id="list"></ul>
-  </main>
-</body>
-</html>`,
-    css: `body { font-family: system-ui, sans-serif; background:#0f172a; color:#e2e8f0; padding:40px; }
-ul { font-size:20px; line-height:1.8; }`,
-    js: `const items = ['apple', 'banana', 'cherry'];
-let list = '';
+    html: `<h1>Your Rank</h1>
+<p id="rank">...</p>`,
+    css: `body { font-family: system-ui, sans-serif; text-align: center; margin-top: 4rem; }
+#rank { font-size: 1.8rem; font-weight: 700; }`,
+    js: `let score = 12;
+let rank = '';
 
-// BUG: <= goes one past the last item.
-for (let i = 0; i <= items.length; i++) {
-  list += '<li>' + items[i] + '</li>';
+// BUG: the first branch is true for every score, so it always wins.
+if (score >= 1) {
+  rank = 'Beginner';
+} else if (score >= 10) {
+  rank = 'Expert';
+} else {
+  rank = 'Not started';
 }
 
-document.getElementById('list').innerHTML = list;`,
+document.getElementById('rank').textContent = rank;`,
   },
   hints: [
-    'items.length is 3, so i <= 3 reaches i = 3, which does not exist.',
-    'Change <= to <.',
+    'Which branch does the computer look at first?',
+    'Is "score >= 1" true when the score is 12?',
+    'Put the pickiest condition first: check >= 10 before >= 1.',
   ],
   checks: [
     {
-      id: 'uses-less-than',
-      label: 'The loop stops before the end',
-      type: 'regex',
-      file: 'js',
-      pattern: 'i\\s*<\\s*items\\.length',
-      hint: 'Use i < items.length in the for loop.',
+      id: 'picky-first',
+      label: 'The >= 10 branch is checked before the >= 1 branch',
+      type: 'jsEval',
+      code: `const expert = js.search(/score\\s*>=\\s*10/);
+const beginner = js.search(/score\\s*>=\\s*1(?!\\d)/);
+return expert !== -1 && beginner !== -1 && expert < beginner;`,
+      hint: 'Move the whole if (score >= 10) block above the if (score >= 1) block.',
     },
     {
-      id: 'no-less-equal',
-      label: 'The <= off-by-one is gone',
-      type: 'notIncludes',
+      id: 'expert-kept',
+      label: 'The Expert branch still exists',
+      type: 'includes',
       file: 'js',
-      value: 'i <= items.length',
-      hint: 'Remove the <= comparison.',
+      value: 'Expert',
+      hint: 'Do not delete the Expert branch — move it.',
     },
   ],
 };
@@ -819,40 +848,33 @@ const bug3: ChallengeSeed = {
   id: 'chg_bug_missing_element',
   slug: 'bug-hunt-3-missing-element',
   title: 'Bug 3 — The Missing Element',
-  summary: 'A typo in an id makes getElementById return null and the app throws.',
+  summary: 'A one-letter typo in an id makes getElementById return null.',
   tier: 'both',
   ord: 15,
   instructionsMd: `# Bug 3 — The Missing Element
 
-Open the console. You will see something like:
+Open the console tab. You will see something like:
 
 > TypeError: Cannot read properties of null (reading 'textContent')
 
-That means \`getElementById(...)\` returned \`null\` — the id it looked for does not
-exist in the HTML.
+That means getElementById gave you **null**: the name it looked for does not
+exist on the page.
 
-**Your mission:** find the typo and make the JavaScript match the element in the
-page.
-`,
+**Your mission:** find the typo and make the JavaScript agree with the HTML.
+
+Remember module 9: an id is a name tag. The two names have to match exactly.`,
   starterFiles: {
-    html: `<!doctype html>
-<html>
-<head><meta charset="utf-8"><title>Missing Element</title></head>
-<body>
-  <main>
-    <h1 id="output">...</h1>
-  </main>
-</body>
-</html>`,
-    css: `body { font-family: system-ui, sans-serif; text-align:center; margin-top:60px; background:#111827; color:#f9fafb; }
-h1 { color:#7ee787; }`,
-    js: `// BUG: the id here does not match the element in the HTML.
+    html: `<h1 id="output">...</h1>`,
+    css: `body { font-family: system-ui, sans-serif; text-align: center; margin-top: 4rem; }
+h1 { color: #15803d; }`,
+    js: `// BUG: this name does not match the id on the page.
 const output = document.getElementById('outpt');
 output.textContent = 'Hello, debugger!';`,
   },
   hints: [
-    'Compare the id in the HTML with the string inside getElementById().',
+    'Compare the id in the HTML with the string inside getElementById.',
     'The HTML id is "output".',
+    'One letter is missing. Add it.',
   ],
   checks: [
     {
