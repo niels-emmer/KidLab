@@ -3,7 +3,9 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
   BookOpen,
+  ChevronDown,
   ChevronRight,
+  Eye,
   FlaskConical,
   FolderOpen,
   Home,
@@ -17,6 +19,7 @@ import {
 import { ThemeToggle } from "@/contexts/ThemeProvider";
 import { tierLabel, useProfile } from "@/contexts/ProfileProvider";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import {
   Dialog,
   DialogContent,
@@ -33,7 +36,7 @@ const NAV_ITEMS = [
 ] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { profile, account, isParent, logout } = useProfile();
+  const { profile, account, isParent, isPreview, logout } = useProfile();
   const navigate = useNavigate();
   const [stuffOpen, setStuffOpen] = React.useState(false);
 
@@ -87,8 +90,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ) : null}
 
           <div className="ml-auto flex items-center gap-2">
-            <ThemeToggle className="hidden md:inline-flex" />
-            {profile ? (
+            <ThemeToggle className={isPreview ? "hidden lg:inline-flex" : "hidden md:inline-flex"} />
+            {isParent || isPreview ? (
+              <GrownupsMenu onSignOut={signOut} />
+            ) : profile ? (
               <button
                 type="button"
                 onClick={() => setStuffOpen(true)}
@@ -106,16 +111,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span className="sr-only">Open my stuff</span>
               </button>
             ) : account ? (
-              <>
-                <span className="flex min-h-12 items-center gap-2 rounded-full border-2 border-border bg-card px-3 text-sm font-extrabold">
-                  <Shield className="size-4 text-primary" />
-                  Grown-ups
-                </span>
-                <Button variant="outline" onClick={signOut}>
-                  <LogOut className="size-4" />
-                  Log out
-                </Button>
-              </>
+              <Button variant="outline" onClick={signOut}>
+                <LogOut className="size-4" />
+                Log out
+              </Button>
             ) : (
               <Button variant="outline" onClick={() => navigate("/")}>
                 Log in
@@ -124,6 +123,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
+
+      {isPreview ? <PreviewBanner /> : null}
 
       <main id="main" className="flex-1 pb-24 md:pb-0">
         <div className="container py-6 sm:py-9">{children}</div>
@@ -243,6 +244,230 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function GrownupsMenu({ onSignOut }: { onSignOut: () => Promise<void> }) {
+  const { isPreview, previewTier, startPreview, exitPreview } = useProfile();
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  const [open, setOpen] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const wrapRef = React.useRef<HTMLDivElement>(null);
+  const closeTimer = React.useRef<number | null>(null);
+
+  function clearCloseTimer() {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  }
+
+  function scheduleClose() {
+    clearCloseTimer();
+    closeTimer.current = window.setTimeout(() => {
+      setOpen(false);
+      closeTimer.current = null;
+    }, 180);
+  }
+
+  React.useEffect(() => {
+    return () => {
+      if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (!open) return;
+    function onPointer(event: MouseEvent) {
+      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) setOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  async function viewAs(tier: "explorer" | "builder") {
+    setBusy(true);
+    setOpen(false);
+    try {
+      await startPreview(tier);
+      navigate("/home");
+    } catch (err) {
+      toast({
+        title: "Couldn't open that view",
+        description: err instanceof Error ? err.message : undefined,
+        variant: "error",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function manage() {
+    setOpen(false);
+    try {
+      if (isPreview) await exitPreview();
+      navigate("/parent");
+    } catch (err) {
+      toast({
+        title: "Couldn't leave the preview",
+        description: err instanceof Error ? err.message : undefined,
+        variant: "error",
+      });
+    }
+  }
+
+  async function leavePreview() {
+    setBusy(true);
+    setOpen(false);
+    try {
+      await exitPreview();
+      navigate("/parent");
+    } catch (err) {
+      toast({
+        title: "Couldn't leave the preview",
+        description: err instanceof Error ? err.message : undefined,
+        variant: "error",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const label = previewTier === "explorer" ? "Explorer" : "Builder";
+
+  return (
+    <div
+      ref={wrapRef}
+      className="relative"
+      onMouseEnter={() => {
+        clearCloseTimer();
+        setOpen(true);
+      }}
+      onMouseLeave={scheduleClose}
+    >
+      <button
+        type="button"
+        onClick={() => {
+          clearCloseTimer();
+          setOpen(true);
+        }}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={busy}
+        className="focus-ring flex min-h-12 items-center gap-2 rounded-full border-2 border-border bg-card px-3 text-sm font-extrabold transition-colors hover:border-accent-coral/50 disabled:opacity-60"
+      >
+        {isPreview ? <Eye className="size-4 text-primary" /> : <Shield className="size-4 text-primary" />}
+        <span className={isPreview ? "hidden lg:block" : "hidden sm:block"}>
+          {isPreview ? `Viewing as ${label}` : "Grown-ups"}
+        </span>
+        <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
+        <span className="sr-only">
+          {isPreview ? "Preview menu, currently the " + label + " view" : "Grown-ups menu"}
+        </span>
+      </button>
+
+      {open ? (
+        <div
+          role="menu"
+          aria-label="Grown-ups"
+          onMouseEnter={clearCloseTimer}
+          onMouseLeave={scheduleClose}
+          className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-64 rounded-2xl border-2 border-border bg-card p-2 shadow-e2"
+        >
+          <p className="px-3 py-2 text-xs font-extrabold uppercase tracking-[0.12em] text-muted-foreground">
+            {isPreview ? `${label} preview` : "Grown-ups"}
+          </p>
+          <MenuButton icon={<Shield className="size-4" />} onClick={() => void manage()}>
+            Manage KidLab
+          </MenuButton>
+          {previewTier !== "explorer" ? (
+            <MenuButton icon={<Eye className="size-4" />} onClick={() => void viewAs("explorer")}>
+              View as Explorer
+            </MenuButton>
+          ) : null}
+          {previewTier !== "builder" ? (
+            <MenuButton icon={<Eye className="size-4" />} onClick={() => void viewAs("builder")}>
+              View as Builder
+            </MenuButton>
+          ) : null}
+          {isPreview ? (
+            <MenuButton icon={<ArrowLeft className="size-4" />} onClick={() => void leavePreview()}>
+              Exit kid view
+            </MenuButton>
+          ) : null}
+          <div className="my-1 h-px bg-border" />
+          <MenuButton icon={<LogOut className="size-4" />} onClick={() => void onSignOut()}>
+            Log out
+          </MenuButton>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function MenuButton({
+  icon,
+  children,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  children: React.ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className="focus-ring flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-bold text-foreground transition-colors hover:bg-secondary"
+    >
+      <span className="text-primary">{icon}</span>
+      {children}
+    </button>
+  );
+}
+
+function PreviewBanner() {
+  const { previewTier, exitPreview } = useProfile();
+  const navigate = useNavigate();
+  const [busy, setBusy] = React.useState(false);
+  const label = previewTier === "explorer" ? "Explorer" : "Builder";
+
+  async function leave() {
+    setBusy(true);
+    try {
+      await exitPreview();
+      navigate("/parent");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="border-b border-border bg-accent-sky-soft">
+      <div className="container flex flex-wrap items-center gap-3 py-2.5 text-sm font-bold text-[#175A73] dark:text-accent-sky">
+        <Eye className="size-4 shrink-0" />
+        <span>
+          You are seeing the {label} view. Changes stay on a hidden preview profile.
+        </span>
+        <button
+          type="button"
+          onClick={() => void leave()}
+          disabled={busy}
+          className="focus-ring ml-auto min-h-10 rounded-xl border-2 border-accent-sky/50 bg-card px-3 text-sm font-extrabold text-foreground hover:border-accent-coral/60 disabled:opacity-60"
+        >
+          Exit preview
+        </button>
+      </div>
     </div>
   );
 }

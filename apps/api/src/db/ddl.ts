@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS profiles (
   avatar TEXT NOT NULL,
   tier TEXT NOT NULL CHECK (tier IN ('explorer','builder')),
   daily_ai_limit INTEGER NOT NULL DEFAULT 50,
+  is_preview INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
 
@@ -236,5 +237,10 @@ export const COLUMN_MIGRATIONS: Array<{ table: string; column: string; ddl: stri
     table: 'profiles',
     column: 'account_id',
     ddl: 'ALTER TABLE profiles ADD COLUMN account_id TEXT',
+  },
+  {
+    table: 'profiles',
+    column: 'is_preview',
+    ddl: 'ALTER TABLE profiles ADD COLUMN is_preview INTEGER NOT NULL DEFAULT 0',
   },
 ];

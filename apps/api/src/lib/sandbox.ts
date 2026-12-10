@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { env } from '../env';
+import { sandboxMaxMemoryMb, sandboxTimeoutMs } from './runtime';
 
 export type RunLanguage = 'javascript' | 'python';
 
@@ -123,7 +123,7 @@ export async function runCode(
 ): Promise<RunResult> {
   const started = Date.now();
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'kidlab-run-'));
-  const timeoutMs = env.sandboxTimeoutMs;
+  const timeoutMs = sandboxTimeoutMs();
 
   let cmd: string;
   let args: string[];
@@ -133,7 +133,7 @@ export async function runCode(
       await fs.writeFile(path.join(dir, 'harness.js'), JS_HARNESS, 'utf8');
       await fs.writeFile(path.join(dir, 'user.js'), code ?? '', 'utf8');
       cmd = process.execPath;
-      args = [`--max-old-space-size=${env.sandboxMaxMemoryMb}`, path.join(dir, 'harness.js')];
+      args = [`--max-old-space-size=${sandboxMaxMemoryMb()}`, path.join(dir, 'harness.js')];
     } else if (language === 'python') {
       await fs.writeFile(path.join(dir, 'runner.py'), PY_PRELUDE, 'utf8');
       await fs.writeFile(path.join(dir, 'user.py'), code ?? '', 'utf8');

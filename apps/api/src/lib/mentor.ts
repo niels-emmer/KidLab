@@ -1,4 +1,4 @@
-import { env } from '../env';
+import { llmBaseUrl, llmSettings } from './runtime';
 
 export type MentorMode = 'explain' | 'debug' | 'hint' | 'challenge';
 
@@ -164,13 +164,10 @@ export function offlineMentor(input: MentorInput): string {
   return parts.join('\n\n');
 }
 
-function llmBase(): string {
-  return env.llmBaseUrl || 'https://api.openai.com/v1';
-}
-
 /** Calls the configured OpenAI-compatible endpoint. Returns null on any failure. */
 export async function callLlm(input: MentorInput): Promise<string | null> {
-  if (!env.llmApiKey || !env.llmModel) return null;
+  const llm = llmSettings();
+  if (!llm.apiKey || !llm.model) return null;
 
   const userContent = [
     'Mode: ' + input.mode,
@@ -187,14 +184,14 @@ export async function callLlm(input: MentorInput): Promise<string | null> {
     .join('\n\n');
 
   try {
-    const res = await fetch(llmBase() + '/chat/completions', {
+    const res = await fetch(llmBaseUrl() + '/chat/completions', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        authorization: 'Bearer ' + env.llmApiKey,
+        authorization: 'Bearer ' + llm.apiKey,
       },
       body: JSON.stringify({
-        model: env.llmModel,
+        model: llm.model,
         temperature: 0.4,
         max_tokens: 500,
         messages: [

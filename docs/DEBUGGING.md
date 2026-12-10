@@ -427,3 +427,43 @@ predates the upgrade can still crown its champion on the next boot. If the board
 shows points but no champion for a past week, check `weekly_champions` and the
 `week_start` values; `sweepChampions()` only settles weeks strictly before the
 current Monday.
+
+## 23. AI help still says "offline mentor" after saving a key
+
+**Cause.** `llmConfigured()` is `apiKey && model`. A key with no model, or a model
+with no key, stays offline. The settings modal also stores overrides separately from
+`.env`; a field that is blank or reset falls back to `.env`.
+
+**Check.** Open Grown-ups → Settings → AI help. The badge shows `Set here` or
+`From .env`, and the status box says which model is in use. From the API:
+
+```bash
+curl -fsS -b /tmp/kidlab.jar localhost:3100/api/parent/settings \
+  | jq '.runtime.llm'
+curl -fsS localhost:3100/api/config | jq '{llmConfigured, llmModel}'
+```
+
+A `/api/mentor` reply with `"provider":"offline"` means either the key/model pair is
+incomplete or the provider call failed (bad key, wrong base URL, timeout). The
+mentor deliberately falls back to the offline hints instead of erroring. Confirm the
+base URL ends in the provider's API root (for OpenAI:
+`https://api.openai.com/v1`) and that the model name exists on that provider.
+
+## 24. "View as Explorer" shows a preview profile
+
+**Expected.** `Explorer preview` / `Builder preview` are two hidden `profiles` rows
+(`is_preview = 1`) used so the parent can exercise the real kid UI. They are
+deliberately absent from Kids, the family board, mentor logs, and the Stats tab.
+
+**Check.**
+
+```bash
+sqlite3 "$DATA_DIR/kidlab.sqlite" \
+  "SELECT id, name, tier, is_preview FROM profiles;"
+```
+
+If a preview profile appears in an overview, the route is missing the
+`is_preview` filter (INV-20). If the parent sees the kid view but the top-right menu
+says Grown-ups, the `kidlab_preview` cookie was cleared on the last login. Use the
+header menu to re-enter the preview, and the preview banner's **Exit preview** to
+leave it. Deleting a preview row is safe; it is recreated on the next boot.

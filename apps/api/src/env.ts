@@ -11,7 +11,7 @@ function bool(v: string | undefined): boolean {
  * `false`/`0` disables it. Fastify does not accept a number, so a hop count is
  * expressed as the equivalent trust function. Anything unrecognised stays off.
  */
-function parseTrustProxy(v: string | undefined): boolean | ((address: string, hop: number) => boolean) {
+export function parseTrustProxy(v: string | undefined): boolean | ((address: string, hop: number) => boolean) {
   if (!v) return false;
   const value = v.trim().toLowerCase();
   if (['1', 'true', 'yes', 'on'].includes(value)) return true;
@@ -85,15 +85,5 @@ export const paths = {
   sqlite: path.join(env.dataDir, 'kidlab.sqlite'),
   media: path.join(env.dataDir, 'media'),
 };
-
-export function llmConfigured(): boolean {
-  // A model and base URL are needed along with a key. A key alone (with default
-  // base url) can be enough for OpenAI itself.
-  return Boolean(env.llmApiKey && env.llmModel);
-}
-
-export function mailerConfigured(): boolean {
-  return Boolean(env.smtp.host && env.smtp.from);
-}
 
 export { bool };

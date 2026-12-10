@@ -31,7 +31,9 @@ column as the place to check first.
   challenge reads, challenge simulate, auth login/logout/password reset, invite
   preview/accept, media, and `POST /api/setup[/migrate]` (only before a parent
   exists). Session tokens are random, stored only as SHA-256 hashes, and sent in an
-  `HttpOnly`, `SameSite=Lax` cookie (`Secure` on HTTPS).
+  `HttpOnly`, `SameSite=Lax` cookie (`Secure` on HTTPS). The separate
+  `kidlab_preview` marker is honoured only for a parent session and never grants
+  parent-only access.
 - **Why.** Profile selection is no longer an identity, and an open API let any device
   on the network read or change any learner's work. The parent surface must be
   provably the parent, not a guessable header.
@@ -230,7 +232,8 @@ column as the place to check first.
   default and a parent can disable it (`settings.leaderboard_enabled`); when it is
   off, `GET /api/scoreboard` still returns the learner's own `me` block and badge
   shelf but lists no other players. Scoreboard routes require a learner profile,
-  so a parent account gets `403 profile_required`. The board exposes names,
+  so a parent account gets `403 profile_required` unless it is previewing a tier
+  (INV-20). Preview profiles other than the previewer's own row never appear. The board exposes names,
   avatars, tiers, points, ranks and streaks only — never usernames, emails,
   account ids, project contents, mentor logs or usage.
 - **Why.** A client-supplied score is trivially forgeable and turns a family game
@@ -262,7 +265,47 @@ column as the place to check first.
   `simulate`, `check`), `apps/web/src/components/TurtlePuzzle.tsx`,
   `BuilderPuzzle.tsx`, `SequencePuzzle.tsx`.
 
-### INV-19 — HTML box submissions are allowlisted data, escaped on render
+### INV-19 — Runtime settings override `.env` per field, and secrets are write-only
+
+- **Rule.** Operator settings written from the Grown-ups area live in
+  `settings.runtime_config`. A field present there wins over the matching `.env`
+  value; removing the field falls back to `.env`. The LLM key, provider/base URL,
+  model, SMTP host/port/TLS/user/pass/from, public `APP_URL`, session TTL and
+  secure-cookie mode, demo-seed flag, sandbox limits, run/mentor rate limits, and
+  reverse-proxy trust are all covered. Changes apply on the next request without
+  a restart, except reverse-proxy trust (read when Fastify is constructed) and
+  the demo flag (fresh seed at the next boot). Only a parent session may write
+  them. The settings GET may report `apiKeySet`/`passSet` and the source
+  (`settings` | `env` | `none`), but never returns a secret value.
+- **Why.** A family should be able to finish onboarding from the browser without
+  editing files on the server. A clear per-field precedence keeps an existing
+  `.env` deployment working. Echoing a key or SMTP password back to a page turns a
+  single browser/extension compromise into credential theft.
+- **Where.** `apps/api/src/lib/runtime.ts`, `apps/api/src/routes/parent.ts`
+  (`GET/PUT /parent/settings`), `apps/api/src/lib/mentor.ts`,
+  `apps/api/src/lib/mailer.ts`, `apps/api/src/lib/session.ts`,
+  `apps/api/src/lib/sandbox.ts`, `apps/api/src/routes/{run,mentor}.ts`.
+  `apps/web/src/pages/parent/SettingsTab.tsx` and `SettingsDialogs.tsx`.
+
+### INV-20 — "View as" preview profiles are hidden and parent-only
+
+- **Rule.** The parent's Explorer/Builder preview uses two `profiles` rows with
+  `is_preview = 1` and `account_id IS NULL`. They are created idempotently, cannot
+  be claimed, renamed, or deleted through the ordinary profile routes, and are
+  excluded from `/api/profiles`, every scoreboard and champion calculation, mentor
+  logs, and family stats. Only a session whose account role is `parent` plus the
+  `kidlab_preview` cookie may resolve learner routes to them
+  (`activeProfile` in `lib/http.ts`). A kid session can never
+  acquire a preview profile by sending the cookie.
+- **Why.** The preview must show the real kid UI (progress, projects, trophies)
+  without polluting the family's lists, scores, or stats, and without giving a
+  child a second hidden profile.
+- **Where.** `apps/api/src/lib/preview.ts`, `apps/api/src/lib/http.ts`
+  (`activeProfile`, `requireKidProfile`), `apps/api/src/lib/gamification.ts`
+  (`buildScoreboard`, `sweepChampions`), `apps/api/src/lib/stats.ts`,
+  `apps/api/src/routes/{profiles,mentor,parent}.ts`.
+
+### INV-21 — HTML box submissions are allowlisted data, escaped on render
 
 - **Rule.** An `htmllab` submission is `{ tree }` plain data. Before grading, the
   server validates it against a fixed allowlist: `body` may contain

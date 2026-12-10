@@ -1,12 +1,22 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { and, eq, lt, ne } from 'drizzle-orm';
 import { getDb, schema } from '../db';
-import { env } from '../env';
 import { randomToken, sha256 } from './password';
+import { isPreviewTier, type PreviewTier } from './preview';
+import { cookieSecure, sessionTtlMs } from './runtime';
 
 export const SESSION_COOKIE = 'kidlab_session';
-const TTL_MS = env.sessionTtlDays * 24 * 60 * 60 * 1000;
+export const PREVIEW_COOKIE = 'kidlab_preview';
 const TOKEN_BYTES = 32;
+
+/**
+ * Fastify appends every `Set-Cookie` value instead of replacing it, so writing
+ * one cookie at a time is enough. (Passing an array that already contains the
+ * previous value would duplicate it.)
+ */
+function appendSetCookie(reply: FastifyReply, cookie: string): void {
+  reply.header('Set-Cookie', cookie);
+}
 
 /** Parse the `Cookie` header into a plain map. There is only ever one ours. */
 export function parseCookies(header: string | undefined): Record<string, string> {
@@ -35,19 +45,19 @@ export function readSessionToken(req: FastifyRequest): string | null {
 }
 
 function cookieAttributes(): string {
-  const attrs = ['Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${Math.floor(TTL_MS / 1000)}`];
-  if (env.cookieSecure) attrs.push('Secure');
+  const attrs = ['Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${Math.floor(sessionTtlMs() / 1000)}`];
+  if (cookieSecure()) attrs.push('Secure');
   return attrs.join('; ');
 }
 
 export function setSessionCookie(reply: FastifyReply, token: string): void {
-  reply.header('Set-Cookie', `${SESSION_COOKIE}=${encodeURIComponent(token)}; ${cookieAttributes()}`);
+  appendSetCookie(reply, `${SESSION_COOKIE}=${encodeURIComponent(token)}; ${cookieAttributes()}`);
 }
 
 export function clearSessionCookie(reply: FastifyReply): void {
-  reply.header(
-    'Set-Cookie',
-    `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${env.cookieSecure ? '; Secure' : ''}`,
+  appendSetCookie(
+    reply,
+    `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${cookieSecure() ? '; Secure' : ''}`,
   );
 }
 
@@ -61,10 +71,30 @@ export function createSession(accountId: string): string {
       accountId,
       createdAt: now,
       lastSeenAt: now,
-      expiresAt: now + TTL_MS,
+      expiresAt: now + sessionTtlMs(),
     })
     .run();
   return token;
+}
+
+/** The tier the parent is currently previewing, if any. */
+export function readPreviewTier(req: FastifyRequest): PreviewTier | null {
+  const raw = parseCookies(req.headers.cookie)[PREVIEW_COOKIE];
+  return isPreviewTier(raw) ? raw : null;
+}
+
+export function setPreviewCookie(reply: FastifyReply, tier: PreviewTier): void {
+  appendSetCookie(
+    reply,
+    `${PREVIEW_COOKIE}=${tier}; ${cookieAttributes()}`,
+  );
+}
+
+export function clearPreviewCookie(reply: FastifyReply): void {
+  appendSetCookie(
+    reply,
+    `${PREVIEW_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${cookieSecure() ? '; Secure' : ''}`,
+  );
 }
 
 export interface ResolvedSession {
@@ -95,10 +125,10 @@ export function resolveSession(req: FastifyRequest): ResolvedSession | null {
     db.delete(schema.sessions).where(eq(schema.sessions.id, tokenHash)).run();
     return null;
   }
-  // Rolling 30-day window, refreshed at most once per minute to keep writes down.
+  // Rolling window, refreshed at most once per minute to keep writes down.
   if (now - session.lastSeenAt > 60_000) {
     db.update(schema.sessions)
-      .set({ lastSeenAt: now, expiresAt: now + TTL_MS })
+      .set({ lastSeenAt: now, expiresAt: now + sessionTtlMs() })
       .where(eq(schema.sessions.id, tokenHash))
       .run();
   }

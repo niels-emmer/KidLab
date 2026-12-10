@@ -2,8 +2,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { and, eq, gte, isNull, lt } from 'drizzle-orm';
 import { getDb, schema } from '../db';
-import { env, mailerConfigured } from '../env';
 import { sendMail, resetEmail } from '../lib/mailer';
+import { previewProfile } from '../lib/preview';
+import { appUrl, mailerConfigured } from '../lib/runtime';
 import {
   findAccountByUsername,
   profileForAccountId,
@@ -21,10 +22,12 @@ import {
   verifyPassword,
 } from '../lib/password';
 import {
+  clearPreviewCookie,
   clearSessionCookie,
   createSession,
   deleteAccountSessions,
   deleteSession,
+  readPreviewTier,
   readSessionToken,
   resolveSession,
   setSessionCookie,
@@ -54,8 +57,11 @@ function accountContext(account: AccountRow) {
   return { username: account.username, name: profile?.name, email: account.email ?? undefined };
 }
 
-function serializeAccount(account: AccountRow) {
-  const profile = profileForAccountId(account.id);
+function serializeAccount(
+  account: AccountRow,
+  profileOverride?: typeof schema.profiles.$inferSelect | null,
+) {
+  const profile = profileOverride ?? profileForAccountId(account.id);
   return {
     account: toPublicAccount(account),
     profile: profile ? toProfile(profile, getUsageCount(profile.id)) : null,
@@ -135,6 +141,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
     clearFailures(username, ip);
     recordAttempt(username, ip, true);
+    clearPreviewCookie(reply);
     setLoginCookie(reply, account.id);
     return serializeAccount(account);
   });
@@ -142,6 +149,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   app.post('/auth/logout', async (req, reply) => {
     const token = readSessionToken(req);
     if (token) deleteSession(sha256(token));
+    clearPreviewCookie(reply);
     clearSessionCookie(reply);
     return { ok: true };
   });
@@ -152,7 +160,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     // Refresh the cookie's Max-Age so an active session really rolls forward.
     const token = readSessionToken(req);
     if (token) setSessionCookie(reply, token);
-    return serializeAccount(session.account);
+    const tier = session.account.role === 'parent' ? readPreviewTier(req) : null;
+    return serializeAccount(session.account, tier ? previewProfile(tier) : null);
   });
 
   app.post('/auth/password/check', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, async (req, reply) => {
@@ -205,7 +214,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       if (!parsed.success) return generic;
       const username = parsed.data.username.trim().toLowerCase();
       const account = findAccountByUsername(username);
-      if (!account || !account.email || !mailerConfigured() || !env.appUrl) return generic;
+      if (!account || !account.email || !mailerConfigured() || !appUrl()) return generic;
 
       const db = getDb();
       const since = Date.now() - 60 * 60 * 1000;

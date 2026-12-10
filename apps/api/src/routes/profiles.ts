@@ -45,7 +45,11 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
     const session = requireParentSession(req, reply);
     if (!session) return;
     const db = getDb();
-    const rows = db.select().from(schema.profiles).all();
+    const rows = db
+      .select()
+      .from(schema.profiles)
+      .all()
+      .filter((p) => !p.isPreview);
     const day = dayKey();
     return rows
       .sort((a, b) => a.createdAt - b.createdAt)
@@ -81,6 +85,7 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
     const db = getDb();
     const existing = db.select().from(schema.profiles).where(eq(schema.profiles.id, id)).all();
     if (existing.length === 0) return notFound(reply, 'Profile not found');
+    if (existing[0].isPreview) return notFound(reply, 'Profile not found');
 
     const patch = parsed.data;
     db.update(schema.profiles)
@@ -104,6 +109,7 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
     const db = getDb();
     const existing = db.select().from(schema.profiles).where(eq(schema.profiles.id, id)).all();
     if (existing.length === 0) return notFound(reply, 'Profile not found');
+    if (existing[0].isPreview) return notFound(reply, 'Profile not found');
 
     const accountId = existing[0].accountId;
     const sqlite = getSqlite();

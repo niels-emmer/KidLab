@@ -25,6 +25,8 @@ export const profiles = sqliteTable('profiles', {
   avatar: text('avatar').notNull(),
   tier: text('tier', { enum: ['explorer', 'builder'] }).notNull(),
   dailyAiLimit: integer('daily_ai_limit').notNull().default(50),
+  /** Hidden profiles used by the parent's "view as" preview; never listed. */
+  isPreview: integer('is_preview', { mode: 'boolean' }).notNull().default(false),
   createdAt: integer('created_at').notNull(),
 });
 

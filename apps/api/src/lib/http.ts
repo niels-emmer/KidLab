@@ -1,7 +1,8 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { getDb, schema } from '../db';
-import { resolveSession, type ResolvedSession } from './session';
+import { previewProfile } from './preview';
+import { readPreviewTier, resolveSession, type ResolvedSession } from './session';
 
 export function fail(reply: FastifyReply, status: number, code: string, message: string): FastifyReply {
   return reply.code(status).send({ error: { code, message } });
@@ -50,12 +51,29 @@ export function requireParentSession(req: FastifyRequest, reply: FastifyReply): 
   return session;
 }
 
-/** A kid account must have a linked profile; returns it or sends 403. */
+/**
+ * The learner profile a request should act as. A kid only ever has its own
+ * linked profile. A parent normally has none, but while previewing a tier it
+ * acts as that hidden preview profile so the kid pages work for real.
+ */
+export function activeProfile(
+  session: ResolvedSession,
+  req: FastifyRequest,
+): typeof schema.profiles.$inferSelect | null {
+  if (session.account.role === 'parent') {
+    const tier = readPreviewTier(req);
+    return tier ? previewProfile(tier) : null;
+  }
+  return profileForAccount(session.account.id);
+}
+
+/** A kid account (or a previewing parent) must resolve to a profile. */
 export function requireKidProfile(
   session: ResolvedSession,
   reply: FastifyReply,
+  req: FastifyRequest,
 ): typeof schema.profiles.$inferSelect | null {
-  const profile = profileForAccount(session.account.id);
+  const profile = activeProfile(session, req);
   if (!profile) {
     fail(reply, 403, 'profile_required', 'This account has no learner profile');
     return null;

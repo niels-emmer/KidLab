@@ -1,7 +1,13 @@
 import fs from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { getDb } from '../db';
-import { env, llmConfigured, mailerConfigured, paths } from '../env';
+import { paths } from '../env';
+import {
+  appUrlSettings,
+  llmConfigured,
+  llmSettings,
+  mailerConfigured,
+} from '../lib/runtime';
 import { defaultDailyLimit } from '../lib/store';
 import { onboardingState } from '../lib/onboarding';
 
@@ -46,14 +52,14 @@ export async function configRoutes(app: FastifyInstance): Promise<void> {
     const onboarding = onboardingState(db);
     return {
       llmConfigured: llmConfigured(),
-      llmModel: env.llmModel || null,
+      llmModel: llmSettings().model || null,
       defaults: { dailyAiLimit: defaultDailyLimit(db) },
       templates: TEMPLATES,
       media: fs.existsSync(paths.media),
       needsSetup: onboarding.needsSetup,
       needsMigration: onboarding.needsMigration,
       smtpConfigured: mailerConfigured(),
-      appUrlConfigured: Boolean(env.appUrl),
+      appUrlConfigured: appUrlSettings().configured,
     };
   });
 }

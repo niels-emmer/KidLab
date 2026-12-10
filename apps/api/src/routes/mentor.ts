@@ -2,7 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { getDb, schema } from '../db';
-import { env, llmConfigured } from '../env';
+import { llmConfigured, rateLimitMentorMax } from '../lib/runtime';
+import { previewProfileIds } from '../lib/preview';
 import { badRequest, notFound, requireParentSession, requireProfileAccess, requireSession, toIso, zodMessage } from '../lib/http';
 import { mentorSchema } from '../lib/validate';
 import { callLlm, offlineMentor, type MentorInput } from '../lib/mentor';
@@ -24,7 +25,7 @@ function logRow(l: typeof schema.mentorLogs.$inferSelect) {
 export async function mentorRoutes(app: FastifyInstance): Promise<void> {
   app.post(
     '/mentor',
-    { config: { rateLimit: { max: env.rateLimitMentorMax, timeWindow: '1 minute' } } },
+    { config: { rateLimit: { max: () => rateLimitMentorMax(), timeWindow: '1 minute' } } },
     async (req, reply) => {
       const session = requireSession(req, reply);
       if (!session) return;
@@ -103,7 +104,12 @@ export async function mentorRoutes(app: FastifyInstance): Promise<void> {
     if (!session) return;
     const { profileId } = req.query as { profileId?: string };
     const db = getDb();
-    let rows = db.select().from(schema.mentorLogs).all();
+    const hidden = previewProfileIds();
+    let rows = db
+      .select()
+      .from(schema.mentorLogs)
+      .all()
+      .filter((row) => !hidden.has(row.profileId));
     if (profileId) rows = rows.filter((r) => r.profileId === profileId);
     return rows.sort((a, b) => b.createdAt - a.createdAt).map(logRow);
   });

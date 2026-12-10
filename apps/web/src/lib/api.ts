@@ -599,6 +599,81 @@ export type AgentResponse =
   | { stage: "diff"; diffs: AgentDiff[] }
   | { stage: "test"; tests: AgentTest[]; passed: boolean };
 
+export type ConfigSource = "settings" | "env" | "none";
+
+export interface LlmProviderPreset {
+  id: string;
+  label: string;
+  baseUrl: string;
+  modelHint: string;
+}
+
+export interface ParentRuntimeStatus {
+  providers: LlmProviderPreset[];
+  llm: {
+    provider: string;
+    baseUrl: string;
+    model: string;
+    configured: boolean;
+    source: ConfigSource;
+    overridden: boolean;
+    apiKeySet: boolean;
+    apiKeySource: ConfigSource;
+  };
+  email: {
+    host: string;
+    port: number;
+    secure: boolean;
+    user: string;
+    from: string;
+    configured: boolean;
+    source: ConfigSource;
+    overridden: boolean;
+    passSet: boolean;
+  };
+  links: {
+    value: string;
+    configured: boolean;
+    source: ConfigSource;
+  };
+  server: {
+    trustProxy: "env" | "off" | "socket" | "1" | "2";
+    sessionTtlDays: number;
+    cookieSecure: "auto" | "on" | "off";
+    demoProfiles: boolean;
+    sandboxTimeoutMs: number;
+    sandboxMaxMemoryMb: number;
+    rateLimitRunMax: number;
+    rateLimitMentorMax: number;
+  };
+}
+
+export interface ParentRuntimeUpdate {
+  llm?: {
+    provider?: string | null;
+    baseUrl?: string | null;
+    apiKey?: string | null;
+    model?: string | null;
+  };
+  smtp?: {
+    host?: string | null;
+    port?: number | null;
+    secure?: boolean | null;
+    user?: string | null;
+    pass?: string | null;
+    from?: string | null;
+  };
+  appUrl?: string | null;
+  network?: { trustProxy?: "off" | "socket" | "1" | "2" | null };
+  session?: {
+    ttlDays?: number | null;
+    cookieSecure?: "auto" | "on" | "off" | null;
+  };
+  seed?: { demoProfiles?: boolean | null };
+  sandbox?: { timeoutMs?: number | null; maxMemoryMb?: number | null };
+  rateLimit?: { runMax?: number | null; mentorMax?: number | null };
+}
+
 export interface ParentSettings {
   llmConfigured: boolean;
   llmModel: string | null;
@@ -606,6 +681,80 @@ export interface ParentSettings {
   smtpConfigured: boolean;
   appUrlConfigured: boolean;
   leaderboardEnabled: boolean;
+  version: string;
+  runtime: ParentRuntimeStatus;
+}
+
+export interface LeaderboardRow {
+  profileId: string;
+  name: string;
+  avatar: string;
+  tier: Tier;
+  points: number;
+  rank: number;
+}
+
+export interface FamilyStatsProfile {
+  id: string;
+  name: string;
+  avatar: string;
+  tier: Tier;
+  pointsWeek: number;
+  pointsAllTime: number;
+  lessons: number;
+  challenges: number;
+  projects: number;
+  activeDays: number;
+  aiUsedToday: number;
+  aiUsedTotal: number;
+  lastActiveAt: string | null;
+}
+
+export interface FamilyStats {
+  version: string;
+  repoUrl: string;
+  releaseUrl: string;
+  generatedAt: string;
+  counts: {
+    accounts: number;
+    kids: number;
+    parents: number;
+    learners: number;
+    linkedLearners: number;
+    pendingInvites: number;
+    lessons: number;
+    challenges: number;
+  };
+  usage: {
+    aiToday: number;
+    aiLast7Days: number;
+    aiLast30Days: number;
+    aiTotal: number;
+    mentorLogs: number;
+    mentorLlm: number;
+    mentorOffline: number;
+    pointsWeek: number;
+    pointsAllTime: number;
+    lessonsCompleted: number;
+    challengesPassed: number;
+    projectsCreated: number;
+    activeLearners7Days: number;
+    activeLearners30Days: number;
+  };
+  leaderboard: {
+    enabled: boolean;
+    weekStart: string;
+    weekTop: LeaderboardRow[];
+    allTimeTop: LeaderboardRow[];
+    champion: {
+      profileId: string;
+      name: string;
+      avatar: string;
+      weekStart: string;
+      points: number;
+    } | null;
+  };
+  profiles: FamilyStatsProfile[];
 }
 
 export type ScoreWindow = "week" | "month" | "all";
@@ -929,9 +1078,21 @@ export const api = {
 
   // --- Parent settings ----------------------------------------------------
   parentSettings: () => parentFetch<ParentSettings>("/parent/settings"),
-  updateParentSettings: (body: { dailyAiLimitDefault?: number; leaderboardEnabled?: boolean }) =>
+  updateParentSettings: (body: {
+    dailyAiLimitDefault?: number;
+    leaderboardEnabled?: boolean;
+    runtime?: ParentRuntimeUpdate;
+  }) =>
     parentFetch<{ ok: true }>("/parent/settings", {
       method: "PUT",
       body: JSON.stringify(body),
     }),
+  sendTestEmail: (to: string) =>
+    parentFetch<{ ok: true }>("/parent/settings/test-email", jsonBody({ to })),
+
+  // --- Parent stats & preview --------------------------------------------
+  parentStats: () => parentFetch<FamilyStats>("/parent/stats"),
+  startPreview: (tier: Tier) =>
+    parentFetch<{ ok: true; tier: Tier; profile: Profile }>("/parent/preview", jsonBody({ tier })),
+  exitPreview: () => parentFetch<{ ok: true }>("/parent/preview", { method: "DELETE" }),
 };

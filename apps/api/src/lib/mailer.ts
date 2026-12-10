@@ -1,11 +1,13 @@
 import nodemailer, { type Transporter } from 'nodemailer';
-import { env, mailerConfigured } from '../env';
+import { appUrl, smtpSettings } from './runtime';
 
 let transporter: Transporter | null = null;
+let transporterFingerprint = '';
 let warnedDisabled = false;
 
 function getTransporter(): Transporter | null {
-  if (!mailerConfigured()) {
+  const smtp = smtpSettings();
+  if (!smtp.configured) {
     if (!warnedDisabled) {
       warnedDisabled = true;
       // One line, no secrets: the operator can see why invites/resets won't mail.
@@ -13,16 +15,19 @@ function getTransporter(): Transporter | null {
     }
     return null;
   }
-  if (!transporter) {
+  // Rebuild when the operator edits SMTP settings in the parent area.
+  const fingerprint = [smtp.host, smtp.port, smtp.secure, smtp.user, smtp.pass].join('\u0000');
+  if (!transporter || fingerprint !== transporterFingerprint) {
     transporter = nodemailer.createTransport({
-      host: env.smtp.host,
-      port: env.smtp.port,
-      secure: env.smtp.secure,
-      auth: env.smtp.user ? { user: env.smtp.user, pass: env.smtp.pass } : undefined,
+      host: smtp.host,
+      port: smtp.port,
+      secure: smtp.secure,
+      auth: smtp.user ? { user: smtp.user, pass: smtp.pass } : undefined,
       connectionTimeout: 10_000,
       greetingTimeout: 10_000,
       socketTimeout: 15_000,
     });
+    transporterFingerprint = fingerprint;
   }
   return transporter;
 }
@@ -37,7 +42,7 @@ export async function sendMail(opts: {
   const t = getTransporter();
   if (!t) return false;
   try {
-    await t.sendMail({ from: env.smtp.from, ...opts });
+    await t.sendMail({ from: smtpSettings().from, ...opts });
     return true;
   } catch (err) {
     const code = err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : 'unknown';
@@ -70,7 +75,8 @@ export function inviteEmail(input: {
   inviteeName: string;
   expiresAt: number;
 }): { subject: string; text: string; html: string } {
-  const link = env.appUrl ? `${env.appUrl}/join/${encodeURIComponent(input.code)}` : '';
+  const base = appUrl();
+  const link = base ? `${base}/join/${encodeURIComponent(input.code)}` : '';
   const expires = new Date(input.expiresAt).toUTCString();
   const text = [
     `You're invited to KidLab, ${input.inviteeName}!`,
@@ -98,7 +104,8 @@ export function resetEmail(input: {
   token: string;
   expiresAt: number;
 }): { subject: string; text: string; html: string } {
-  const link = env.appUrl ? `${env.appUrl}/reset/${encodeURIComponent(input.token)}` : '';
+  const base = appUrl();
+  const link = base ? `${base}/reset/${encodeURIComponent(input.token)}` : '';
   const expires = new Date(input.expiresAt).toUTCString();
   const text = [
     `Someone asked to reset the KidLab password for "${input.username}".`,
