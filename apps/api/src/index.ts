@@ -48,7 +48,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
     logger: false, // no request bodies / secrets in logs
     bodyLimit: 2 * 1024 * 1024,
-    trustProxy: false,
+    trustProxy: env.trustProxy,
   });
 
   await app.register(helmet, {

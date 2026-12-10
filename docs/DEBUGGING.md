@@ -329,3 +329,24 @@ curl -s localhost:3000/api/invites/XXXX-XXXX-XXXX   # preview; 404 = used/expire
 Invites tab, and set kid passwords directly. A reset request always answers
 `{ok:true}` even when email is off, so check the server log for
 `email send failed (<code>)`.
+
+## 19. Login lockout or rate limit hits everyone behind a proxy
+
+**Cause.** The login lockout (5 failures per username+IP) and the per-IP rate
+limit key on Fastify's `req.ip`. With a reverse proxy in front and
+`TRUST_PROXY=false` (the default), every request arrives from the proxy's address,
+so all clients share one bucket: one person's failures lock the whole house out.
+
+**Check.** Compare `req.ip` with the client address. If they are identical for
+different devices, the proxy is not trusted. Confirm the proxy sets
+`X-Forwarded-For`/`X-Real-IP` and that KidLab sees it:
+
+```bash
+curl -s -H 'X-Forwarded-For: 203.0.113.9' localhost:3000/api/health >/dev/null
+# then watch one failed login; with trust off the lockout applies to 127.0.0.1
+```
+
+**Fix.** Set `TRUST_PROXY` to the number of proxy hops (usually `1`) or `true`,
+and restart. Leave it `false` when clients reach KidLab directly — otherwise a
+client can spoof its address and evade the lockout. If you run multiple proxies,
+use the exact hop count, not `true`.

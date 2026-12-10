@@ -124,6 +124,7 @@ routes), and never intercepts `/api/*`.
 | `APP_URL` | *(empty)* | Public base URL used in invite/reset links, e.g. `https://kidlab.example.org` |
 | `SESSION_TTL_DAYS` | `30` | Rolling session-cookie lifetime |
 | `COOKIE_SECURE` | `false` | Force the `Secure` cookie flag (auto-on when `APP_URL` is https) |
+| `TRUST_PROXY` | `false` | Trust `X-Forwarded-For`: set to the reverse-proxy hop count (e.g. `1`) or `true` so per-IP limits use the real client |
 | `SMTP_HOST` | *(empty)* | SMTP server; empty with `SMTP_FROM` disables email |
 | `SMTP_PORT` | `587` | SMTP port (`465` implies implicit TLS) |
 | `SMTP_SECURE` | `false` | Implicit TLS (also forced for port 465) |
@@ -325,9 +326,11 @@ address-space limit.
 
 **Residual limitation (read this):** this is a *teaching* sandbox, not a
 security boundary. A determined program may still escape via language runtime
-features (dynamic imports, engine bugs, native escapes). Do not expose KidLab to
-untrusted internet users, and never give the container the Docker socket or
-extra privileges. Run it on a trusted home network.
+features (dynamic imports, engine bugs, native escapes). Do not expose it to
+people you would not trust at a keyboard, and never give the container the Docker
+socket or extra privileges. If you put KidLab behind a TLS reverse proxy, set
+`TRUST_PROXY` to the proxy hop count (usually `1`) so the per-IP login lockout and
+rate limits see the real client instead of the proxy.
 
 ---
 

@@ -5,6 +5,22 @@ function bool(v: string | undefined): boolean {
   return ['1', 'true', 'yes', 'on'].includes(v.toLowerCase());
 }
 
+/**
+ * Fastify `trustProxy`: off by default. `true`/`1` trusts the socket peer,
+ * a positive integer is a hop count (e.g. `1` for one reverse proxy), and
+ * `false`/`0` disables it. Fastify does not accept a number, so a hop count is
+ * expressed as the equivalent trust function. Anything unrecognised stays off.
+ */
+function parseTrustProxy(v: string | undefined): boolean | ((address: string, hop: number) => boolean) {
+  if (!v) return false;
+  const value = v.trim().toLowerCase();
+  if (['1', 'true', 'yes', 'on'].includes(value)) return true;
+  if (['0', 'false', 'no', 'off'].includes(value)) return false;
+  const hops = Number(value);
+  if (Number.isInteger(hops) && hops > 0) return (_address, hop) => hop < hops;
+  return false;
+}
+
 const isProd = (process.env.NODE_ENV ?? 'development') === 'production';
 
 export const env = {
@@ -20,6 +36,10 @@ export const env = {
 
   // Public base URL used to build invite/reset links, e.g. https://kidlab.example.org
   appUrl: (process.env.APP_URL ?? '').replace(/\/+$/, ''),
+
+  // Trust X-Forwarded-For from a reverse proxy so per-IP rate limits and the
+  // login lockout see the real client. Off by default; a hop count is safest.
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
 
   // Session cookies: 30-day rolling. Secure when APP_URL is https or forced.
   sessionTtlDays: Number(process.env.SESSION_TTL_DAYS ?? 30),

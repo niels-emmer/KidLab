@@ -89,6 +89,14 @@ weak password; the policy is the real defense. Distributed attacks across many I
 are not stopped by the per-IP lock. Login is plaintext over HTTP unless a TLS
 proxy terminates in front — **always use HTTPS for real exposure**.
 
+**Behind a reverse proxy.** `req.ip` is the socket peer unless Fastify is told to
+trust the proxy. With `TRUST_PROXY=false` (the default), a reverse proxy makes
+every request look like it came from the proxy, so the per-IP login lockout and
+rate limit become *global* — one attacker can lock everyone out. Set
+`TRUST_PROXY` to the proxy hop count (usually `1`) or `true` so `X-Forwarded-For`
+is honoured. Do not enable it when clients reach the app directly, or a client can
+spoof its address.
+
 ### T5 — Session theft / CSRF
 
 **Mitigation.** The session cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, and
