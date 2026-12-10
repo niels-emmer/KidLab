@@ -29,6 +29,7 @@ import { ChoicePuzzleView } from "@/components/ChoicePuzzle";
 import { TurtlePuzzle } from "@/components/TurtlePuzzle";
 import { BuilderPuzzle } from "@/components/BuilderPuzzle";
 import { SequencePuzzle } from "@/components/SequencePuzzle";
+import { HtmlBoxPuzzle } from "@/components/HtmlBoxPuzzle";
 import { Byte } from "@/components/Byte";
 import { ReadAloud } from "@/components/ReadAloud";
 import { Breadcrumb } from "@/components/AppShell";
@@ -163,7 +164,8 @@ export function ChallengeDetailPage() {
     challenge.kind === "choice" ||
     challenge.kind === "turtle" ||
     challenge.kind === "builder" ||
-    challenge.kind === "sequence";
+    challenge.kind === "sequence" ||
+    challenge.kind === "htmllab";
 
   return (
     <div className="flex min-h-[70vh] flex-col pb-40 md:pb-0">
@@ -337,7 +339,10 @@ export function ChallengeDetailPage() {
 
         <div className="order-1 min-h-[60vh] min-w-0 lg:order-2">
           {isPuzzle ? (
-            <div className="min-h-[360px] rounded-3xl border-2 border-border bg-background p-3 sm:p-4 lg:h-[68vh]">
+            <div
+              key={challenge.slug}
+              className="min-h-[360px] rounded-3xl border-2 border-border bg-background p-3 sm:p-4 lg:h-[68vh]"
+            >
               {challenge.kind === "ruleworld" && challenge.puzzle?.kind === "ruleworld" ? (
                 <RuleWorld
                   slug={challenge.slug}
@@ -372,6 +377,14 @@ export function ChallengeDetailPage() {
               ) : null}
               {challenge.kind === "sequence" && challenge.puzzle?.kind === "sequence" ? (
                 <SequencePuzzle
+                  slug={challenge.slug}
+                  puzzle={challenge.puzzle}
+                  checkSignal={checkSignal}
+                  onResult={applyResult}
+                />
+              ) : null}
+              {challenge.kind === "htmllab" && challenge.puzzle?.kind === "htmllab" ? (
+                <HtmlBoxPuzzle
                   slug={challenge.slug}
                   puzzle={challenge.puzzle}
                   checkSignal={checkSignal}

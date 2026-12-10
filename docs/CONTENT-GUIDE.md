@@ -12,20 +12,23 @@ Related: [`PLAN.md`](./PLAN.md) for what is built and what is next.
 | File | Contents |
 |---|---|
 | `apps/api/src/data/precode-curriculum.ts` | Stage 0, modules 1–4 (unplugged + no-typing puzzles) |
-| `apps/api/src/data/logic-curriculum.ts` | Stage 1, modules 5–12 (unplugged + puzzles) |
-| `apps/api/src/data/curriculum.ts` | Stage 2, modules 13–18 (projects, games, AI) |
-| `apps/api/src/lib/ruleworld.ts` | Rule-world, choice, turtle, builder and sequence types, simulators, grading |
+| `apps/api/src/data/htmllab-curriculum.ts` | HTML-is-boxes bridge: lesson 5, challenges 13–16 (`htmllab`) |
+| `apps/api/src/data/logic-curriculum.ts` | Stage 1, modules 6–13 (unplugged + puzzles) |
+| `apps/api/src/data/curriculum.ts` | Stage 2, modules 14–19 (projects, games, AI) |
+| `apps/api/src/lib/ruleworld.ts` | Rule-world, choice, turtle, builder, sequence and HTML-box types, simulators, grading |
 | `apps/api/src/db/seed.ts` | Seeding, ordering, content revisions |
 | `apps/web/src/components/RuleWorld.tsx` | Rule-world player |
 | `apps/web/src/components/ChoicePuzzle.tsx` | Multiple-choice player |
 | `apps/web/src/components/TurtlePuzzle.tsx` | Turtle command-block player |
 | `apps/web/src/components/BuilderPuzzle.tsx` | Drag-objects + compose-a-rule player |
 | `apps/web/src/components/SequencePuzzle.tsx` | Reorder-the-steps player |
+| `apps/web/src/components/HtmlBoxPuzzle.tsx` | Drag-elements-into-page-boxes player |
 
 Lesson and challenge `ord` values form one sequence each. Stage 0 uses 1–4
-(lessons) and 1–12 (challenges); Stage 1 uses 5–12 and 13–22; Stage 2 uses 13–18
-and 23–30. The Stage 0 shift is applied in `curriculum.ts` at export time, so the
-Stage 1/2 seed files keep their readable 1-based `ord` literals.
+(lessons) and 1–12 (challenges); the HTML-is-boxes bridge uses 5 and 13–16;
+Stage 1 uses 6–13 and 17–26; Stage 2 uses 14–19 and 27–34. The bridge shift is
+applied in `curriculum.ts` at export time, so the Stage 1/2 seed files keep their
+readable 1-based `ord` literals.
 
 ---
 
@@ -94,7 +97,9 @@ concepts — exactly the problem Stage 1 exists to fix.
 `publicPuzzle()` in `routes/challenges.ts` strips `RWPuzzle.answer`, each
 `ChoicePuzzle.options[].correct`, and `SequencePuzzle.correctOrder`. Grading
 always reads the full puzzle from the database. Turtle and builder puzzles carry
-no hidden answer: their `goal` and targets are public by design.
+no hidden answer: their `goal` and targets are public by design. HTML-box puzzles
+also carry no hidden solution tree: the goal assertions and `styles.target` are
+public by design.
 
 If you add a new puzzle field that reveals the solution, strip it there too.
 
@@ -171,6 +176,72 @@ correctOrder: [ids]                     STRIPPED from the public payload
 Grading is exact order, with partial feedback (longest correct prefix and how
 many steps are in the right place). Submission is `{ order: [ids] }`; unknown
 ids never pass.
+
+### 4.2 HTML box puzzles — `htmllab`
+
+`htmllab` is the no-typing bridge between the pre-code track and real markup.
+The learner drags element chips into fixed page boxes. The boxes (`zones`) are
+the skeleton; the chips (`palette`) are the things placed inside them.
+
+```
+palette: [{ id, tag, label, emoji, text?, src? }]
+zones:   [{ id, tag, label, parentZoneId?, accepts: tag[], max? }]
+goal:    { assertions: [...] }
+styles?: { enabled, zoneIds, props: ('background'|'size')[],
+           target?: { zoneId, background?, size? } }
+```
+
+Exactly one zone is the root: `tag: 'body'` with no `parentZoneId`. Every other
+zone points at a parent. The browser builds the fixed zone skeleton plus the
+learner's chips into the submission:
+
+```
+{ tree: [{ id?, tag, text?, src?, style?, children? }] }
+```
+
+`tree` is the children of the implicit `body` root. A zone's `accepts` list is a
+UI guide; the server grades the submitted tree against the tag allowlist below,
+not against the zone list, so a hostile client cannot smuggle arbitrary tags.
+
+**Allowlist** (enforced by `validateHtmlLabTree`; a violation is a `400`):
+
+| Parent | May contain |
+|---|---|
+| `body` | `header`, `main`, `footer`, `div`, `section`, `h1`, `h2`, `p`, `button`, `img`, `ul` |
+| `header`, `main`, `footer`, `div`, `section` | `div`, `section`, `h1`, `h2`, `p`, `button`, `img`, `ul` |
+| `ul` | `li` only |
+| `li`, `h1`, `h2`, `p`, `button`, `span`, `strong`, `em` | text plus `span`, `strong`, `em` |
+| `img` | nothing (void) |
+
+Also rejected: depth over **6**, more than **40** nodes, `script`/`style`/`iframe`
+or any tag outside the table, unknown fields (Zod `.strict()` turns `onclick` or
+an `attrs` bag into a `400`), and an `img` source that is not a
+`data:image/(png|jpeg|gif|webp);base64,` URI. An `img` without a source renders
+an inline emoji placeholder SVG.
+
+**Assertions** are deterministic and never evaluate code:
+
+| Type | Means |
+|---|---|
+| `contains` | a tag exists in the zone (or anywhere when `zoneId` is omitted); at least one, or exactly `count` when given |
+| `childOf` | some node with `tag` has a direct parent with `parentTag` |
+| `text` | some node with `tag` has text equal to `value` after whitespace normalisation and case-folding |
+| `order` | the given `tags` appear as an ordered subsequence of the zone's direct children |
+
+`styles.target` adds one extra result (`id: 'style'`, "Match the look") that
+checks the selected zone's background swatch and text size. Backgrounds are
+`sunshine|coral|mint|sky|grape|bubblegum`; sizes are `small|medium|large`. There
+is no free-form CSS.
+
+**Escaping and the preview.** `renderHtmlLab` is the only path from a submission
+to markup: it emits allowlisted tags only and escapes `& < > " '` in text and alt
+text. Text is never parsed as HTML, so a heading whose words are
+`<script>alert(1)</script>` renders as visible text. The preview is returned from
+`POST /challenges/:slug/simulate` and shown in the normal
+`sandbox="allow-scripts"` iframe with the INV-3 CSP; there are no external
+assets. `renderHtmlLabPeek` produces the same escaped, read-only HTML for the
+Builder-only "peek at the tags" panel; Explorer profiles never receive the peek
+toggle and see friendlier labels instead of tag names.
 
 ---
 
@@ -251,6 +322,12 @@ Then assert, for every puzzle: the intended answer passes, and **each distractor
 fails on its own**. For every `kind: 'code'` challenge: the untouched starter
 must fail.
 
+For `htmllab`, also drive the allowlist and escaping matrix: the empty zone
+skeleton must fail, a hand-built solution must pass, and `li` outside `ul`,
+depth over 6, more than 40 nodes, a `script`/`style`/`iframe` tag and an
+`onclick` field must return `400`. Confirm that a heading whose text is
+`<script>alert(1)</script>` comes back escaped from `/simulate`.
+
 **Upgrade path** — roll the database back and reboot:
 
 1. `UPDATE settings SET value='{"revision":N-1}' WHERE key='content_revision'`
@@ -263,9 +340,11 @@ must fail.
 ## 8. Known limits
 
 - **Explorer tier is only partly adapted for puzzles.** The Stage 0 players
-  (turtle/builder/sequence) use large tap targets, tap-to-add and button-based
-  reordering, so they work for Explorer without a separate layout. `RuleWorld`
-  still renders identically for both tiers. This remains in `PLAN.md`.
+  (turtle/builder/sequence) and the HTML box player use large tap targets,
+  tap-to-add and button-based reordering, so they work for Explorer without a
+  separate layout. `HtmlBoxPuzzle` also hides tag names and the peek toggle from
+  Explorer. `RuleWorld` still renders identically for both tiers. This remains in
+  `PLAN.md`.
 - **`tier: 'both'` renders as the badge "Bonus"** (pre-existing wording in
   `Learn`'s `tierName`).
 - **No trace visualiser.** Debugging is taught by inspection and the console,

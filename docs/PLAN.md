@@ -19,10 +19,14 @@ In response the curriculum was rebuilt in two stages, and now a third:
   no-typing puzzles. A child builds an AND/OR/NOT rule by dragging chips, drives
   a turtle with command blocks and `repeat`, and puts steps in order. Nothing
   here needs a keyboard.
-- **Stage 1 (modules 5–12): logic before syntax.** Propositions, if/then, if/else,
+- **HTML is boxes (module 5): the bridge into markup.** One unplugged lesson and
+  four `htmllab` puzzles. The learner drags element chips into header, main and
+  footer boxes, nests a card inside main, builds a list, and matches a target
+  style — still no typing. A Builder-only peek reveals the real tags.
+- **Stage 1 (modules 6–13): logic before syntax.** Propositions, if/then, if/else,
   AND/OR/NOT, sequencing, events, loops, variables. No markup, no editor.
-- **Stage 2 (modules 13–18): the original projects**, re-slotted behind Stage 1,
-  with modules 13–15 rewritten to bridge from logic into code.
+- **Stage 2 (modules 14–19): the original projects**, re-slotted behind Stage 1,
+  with modules 14–16 rewritten to bridge from logic into code.
 
 Nothing was deleted. The original soundboard, game, bug hunts and AI modules all
 survive, in a position that makes sense.
@@ -37,27 +41,28 @@ survive, in a position that makes sense.
 | 2 | `turtle-first-steps` | Turtle First Steps | `turtle-reach-star`, `turtle-around-wall`, `turtle-two-apples` (turtle) | ✅ |
 | 3 | `turtle-repeat` | Say It Once, Do It Many Times | `turtle-draw-square`, `turtle-draw-staircase` (turtle) | ✅ |
 | 4 | `order-matters` | Order Matters | `order-morning-routine`, `order-make-a-sandwich`, `order-dance-moves` (sequence) | ✅ |
-| 5 | `truth-and-rules` | Rules of the World | `rules-of-the-world` (choice) | ✅ |
-| 6 | `when-then` | When This, Then That | `cat-and-the-door` (rule world) | ✅ |
-| 7 | `otherwise` | Otherwise | `otherwise` (rule world) | ✅ |
-| 8 | `and-or-not` | And · Or · Not | `both-at-once`, `badge-day` (rule world) | ✅ |
-| 9 | `step-by-step` | Step by Step | `order-the-steps` (choice) | ✅ |
-| 10 | `when-it-happens` | When It Happens | `when-it-happens` (rule world) | ✅ |
-| 11 | `again-and-again` | Again and Again | `again-and-again` (rule world) | ✅ |
-| 12 | `remembering-things` | Remembering Things | `remembering-things` (rule world) | ✅ |
-| 13 | `how-apps-work` | Your First Screen | `add-a-rain-button` | ✅ rewritten |
-| 14 | `game-loop-physics` | Your First Game | `count-your-bounces` | ✅ rewritten |
-| 15 | `logic-state-debugging` | Debugging: Three Kinds of Wrong | 3 bug hunts | ✅ rewritten |
-| 16 | `how-ai-learns` | How AI Models Learn & Predict | `teach-it-doubt` | 🟡 unchanged, still reads fine |
-| 17 | `prompt-engineering` | Prompt Engineering & Guardrails | `rewrite-the-prompt` | 🟡 unchanged, still reads fine |
-| 18 | `first-agentic-build` | Your First Agentic Build | `power-ups-and-scoreboard` (builder only) | 🟡 unchanged |
+| 5 | `html-is-boxes` | HTML Is Boxes | `boxes-basic`, `boxes-card`, `boxes-list`, `boxes-style` (htmllab) | ✅ |
+| 6 | `truth-and-rules` | Rules of the World | `rules-of-the-world` (choice) | ✅ |
+| 7 | `when-then` | When This, Then That | `cat-and-the-door` (rule world) | ✅ |
+| 8 | `otherwise` | Otherwise | `otherwise` (rule world) | ✅ |
+| 9 | `and-or-not` | And · Or · Not | `both-at-once`, `badge-day` (rule world) | ✅ |
+| 10 | `step-by-step` | Step by Step | `order-the-steps` (choice) | ✅ |
+| 11 | `when-it-happens` | When It Happens | `when-it-happens` (rule world) | ✅ |
+| 12 | `again-and-again` | Again and Again | `again-and-again` (rule world) | ✅ |
+| 13 | `remembering-things` | Remembering Things | `remembering-things` (rule world) | ✅ |
+| 14 | `how-apps-work` | Your First Screen | `add-a-rain-button` | ✅ rewritten |
+| 15 | `game-loop-physics` | Your First Game | `count-your-bounces` | ✅ rewritten |
+| 16 | `logic-state-debugging` | Debugging: Three Kinds of Wrong | 3 bug hunts | ✅ rewritten |
+| 17 | `how-ai-learns` | How AI Models Learn & Predict | `teach-it-doubt` | 🟡 unchanged, still reads fine |
+| 18 | `prompt-engineering` | Prompt Engineering & Guardrails | `rewrite-the-prompt` | 🟡 unchanged, still reads fine |
+| 19 | `first-agentic-build` | Your First Agentic Build | `power-ups-and-scoreboard` (builder only) | 🟡 unchanged |
 
 `predict-the-rule` is a challenge-only choice puzzle in the Stage 0 track (it has
 no lesson of its own).
 
-Totals: **18 lessons, 30 challenges** (8 code, 7 rule world, 4 choice, 3 builder,
-5 turtle, 3 sequence). Modules 1–12 are unplugged or no-typing: no editor, no
-starter project.
+Totals: **19 lessons, 34 challenges** (8 code, 7 rule world, 4 choice, 3 builder,
+5 turtle, 3 sequence, 4 htmllab). Modules 1–13 are unplugged or no-typing: no
+editor, no starter project.
 
 ---
 

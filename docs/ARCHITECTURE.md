@@ -47,11 +47,12 @@ apps/api/
   src/db/ddl.ts           Idempotent CREATE TABLE IF NOT EXISTS statements.
   src/db/schema.ts        Drizzle table definitions (source of truth for query shapes).
   src/db/seed.ts          seedIfNeeded(): sentinels v1/v2 + CONTENT_REVISION revisions.
-  src/data/curriculum.ts  Stage 2 seeds (modules 13-18), starter code inline.
-  src/data/logic-curriculum.ts  Stage 1 seeds (modules 5-12): unplugged + puzzles.
+  src/data/curriculum.ts  Stage 2 seeds (modules 14-19), starter code inline.
+  src/data/logic-curriculum.ts  Stage 1 seeds (modules 6-13): unplugged + puzzles.
   src/data/precode-curriculum.ts  Stage 0 seeds (modules 1-4): unplugged + no-typing puzzles.
-  src/lib/ruleworld.ts    Rule-world/choice/turtle/builder/sequence types,
-                          simulators and grading. Dependency-free.
+  src/data/htmllab-curriculum.ts  HTML-is-boxes bridge (module 5): lesson + 4 htmllab puzzles.
+  src/lib/ruleworld.ts    Rule-world/choice/turtle/builder/sequence/htmllab types,
+                          simulators, allowlist validation and grading. Dependency-free.
   src/routes/*.ts         health, config, auth, setup, invites, profiles,
                           progress, projects, lessons, challenges, run, mentor,
                           agent, parent, scoreboard.
@@ -83,6 +84,7 @@ apps/web/
   src/components/TurtlePuzzle.tsx    Command-block turtle player (no typing).
   src/components/BuilderPuzzle.tsx   Drag-objects + compose-a-rule player.
   src/components/SequencePuzzle.tsx  Reorder-the-steps player.
+  src/components/HtmlBoxPuzzle.tsx   Drag-elements-into-page-boxes player (htmllab).
   src/pages/*.tsx         Launch, Home, Learn, LessonDetail, Challenges, ChallengeDetail,
                           Studio, StudioEditor, Parent (+ parent/ tabs).
   src/lib/api.ts          Typed fetch client, ApiError, session cookie.
@@ -107,7 +109,7 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | `login_attempts` | `id` PK · `username` · `ip` · `success` INT · `at` (idx on username+ip+at) |
 | `progress` | `id` PK · `profile_id` · `kind` CHECK(challenge,lesson) · `slug` · `created_at` — unique `(profile_id, kind, slug)` |
 | `lessons` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` CHECK(explorer,builder,both) · `ord` (idx) · `content_md` · `diagram` JSON null · `video_url` null · `video_path` null · `starter` JSON · `kind` CHECK(code,unplugged) default `code` · `created_at` |
-| `challenges` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` · `ord` (idx) · `instructions_md` · `starter_files` JSON · `hints` JSON · `checks` JSON · `kind` (`code,ruleworld,choice,turtle,builder,sequence`) default `code` · `puzzle` JSON null · `created_at` |
+| `challenges` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` · `ord` (idx) · `instructions_md` · `starter_files` JSON · `hints` JSON · `checks` JSON · `kind` (`code,ruleworld,choice,turtle,builder,sequence,htmllab`) default `code` · `puzzle` JSON null · `created_at` |
 | `projects` | `id` PK · `profile_id` (idx) · `title` · `template` · `files` JSON · `created_at` · `updated_at` |
 | `project_versions` | `id` PK · `project_id` (idx) · `label` · `files` JSON · `created_at` |
 | `mentor_logs` | `id` PK · `profile_id` (idx) · `mode` · `provider` · `code` JSON · `question` null · `reply` · `created_at` |
@@ -192,6 +194,7 @@ and `publicPuzzle()` strips answer keys (`answer`, `options[].correct`,
 | `turtle` | `{ commands: TurtleCommand[] }` | `{kind:"turtle", ok, trace, end, violation, goalMet, steps}` |
 | `builder` | `{ objects?: Record<objectId,roomId>, rule?: {atoms,joiner?,action?} }` | `{kind:"builder", ok, rooms, whenHolds, goalMet, actionApplied, detail}` |
 | `sequence` | `{ order: string[] }` | `{kind:"sequence", order}` (echo only) |
+| `htmllab` | `{ tree: HtmlLabNode[] }` | `{kind:"htmllab", ok, html, css, peek}` (sanitized preview + read-only tags) |
 
 The `check` response shape is unchanged: `{passed, results:[{id,label,passed,detail}], earnedHint, explain}`.
 A pass calls `recordProgress`, which awards the normal 30-point challenge event.
@@ -208,7 +211,7 @@ grading. `TurtleCommand` is `{op:'forward',steps} | {op:'turn',dir} | {op:'repea
      explorer 🐣) and linked demo accounts **only when `SEED_DEMO_PROFILES` is
      enabled**; the original modules; `daily_ai_limit_default` (50). Demo seeding
      also writes `setup_complete`. No `parent_pin` is written on a new install.
-   - **v2** (`seeded_v2`): inserts Stage 1 (modules 5-12) and re-slots every `ord`
+   - **v2** (`seeded_v2`): inserts the Stage 1 logic track and re-slots every `ord`
      so the pre-syntax modules come first.
    - **content revisions** (`content_revision` < `CONTENT_REVISION`): inserts any
      new rows, then overwrites the authored fields of slugs listed in
@@ -216,10 +219,12 @@ grading. `TurtleCommand` is `{op:'forward',steps} | {op:'turn',dir} | {op:'repea
      every `ord`. Order matters: insert before overwrite, or a row introduced by a
      revision never appears. `CONTENT_REVISION` 4 inserts the Stage 0 "Before
      Code" track (4 lessons, 12 puzzles) and shifts the older modules up.
+     `CONTENT_REVISION` 5 inserts the HTML-is-boxes bridge (1 lesson, 4 `htmllab`
+     puzzles) between Stage 0 and the markup modules.
    - **demo top-up**: if demo mode is on and no parent account exists, link the
      Alex/Sam profiles to demo accounts so an older dev database can log in.
-   Total seed: **18 lessons, 30 challenges** (8 code, 7 rule world, 4 choice,
-   3 builder, 5 turtle, 3 sequence).
+   Total seed: **19 lessons, 34 challenges** (8 code, 7 rule world, 4 choice,
+   3 builder, 5 turtle, 3 sequence, 4 htmllab).
 
    Onboarding is derived from the `accounts` table, not a flag:
    `needsSetup` = no `parent` account and no legacy PIN; `needsMigration` = no

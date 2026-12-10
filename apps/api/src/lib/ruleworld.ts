@@ -276,7 +276,7 @@ export interface ChoicePuzzle {
   explain: string;
 }
 
-export type Puzzle = RWPuzzle | ChoicePuzzle | TurtlePuzzle | BuilderPuzzle | SequencePuzzle;
+export type Puzzle = RWPuzzle | ChoicePuzzle | TurtlePuzzle | BuilderPuzzle | SequencePuzzle | HtmlLabPuzzle;
 
 export interface GradeResult {
   passed: boolean;
@@ -779,4 +779,600 @@ export function gradeSequence(puzzle: SequencePuzzle, order: string[]): Sequence
 
 export function isSequencePuzzle(p: unknown): p is SequencePuzzle {
   return Boolean(p) && typeof p === 'object' && (p as SequencePuzzle).kind === 'sequence';
+}
+
+/* ------------------------------------------------------------------ */
+/* HTML box puzzles — drag elements into page boxes                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * "HTML is boxes": the learner drops element chips into a tree of page boxes.
+ * The submitted tree is plain data — tags, text, and children. Nothing here is
+ * ever passed to a browser as markup without going through `renderHtmlLab`,
+ * which escapes text and only emits allowlisted tags.
+ */
+
+export type HtmlLabTag =
+  | 'body'
+  | 'header'
+  | 'main'
+  | 'footer'
+  | 'div'
+  | 'section'
+  | 'h1'
+  | 'h2'
+  | 'p'
+  | 'button'
+  | 'img'
+  | 'ul'
+  | 'li'
+  | 'span'
+  | 'strong'
+  | 'em';
+
+export const HTML_LAB_MAX_DEPTH = 6;
+export const HTML_LAB_MAX_NODES = 40;
+export const HTML_LAB_MAX_TEXT = 300;
+export const HTML_LAB_MAX_ATTR_SRC = 4096;
+
+export const HTML_LAB_BACKGROUNDS = ['sunshine', 'coral', 'mint', 'sky', 'grape', 'bubblegum'] as const;
+export type HtmlLabBackground = (typeof HTML_LAB_BACKGROUNDS)[number];
+export const HTML_LAB_SIZES = ['small', 'medium', 'large'] as const;
+export type HtmlLabSize = (typeof HTML_LAB_SIZES)[number];
+
+const INLINE_TAGS: HtmlLabTag[] = ['span', 'strong', 'em'];
+const FLOW_TAGS: HtmlLabTag[] = ['div', 'section', 'h1', 'h2', 'p', 'button', 'img', 'ul'];
+
+/** Which tags may appear inside which parent. Root submissions are children of `body`. */
+export const HTML_LAB_ALLOWED_CHILDREN: Record<HtmlLabTag, HtmlLabTag[]> = {
+  body: ['header', 'main', 'footer', 'div', 'section', 'h1', 'h2', 'p', 'button', 'img', 'ul'],
+  header: FLOW_TAGS,
+  main: FLOW_TAGS,
+  footer: FLOW_TAGS,
+  div: FLOW_TAGS,
+  section: FLOW_TAGS,
+  h1: INLINE_TAGS,
+  h2: INLINE_TAGS,
+  p: INLINE_TAGS,
+  button: INLINE_TAGS,
+  li: INLINE_TAGS,
+  span: INLINE_TAGS,
+  strong: INLINE_TAGS,
+  em: INLINE_TAGS,
+  ul: ['li'],
+  img: [],
+};
+
+const HTML_LAB_TAGS = new Set<string>(Object.keys(HTML_LAB_ALLOWED_CHILDREN));
+const HTML_LAB_CONTAINERS = new Set<string>(['header', 'main', 'footer', 'div', 'section', 'ul']);
+
+export interface HtmlLabStyle {
+  background?: string;
+  size?: string;
+}
+
+export interface HtmlLabNode {
+  id?: string;
+  tag: string;
+  text?: string;
+  src?: string;
+  style?: HtmlLabStyle;
+  children?: HtmlLabNode[];
+}
+
+export type HtmlLabTree = HtmlLabNode[];
+
+export interface HtmlLabPaletteItem {
+  id: string;
+  tag: string;
+  label: string;
+  emoji: string;
+  /** Default plain text placed in the node. For `img` this is the alt / emoji placeholder. */
+  text?: string;
+  /** Optional data-URI image. External URLs are always rejected. */
+  src?: string;
+}
+
+export interface HtmlLabZone {
+  id: string;
+  tag: string;
+  label: string;
+  parentZoneId?: string;
+  accepts: string[];
+  max?: number;
+}
+
+export type HtmlLabAssertion =
+  | { type: 'contains'; tag: string; zoneId?: string; count?: number; id?: string; label?: string }
+  | { type: 'childOf'; tag: string; parentTag: string; id?: string; label?: string }
+  | { type: 'text'; tag: string; value: string; id?: string; label?: string }
+  | { type: 'order'; zoneId: string; tags: string[]; id?: string; label?: string };
+
+export interface HtmlLabStyleTarget {
+  zoneId: string;
+  background?: string;
+  size?: string;
+}
+
+export interface HtmlLabStyles {
+  enabled: boolean;
+  zoneIds: string[];
+  props: Array<'background' | 'size'>;
+  /** What the finished look must match. Public: it is the goal, not a hidden answer. */
+  target?: HtmlLabStyleTarget;
+}
+
+export interface HtmlLabPuzzle {
+  kind: 'htmllab';
+  intro: string;
+  palette: HtmlLabPaletteItem[];
+  zones: HtmlLabZone[];
+  goal: { assertions: HtmlLabAssertion[] };
+  styles?: HtmlLabStyles;
+}
+
+export interface HtmlLabGradeResult {
+  id: string;
+  label: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface HtmlLabGrade {
+  passed: boolean;
+  results: HtmlLabGradeResult[];
+}
+
+export function isHtmlLabPuzzle(p: unknown): p is HtmlLabPuzzle {
+  return Boolean(p) && typeof p === 'object' && (p as HtmlLabPuzzle).kind === 'htmllab';
+}
+
+function isSafeImageSrc(src: string): boolean {
+  return /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(src);
+}
+
+/** Validate a puzzle definition. Returns null when valid, else a short message. */
+export function validateHtmlLabPuzzle(puzzle: HtmlLabPuzzle): string | null {
+  if (!puzzle || typeof puzzle !== 'object') return 'HTML lab puzzle is not an object.';
+  if (typeof puzzle.intro !== 'string') return 'HTML lab puzzle is missing its intro.';
+  if (!Array.isArray(puzzle.palette) || puzzle.palette.length === 0) return 'HTML lab has no element chips.';
+  if (!Array.isArray(puzzle.zones) || puzzle.zones.length === 0) return 'HTML lab has no page boxes.';
+  if (!puzzle.goal || !Array.isArray(puzzle.goal.assertions) || puzzle.goal.assertions.length === 0) {
+    return 'HTML lab has no goal checks.';
+  }
+
+  const paletteIds = new Set<string>();
+  for (const item of puzzle.palette) {
+    if (!item || typeof item.id !== 'string' || !item.id.trim()) return 'An element chip is missing its id.';
+    if (paletteIds.has(item.id)) return `Duplicate element chip id: ${item.id}`;
+    paletteIds.add(item.id);
+    if (!HTML_LAB_TAGS.has(item.tag) || item.tag === 'body') return `Element chip ${item.id} has a tag we cannot place.`;
+    if (item.src !== undefined && !isSafeImageSrc(item.src)) return `Element chip ${item.id} has an unsafe image address.`;
+  }
+
+  const zones = new Map<string, HtmlLabZone>();
+  for (const zone of puzzle.zones) {
+    if (!zone || typeof zone.id !== 'string' || !zone.id.trim()) return 'A page box is missing its id.';
+    if (zones.has(zone.id)) return `Duplicate page box id: ${zone.id}`;
+    zones.set(zone.id, zone);
+    if (!HTML_LAB_TAGS.has(zone.tag)) return `Page box ${zone.id} has an unknown tag.`;
+    if (!Array.isArray(zone.accepts) || zone.accepts.length === 0) return `Page box ${zone.id} accepts nothing.`;
+    for (const tag of zone.accepts) {
+      if (!HTML_LAB_TAGS.has(tag) || tag === 'body') return `Page box ${zone.id} accepts an unknown tag.`;
+      if (!HTML_LAB_ALLOWED_CHILDREN[zone.tag as HtmlLabTag]?.includes(tag as HtmlLabTag)) {
+        return `Page box ${zone.id} cannot accept a ${tag}.`;
+      }
+    }
+    if (zone.max !== undefined && (!Number.isInteger(zone.max) || zone.max < 1)) {
+      return `Page box ${zone.id} has an invalid limit.`;
+    }
+  }
+
+  const roots = puzzle.zones.filter((z) => !z.parentZoneId);
+  if (roots.length !== 1 || roots[0].tag !== 'body') return 'HTML lab needs exactly one root body box.';
+
+  for (const zone of puzzle.zones) {
+    let cursor: HtmlLabZone | undefined = zone;
+    const seen = new Set<string>();
+    let depth = 0;
+    while (cursor?.parentZoneId) {
+      if (seen.has(cursor.id)) return `Page box ${zone.id} is inside itself.`;
+      seen.add(cursor.id);
+      cursor = zones.get(cursor.parentZoneId);
+      if (!cursor) return `Page box ${zone.id} points at a missing parent.`;
+      depth += 1;
+      if (depth > HTML_LAB_MAX_DEPTH) return `Page box ${zone.id} is nested too deeply.`;
+    }
+  }
+
+  // A chip nobody accepts is unusable; a zone whose tag cannot sit in its parent
+  // makes every submission invalid. Catch both at author time, not learner time.
+  for (const item of puzzle.palette) {
+    if (!puzzle.zones.some((zone) => zone.accepts.includes(item.tag))) {
+      return `Element chip ${item.id} cannot go in any page box.`;
+    }
+  }
+  for (const zone of puzzle.zones) {
+    if (!zone.parentZoneId) continue;
+    const parent = zones.get(zone.parentZoneId);
+    if (!parent) return `Page box ${zone.id} points at a missing parent.`;
+    if (!HTML_LAB_ALLOWED_CHILDREN[parent.tag as HtmlLabTag]?.includes(zone.tag as HtmlLabTag)) {
+      return `Page box ${zone.id} cannot sit inside a ${parent.tag}.`;
+    }
+    if (!parent.accepts.includes(zone.tag)) {
+      return `Page box ${zone.id} is missing from its parent's accepts list.`;
+    }
+  }
+
+  for (const assertion of puzzle.goal.assertions) {
+    if (!assertion || typeof assertion.type !== 'string') return 'A goal check is missing its type.';
+    if (assertion.type === 'contains') {
+      if (!HTML_LAB_TAGS.has(assertion.tag)) return 'A contains check names an unknown tag.';
+      if (assertion.zoneId && !zones.has(assertion.zoneId)) return 'A contains check names a missing page box.';
+      if (assertion.count !== undefined && (!Number.isInteger(assertion.count) || assertion.count < 1)) {
+        return 'A contains check has an invalid count.';
+      }
+    } else if (assertion.type === 'childOf') {
+      if (!HTML_LAB_TAGS.has(assertion.tag) || !HTML_LAB_TAGS.has(assertion.parentTag)) {
+        return 'A childOf check names an unknown tag.';
+      }
+    } else if (assertion.type === 'text') {
+      if (!HTML_LAB_TAGS.has(assertion.tag) || typeof assertion.value !== 'string') {
+        return 'A text check is malformed.';
+      }
+    } else if (assertion.type === 'order') {
+      if (!zones.has(assertion.zoneId)) return 'An order check names a missing page box.';
+      if (!Array.isArray(assertion.tags) || assertion.tags.length === 0) return 'An order check has no tags.';
+      for (const tag of assertion.tags) {
+        if (!HTML_LAB_TAGS.has(tag)) return 'An order check names an unknown tag.';
+      }
+    } else {
+      return 'A goal check has an unknown type.';
+    }
+  }
+
+  if (puzzle.styles) {
+    const styles = puzzle.styles;
+    if (!Array.isArray(styles.zoneIds)) return 'The style lab has no boxes.';
+    for (const zoneId of styles.zoneIds) {
+      if (!zones.has(zoneId)) return 'The style lab names a missing page box.';
+      if (zones.get(zoneId)?.tag === 'body') return 'The page body cannot be styled directly.';
+    }
+    if (!Array.isArray(styles.props)) return 'The style lab has no properties.';
+    for (const prop of styles.props) {
+      if (prop !== 'background' && prop !== 'size') return 'The style lab has an unknown property.';
+    }
+    if (styles.target) {
+      if (!zones.has(styles.target.zoneId)) return 'The style target names a missing page box.';
+      if (zones.get(styles.target.zoneId)?.tag === 'body') return 'The page body cannot be styled directly.';
+      if (styles.target.background !== undefined && !HTML_LAB_BACKGROUNDS.includes(styles.target.background as HtmlLabBackground)) {
+        return 'The style target has an unknown colour.';
+      }
+      if (styles.target.size !== undefined && !HTML_LAB_SIZES.includes(styles.target.size as HtmlLabSize)) {
+        return 'The style target has an unknown size.';
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Validate a learner submission against the safe allowlist. Unknown attributes,
+ * hostile tags, unsafe image addresses, over-deep trees and oversized trees are
+ * rejected (the route turns this into a 400) rather than graded.
+ */
+export function validateHtmlLabTree(tree: unknown): string | null {
+  if (!Array.isArray(tree)) return 'The page must be a list of boxes.';
+  let count = 0;
+
+  function walk(nodes: unknown[], parentTag: HtmlLabTag, depth: number): string | null {
+    for (const raw of nodes) {
+      if (depth > HTML_LAB_MAX_DEPTH) return 'That page is nested too deeply.';
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 'A box is not an object.';
+      const node = raw as Record<string, unknown>;
+      for (const key of Object.keys(node)) {
+        if (key !== 'id' && key !== 'tag' && key !== 'text' && key !== 'src' && key !== 'style' && key !== 'children') {
+          return `A box has a field we do not allow: ${key}`;
+        }
+      }
+      if (typeof node.tag !== 'string' || !HTML_LAB_TAGS.has(node.tag) || node.tag === 'body') {
+        return 'A box uses a tag we do not allow.';
+      }
+      const tag = node.tag as HtmlLabTag;
+      if (!HTML_LAB_ALLOWED_CHILDREN[parentTag].includes(tag)) {
+        return `A ${tag} cannot go inside a ${parentTag}.`;
+      }
+      count += 1;
+      if (count > HTML_LAB_MAX_NODES) return 'That page has too many boxes.';
+
+      if (node.id !== undefined && (typeof node.id !== 'string' || node.id.length > 80)) {
+        return 'A box has an invalid id.';
+      }
+      if (node.text !== undefined && (typeof node.text !== 'string' || node.text.length > HTML_LAB_MAX_TEXT)) {
+        return 'A box has text that is too long.';
+      }
+      if (node.src !== undefined) {
+        if (tag !== 'img') return 'Only a picture can have a source.';
+        if (typeof node.src !== 'string' || node.src.length > HTML_LAB_MAX_ATTR_SRC || !isSafeImageSrc(node.src)) {
+          return 'A picture has an unsafe source.';
+        }
+      }
+      if (node.style !== undefined) {
+        if (!node.style || typeof node.style !== 'object' || Array.isArray(node.style)) return 'A box has an invalid style.';
+        const style = node.style as Record<string, unknown>;
+        for (const key of Object.keys(style)) {
+          if (key !== 'background' && key !== 'size') return 'A box has a style we do not allow.';
+        }
+        if (
+          style.background !== undefined &&
+          !HTML_LAB_BACKGROUNDS.includes(style.background as HtmlLabBackground)
+        ) {
+          return 'A box has an unknown colour.';
+        }
+        if (style.size !== undefined && !HTML_LAB_SIZES.includes(style.size as HtmlLabSize)) {
+          return 'A box has an unknown size.';
+        }
+      }
+
+      if (node.children !== undefined) {
+        if (!Array.isArray(node.children)) return 'A box has invalid children.';
+        if (tag === 'img' && node.children.length > 0) return 'A picture cannot hold boxes.';
+        const invalid = walk(node.children, tag, depth + 1);
+        if (invalid) return invalid;
+      }
+    }
+    return null;
+  }
+
+  return walk(tree, 'body', 1);
+}
+
+/** The tag path from the root body to a zone, e.g. card -> ['body','main','div']. */
+function zonePath(puzzle: HtmlLabPuzzle, zoneId: string): HtmlLabTag[] | null {
+  const byId = new Map(puzzle.zones.map((z) => [z.id, z]));
+  const path: HtmlLabTag[] = [];
+  let cursor = byId.get(zoneId);
+  const seen = new Set<string>();
+  while (cursor) {
+    if (seen.has(cursor.id)) return null;
+    seen.add(cursor.id);
+    path.unshift(cursor.tag as HtmlLabTag);
+    cursor = cursor.parentZoneId ? byId.get(cursor.parentZoneId) : undefined;
+  }
+  return path.length > 0 ? path : null;
+}
+
+/** Zone container nodes at the end of the path (empty for the implicit body root). */
+function zoneNodes(tree: HtmlLabTree, path: HtmlLabTag[]): HtmlLabNode[] | null {
+  if (path.length === 1) return null;
+  let children: HtmlLabNode[] = tree;
+  for (let i = 1; i < path.length; i += 1) {
+    const matches = children.filter((node) => node.tag === path[i]);
+    if (matches.length === 0) return null;
+    if (i === path.length - 1) return matches;
+    children = matches.flatMap((node) => node.children ?? []);
+  }
+  return null;
+}
+
+/** Direct children of the zone container (the body root's children are the tree itself). */
+function zoneChildren(tree: HtmlLabTree, path: HtmlLabTag[]): HtmlLabNode[] | null {
+  if (path.length === 1) return tree;
+  const containers = zoneNodes(tree, path);
+  if (!containers) return null;
+  return containers.flatMap((node) => node.children ?? []);
+}
+
+function normaliseText(value: string): string {
+  return value.replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+function walkNodes(nodes: HtmlLabNode[], parent: string, visit: (node: HtmlLabNode, parentTag: string) => void): void {
+  for (const node of nodes) {
+    visit(node, parent);
+    if (node.children) walkNodes(node.children, node.tag, visit);
+  }
+}
+
+function defaultAssertionLabel(puzzle: HtmlLabPuzzle, assertion: HtmlLabAssertion): string {
+  const zoneLabel = (zoneId?: string) => puzzle.zones.find((z) => z.id === zoneId)?.label ?? 'page';
+  switch (assertion.type) {
+    case 'contains':
+      return `Has a ${assertion.tag} in the ${zoneLabel(assertion.zoneId)}`;
+    case 'childOf':
+      return `${assertion.tag} sits inside a ${assertion.parentTag}`;
+    case 'text':
+      return `The ${assertion.tag} says "${assertion.value}"`;
+    case 'order':
+      return `The ${zoneLabel(assertion.zoneId)} is in order`;
+  }
+}
+
+/**
+ * Grade a validated submission deterministically. Every assertion becomes one
+ * result; the caller decides whether the whole set passed.
+ */
+export function gradeHtmlLab(puzzle: HtmlLabPuzzle, tree: HtmlLabTree): HtmlLabGrade {
+  const results: HtmlLabGradeResult[] = [];
+
+  for (let index = 0; index < puzzle.goal.assertions.length; index += 1) {
+    const assertion = puzzle.goal.assertions[index];
+    const id = assertion.id ?? `check-${index + 1}`;
+    const label = assertion.label ?? defaultAssertionLabel(puzzle, assertion);
+
+    if (assertion.type === 'contains') {
+      const path = assertion.zoneId ? zonePath(puzzle, assertion.zoneId) : null;
+      const scope = assertion.zoneId ? (path ? zoneChildren(tree, path) : null) : null;
+      const nodes = scope ?? (assertion.zoneId ? [] : flatten(tree));
+      const actual = nodes.filter((node) => node.tag === assertion.tag).length;
+      const wanted = assertion.count;
+      const passed = wanted === undefined ? actual >= 1 : actual === wanted;
+      const detail =
+        wanted === undefined
+          ? passed
+            ? `Found ${actual}.`
+            : `No ${assertion.tag} there yet.`
+          : passed
+            ? `Found ${actual}.`
+            : `Found ${actual}, needed ${wanted}.`;
+      results.push({ id, label, passed, detail });
+    } else if (assertion.type === 'childOf') {
+      let passed = false;
+      walkNodes(tree, 'body', (node, parentTag) => {
+        if (node.tag === assertion.tag && parentTag === assertion.parentTag) passed = true;
+      });
+      results.push({
+        id,
+        label,
+        passed,
+        detail: passed ? 'Nested correctly.' : `A ${assertion.tag} needs to sit inside a ${assertion.parentTag}.`,
+      });
+    } else if (assertion.type === 'text') {
+      let passed = false;
+      walkNodes(tree, 'body', (node) => {
+        if (node.tag === assertion.tag && typeof node.text === 'string' && normaliseText(node.text) === normaliseText(assertion.value)) {
+          passed = true;
+        }
+      });
+      results.push({
+        id,
+        label,
+        passed,
+        detail: passed ? 'The words match.' : `Add the words "${assertion.value}" to a ${assertion.tag}.`,
+      });
+    } else if (assertion.type === 'order') {
+      const path = zonePath(puzzle, assertion.zoneId);
+      const children = path ? zoneChildren(tree, path) : null;
+      let cursor = 0;
+      for (const child of children ?? []) {
+        if (cursor < assertion.tags.length && child.tag === assertion.tags[cursor]) cursor += 1;
+      }
+      const passed = cursor === assertion.tags.length;
+      results.push({
+        id,
+        label,
+        passed,
+        detail: passed ? 'In the right order.' : `Put the boxes in this order: ${assertion.tags.join(', ')}.`,
+      });
+    }
+  }
+
+  if (puzzle.styles?.target) {
+    const target = puzzle.styles.target;
+    const path = zonePath(puzzle, target.zoneId);
+    const nodes = path ? zoneNodes(tree, path) : null;
+    const matches = (node: HtmlLabNode) =>
+      (target.background === undefined || node.style?.background === target.background) &&
+      (target.size === undefined || node.style?.size === target.size);
+    const passed = Boolean(nodes && nodes.some(matches));
+    const missing: string[] = [];
+    if (target.background !== undefined) missing.push(`a ${target.background} background`);
+    if (target.size !== undefined) missing.push(`${target.size} text`);
+    results.push({
+      id: 'style',
+      label: 'Match the look',
+      passed,
+      detail: passed ? 'That looks right.' : `Give the box ${missing.join(' and ')}.`,
+    });
+  }
+
+  return { passed: results.length > 0 && results.every((result) => result.passed), results };
+}
+
+function flatten(nodes: HtmlLabNode[]): HtmlLabNode[] {
+  const out: HtmlLabNode[] = [];
+  walkNodes(nodes, 'body', (node) => out.push(node));
+  return out;
+}
+
+const HTML_LAB_BACKGROUND_CSS: Record<HtmlLabBackground, string> = {
+  sunshine: 'hsl(42 100% 62%)',
+  coral: 'hsl(17 100% 64%)',
+  mint: 'hsl(154 69% 55%)',
+  sky: 'hsl(194 85% 62%)',
+  grape: 'hsl(252 100% 68%)',
+  bubblegum: 'hsl(332 100% 68%)',
+};
+
+const HTML_LAB_SIZE_CSS: Record<HtmlLabSize, string> = {
+  small: '15px',
+  medium: '20px',
+  large: '28px',
+};
+
+const HTML_LAB_BASE_CSS = `*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:14px;color:#1f2937;line-height:1.45;background:#fff}
+.kl-page{display:flex;flex-direction:column;gap:2px}
+.kbox{border:2px dashed #94a3b8;border-radius:12px;padding:14px 10px 10px;margin:7px 0;position:relative;min-height:46px}
+.kbox::before{content:attr(data-box);position:absolute;top:-9px;left:10px;background:#fff;padding:0 6px;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#64748b}
+h1,h2,p{margin:.2rem 0}
+button{min-height:38px;padding:.4rem .9rem;border-radius:10px;border:2px solid #334155;background:#f8fafc;font:inherit;font-weight:700}
+ul{padding-left:1.4rem;margin:.2rem 0}
+li{margin:.15rem 0}
+.kimg{width:64px;height:64px;border-radius:10px;object-fit:contain}`;
+
+function escapeText(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function emojiPlaceholder(text: string | undefined): string {
+  const safe = escapeText((text ?? '🖼️').slice(0, 8));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><text x="50%" y="54%" font-size="40" text-anchor="middle" dominant-baseline="middle">${safe}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+function renderNode(node: HtmlLabNode): string {
+  if (node.tag === 'img') {
+    const alt = escapeText(node.text ?? 'Picture');
+    const src = node.src && isSafeImageSrc(node.src) ? node.src : emojiPlaceholder(node.text);
+    return `<img class="kimg" alt="${alt}" src="${src}">`;
+  }
+
+  const styleParts: string[] = [];
+  if (
+    node.style?.background &&
+    Object.prototype.hasOwnProperty.call(HTML_LAB_BACKGROUND_CSS, node.style.background)
+  ) {
+    styleParts.push(`background:${HTML_LAB_BACKGROUND_CSS[node.style.background as HtmlLabBackground]}`);
+  }
+  if (node.style?.size && Object.prototype.hasOwnProperty.call(HTML_LAB_SIZE_CSS, node.style.size)) {
+    styleParts.push(`font-size:${HTML_LAB_SIZE_CSS[node.style.size as HtmlLabSize]}`);
+  }
+  const style = styleParts.length > 0 ? ` style="${styleParts.join(';')}"` : '';
+  const container = HTML_LAB_CONTAINERS.has(node.tag);
+  const box = container ? ` class="kbox" data-box="${node.tag}"` : '';
+  const inner = `${node.text ? escapeText(node.text) : ''}${(node.children ?? []).map(renderNode).join('')}`;
+  return `<${node.tag}${box}${style}>${inner}</${node.tag}>`;
+}
+
+/** Sanitized body markup plus the fixed preview stylesheet. No user CSS, no external assets. */
+export function renderHtmlLab(tree: HtmlLabTree): { html: string; css: string } {
+  const html = `<div class="kl-page">${tree.map(renderNode).join('')}</div>`;
+  return { html, css: HTML_LAB_BASE_CSS };
+}
+
+/** Pretty, read-only HTML for the Builder "peek at the tags" panel. */
+export function renderHtmlLabPeek(tree: HtmlLabTree): string {
+  function render(nodes: HtmlLabNode[], depth: number): string {
+    const pad = '  '.repeat(depth);
+    return nodes
+      .map((node) => {
+        if (node.tag === 'img') {
+          return `${pad}<img alt="${escapeText(node.text ?? 'Picture')}">`;
+        }
+        const children = node.children ?? [];
+        const text = node.text ? escapeText(node.text) : '';
+        if (children.length === 0) return `${pad}<${node.tag}>${text}</${node.tag}>`;
+        const body = `${text ? `${pad}  ${text}\n` : ''}${render(children, depth + 1)}`;
+        return `${pad}<${node.tag}>\n${body}\n${pad}</${node.tag}>`;
+      })
+      .join('\n');
+  }
+  return `<body>\n${render(tree, 1)}\n</body>`;
 }

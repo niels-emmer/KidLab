@@ -25,11 +25,16 @@ const SEED_V2_SENTINEL = 'seeded_v2';
  * Bump CONTENT_REVISION whenever a lesson or challenge body changes, and add the
  * slug to one of the lists below. Nothing else is needed.
  */
-const CONTENT_REVISION = 4;
+const CONTENT_REVISION = 5;
 const CONTENT_REVISION_KEY = 'content_revision';
 
 /** Lessons whose authored fields are overwritten on upgrade. */
-const REFRESHED_LESSON_SLUGS = ['how-apps-work', 'game-loop-physics', 'logic-state-debugging'];
+const REFRESHED_LESSON_SLUGS = [
+  'how-apps-work',
+  'game-loop-physics',
+  'logic-state-debugging',
+  'html-is-boxes',
+];
 /** Challenges whose authored fields are overwritten on upgrade. */
 const REFRESHED_CHALLENGE_SLUGS = [
   'add-a-rain-button',
@@ -37,6 +42,10 @@ const REFRESHED_CHALLENGE_SLUGS = [
   'bug-hunt-1-fair-judge',
   'bug-hunt-2-greedy-branch',
   'bug-hunt-3-missing-element',
+  'boxes-basic',
+  'boxes-card',
+  'boxes-list',
+  'boxes-style',
 ];
 /** Seed challenges superseded by a rewrite. Removed so they stop appearing. */
 const RETIRED_CHALLENGE_SLUGS = ['make-it-yours-soundboard', 'bug-hunt-2-shy-list'];
@@ -235,6 +244,8 @@ function applyContentRevisions(db: DB, now: number): void {
  *   v3 — rewritten Stage 2 lesson bodies.
  *   content_revision 4 — Stage 0 "Before Code" (4 lessons, 12 puzzles) and the
  *   ord shift that puts it in front of the logic track.
+ *   content_revision 5 — the "HTML is boxes" bridge (1 lesson, 4 htmllab
+ *   puzzles) between Stage 0 and the markup modules, with the matching ord shift.
  *
  * Safe to run on every boot. Fresh installs get every generation in one pass;
  * existing installs get only the generations they are missing.

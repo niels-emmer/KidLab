@@ -1,7 +1,7 @@
 # KidLab
 
-> A self-hosted family coding & AI playground: one container, one SQLite file, and an
-> eighteen-module curriculum that teaches kids to think before they type.
+> A self-hosted family coding & AI playground: one container, one SQLite file, and a
+> nineteen-module curriculum that teaches kids to think before they type.
 
 [![CI](https://github.com/niels-emmer/KidLab/actions/workflows/ci.yml/badge.svg)](https://github.com/niels-emmer/KidLab/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -26,13 +26,16 @@ It is built for two kinds of people:
   — with a parent account, invite-only onboarding for kids, per-child AI limits,
   and no accounts in the cloud.
 
-The curriculum has **18 modules in three stages**. Stage 0 is *before code*: four
+The curriculum has **19 modules in three stages**. Stage 0 is *before code*: four
 unplugged lessons and twelve no-typing puzzles where a child builds a rule with
 drag-and-drop chips, drives a turtle with command blocks, and puts steps in order.
-Stage 1 is logic *before* syntax: statements, if/then, if/else, and·or·not,
-sequencing, events, loops and variables — unplugged and as declarative puzzles,
-with no markup at all. Stage 2 moves into real code: a first screen, a first
-game, debugging, how AI models learn, prompt engineering, and an agentic build.
+One more no-typing lesson, **HTML Is Boxes**, then bridges into markup: drag
+element chips into header, main and footer boxes, nest a card, build a list, and
+watch the real page render. Stage 1 is logic *before* syntax: statements,
+if/then, if/else, and·or·not, sequencing, events, loops and variables — unplugged
+and as declarative puzzles, with no markup at all. Stage 2 moves into real code:
+a first screen, a first game, debugging, how AI models learn, prompt engineering,
+and an agentic build.
 
 ## 2. Screenshots
 
@@ -44,7 +47,7 @@ game, debugging, how AI models learn, prompt engineering, and an agentic build.
 
 | Home base | Learn |
 | --- | --- |
-| <img src="docs/screenshots/home.png" alt="KidLab home page with Learn, Play and Make destinations" width="420"> | <img src="docs/screenshots/learn.png" alt="The KidLab curriculum: eighteen lessons across three stages" width="420"> |
+| <img src="docs/screenshots/home.png" alt="KidLab home page with Learn, Play and Make destinations" width="420"> | <img src="docs/screenshots/learn.png" alt="The KidLab curriculum across three stages" width="420"> |
 
 | Play | Make |
 | --- | --- |
@@ -58,16 +61,16 @@ game, debugging, how AI models learn, prompt engineering, and an agentic build.
 
 ## 3. Features
 
-- **A real curriculum, not a sandbox demo.** 18 modules across Explorer and Builder
+- **A real curriculum, not a sandbox demo.** 19 modules across Explorer and Builder
   tiers, from "what is a statement?" to a first game, debugging, prompt engineering
   and an agentic build. Lessons combine short explanations, diagrams, and runnable
   code.
-- **Six kinds of challenge.** Multiple-choice (`choice`), drag-and-drop rule
+- **Seven kinds of challenge.** Multiple-choice (`choice`), drag-and-drop rule
   composition (`builder`), a Logo-style command turtle (`turtle`), step ordering
-  (`sequence`), declarative logic puzzles simulated over every fixture world
-  (`ruleworld`), and code challenges graded server-side with deterministic checks
-  (`code`). The three no-typing kinds are sized for Explorer. Answer keys never
-  reach the browser.
+  (`sequence`), drag-elements-into-page-boxes HTML (`htmllab`), declarative logic
+  puzzles simulated over every fixture world (`ruleworld`), and code challenges
+  graded server-side with deterministic checks (`code`). The no-typing kinds are
+  sized for Explorer. Answer keys never reach the browser.
 - **Multi-user accounts with roles.** One parent account plus any number of kid
   accounts, each with a username and password. Passwords are salted `scrypt` hashes
   checked against an age-appropriate policy (length, no common passwords, no

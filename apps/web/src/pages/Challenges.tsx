@@ -113,6 +113,8 @@ export function ChallengesPage() {
                         <Badge variant="mint">Drag &amp; drop</Badge>
                       ) : challenge.kind === "sequence" ? (
                         <Badge variant="grape">Order it</Badge>
+                      ) : challenge.kind === "htmllab" ? (
+                        <Badge variant="sky">Page boxes</Badge>
                       ) : null}
                       <Badge variant={tierBadgeTone(challenge.tier)}>
                         {tierName(challenge.tier)}

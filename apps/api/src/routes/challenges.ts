@@ -9,19 +9,26 @@ import { isCompleted, recordProgress } from '../lib/progress';
 import { runChecks, type CheckResult } from '../lib/checks';
 import {
   gradeChoice,
+  gradeHtmlLab,
   gradeSequence,
   isBuilderPuzzle,
   isChoicePuzzle,
+  isHtmlLabPuzzle,
   isRuleWorldPuzzle,
   isSequencePuzzle,
   isTurtlePuzzle,
+  renderHtmlLab,
+  renderHtmlLabPeek,
   runTurtle,
   simulate,
   simulateBuilder,
   validateBuilderPuzzle,
+  validateHtmlLabPuzzle,
+  validateHtmlLabTree,
   validatePuzzle,
   validateTurtlePuzzle,
   type BuilderRule,
+  type HtmlLabTree,
   type Puzzle,
   type TurtleCommand,
 } from '../lib/ruleworld';
@@ -173,6 +180,21 @@ export async function challengeRoutes(app: FastifyInstance): Promise<void> {
       // Preview only: echo the current order. Correctness is graded in /check.
       return { kind: 'sequence', order: data.order ?? [] };
     }
+    if (isHtmlLabPuzzle(puzzle)) {
+      const invalid = validateHtmlLabPuzzle(puzzle);
+      if (invalid) return badPuzzle(reply, invalid);
+      const tree = (data.tree ?? []) as HtmlLabTree;
+      const unsafe = validateHtmlLabTree(tree);
+      if (unsafe) return badRequest(reply, unsafe);
+      const rendered = renderHtmlLab(tree);
+      return {
+        kind: 'htmllab',
+        ok: true,
+        html: rendered.html,
+        css: rendered.css,
+        peek: renderHtmlLabPeek(tree),
+      };
+    }
     return badRequest(reply, 'This challenge is not a puzzle.');
   });
 
@@ -271,6 +293,15 @@ export async function challengeRoutes(app: FastifyInstance): Promise<void> {
       if (!isSequencePuzzle(puzzle)) return badPuzzle(reply, 'Sequence challenge is missing its puzzle data.');
       const grade = gradeSequence(puzzle, parsed.data.order ?? []);
       results = [{ id: 'order', label: 'Step order', passed: grade.passed, detail: grade.detail }];
+    } else if (kind === 'htmllab') {
+      if (!isHtmlLabPuzzle(puzzle)) return badPuzzle(reply, 'HTML box challenge is missing its puzzle data.');
+      const invalid = validateHtmlLabPuzzle(puzzle);
+      if (invalid) return badPuzzle(reply, invalid);
+      const tree = (parsed.data.tree ?? []) as HtmlLabTree;
+      const unsafe = validateHtmlLabTree(tree);
+      if (unsafe) return badRequest(reply, unsafe);
+      const grade = gradeHtmlLab(puzzle, tree);
+      results = grade.results;
     } else {
       const checks = (c.checks as unknown as CheckSeed[]) ?? [];
       results = runChecks(parsed.data.files, checks);

@@ -87,6 +87,31 @@ const builderRuleSchema = z.object({
   action: z.string().max(80).optional(),
 });
 
+/**
+ * A submitted HTML box tree. `.strict()` is deliberate: an unknown field such
+ * as `onclick` or `attrs` must be a validation error, not silently dropped.
+ */
+const htmlLabNodeSchema: z.ZodType<unknown> = z.lazy(() =>
+  z
+    .object({
+      id: z.string().max(80).optional(),
+      tag: z.string().max(20),
+      text: z.string().max(300).optional(),
+      src: z.string().max(4096).optional(),
+      style: z
+        .object({
+          background: z.string().max(20).optional(),
+          size: z.string().max(20).optional(),
+        })
+        .strict()
+        .optional(),
+      children: z.array(htmlLabNodeSchema).max(40).optional(),
+    })
+    .strict(),
+);
+
+const htmlLabTreeSchema = z.array(htmlLabNodeSchema).max(40);
+
 export const checkSubmissionSchema = z.object({
   files: filesSchema.default({ html: '', css: '', js: '' }),
   /** Rule-world / choice / turtle / builder / sequence submit a decision instead of files. */
@@ -105,6 +130,7 @@ export const checkSubmissionSchema = z.object({
   objects: z.record(z.string(), z.string().max(80)).optional(),
   rule: builderRuleSchema.optional(),
   order: z.array(z.string().max(80)).max(50).optional(),
+  tree: htmlLabTreeSchema.optional(),
 });
 
 export const simulateSchema = z.object({
@@ -114,6 +140,7 @@ export const simulateSchema = z.object({
   objects: z.record(z.string(), z.string().max(80)).optional(),
   rule: builderRuleSchema.optional(),
   order: z.array(z.string().max(80)).max(50).optional(),
+  tree: htmlLabTreeSchema.optional(),
 });
 
 export const runSchema = z.object({

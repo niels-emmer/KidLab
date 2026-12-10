@@ -94,7 +94,14 @@ export interface ChallengeCheckSpec {
   label: string;
 }
 
-export type ChallengeKind = "code" | "ruleworld" | "choice" | "turtle" | "builder" | "sequence";
+export type ChallengeKind =
+  | "code"
+  | "ruleworld"
+  | "choice"
+  | "turtle"
+  | "builder"
+  | "sequence"
+  | "htmllab";
 export type LessonKind = "code" | "unplugged";
 
 export type PuzzleValue = string | number;
@@ -255,7 +262,91 @@ export interface SequencePuzzle {
   items: SequenceItem[];
 }
 
-export type Puzzle = RuleWorldPuzzle | ChoicePuzzle | TurtlePuzzle | BuilderPuzzle | SequencePuzzle;
+export type HtmlLabTag =
+  | "header"
+  | "main"
+  | "footer"
+  | "div"
+  | "section"
+  | "h1"
+  | "h2"
+  | "p"
+  | "button"
+  | "img"
+  | "ul"
+  | "li"
+  | "span"
+  | "strong"
+  | "em";
+
+export interface HtmlLabStyle {
+  background?: string;
+  size?: string;
+}
+
+export interface HtmlLabNode {
+  id?: string;
+  tag: string;
+  text?: string;
+  src?: string;
+  style?: HtmlLabStyle;
+  children?: HtmlLabNode[];
+}
+
+export interface HtmlLabPaletteItem {
+  id: string;
+  tag: string;
+  label: string;
+  emoji: string;
+  text?: string;
+  src?: string;
+}
+
+export interface HtmlLabZone {
+  id: string;
+  tag: string;
+  label: string;
+  parentZoneId?: string;
+  accepts: string[];
+  max?: number;
+}
+
+export type HtmlLabAssertion =
+  | { type: "contains"; tag: string; zoneId?: string; count?: number; id?: string; label?: string }
+  | { type: "childOf"; tag: string; parentTag: string; id?: string; label?: string }
+  | { type: "text"; tag: string; value: string; id?: string; label?: string }
+  | { type: "order"; zoneId: string; tags: string[]; id?: string; label?: string };
+
+export interface HtmlLabStyleTarget {
+  zoneId: string;
+  background?: string;
+  size?: string;
+}
+
+export interface HtmlLabStyles {
+  enabled: boolean;
+  zoneIds: string[];
+  props: Array<"background" | "size">;
+  target?: HtmlLabStyleTarget;
+}
+
+/** Public payload: the goal is public, and there is no hidden solution tree. */
+export interface HtmlLabPuzzle {
+  kind: "htmllab";
+  intro: string;
+  palette: HtmlLabPaletteItem[];
+  zones: HtmlLabZone[];
+  goal: { assertions: HtmlLabAssertion[] };
+  styles?: HtmlLabStyles;
+}
+
+export type Puzzle =
+  | RuleWorldPuzzle
+  | ChoicePuzzle
+  | TurtlePuzzle
+  | BuilderPuzzle
+  | SequencePuzzle
+  | HtmlLabPuzzle;
 
 export interface PuzzleTick {
   tick: number;
@@ -313,11 +404,20 @@ export interface SequenceSimulateResponse {
   order: string[];
 }
 
+export interface HtmlLabSimulateResponse {
+  kind: "htmllab";
+  ok: boolean;
+  html: string;
+  css: string;
+  peek: string;
+}
+
 export type PuzzleSimulateResponse =
   | SimulateResponse
   | TurtleSimulateResponse
   | BuilderSimulateResponse
-  | SequenceSimulateResponse;
+  | SequenceSimulateResponse
+  | HtmlLabSimulateResponse;
 
 export interface Challenge extends ChallengeSummary {
   kind: ChallengeKind;
@@ -748,6 +848,7 @@ export const api = {
       objects?: BuilderPlacement;
       rule?: BuilderRule;
       order?: string[];
+      tree?: HtmlLabNode[];
     },
   ) =>
     request<ChallengeCheckResponse>(`/challenges/${encodeURIComponent(slug)}/check`, {
@@ -768,6 +869,7 @@ export const api = {
       objects?: BuilderPlacement;
       rule?: BuilderRule;
       order?: string[];
+      tree?: HtmlLabNode[];
     },
   ) =>
     request<PuzzleSimulateResponse>(`/challenges/${encodeURIComponent(slug)}/simulate`, {

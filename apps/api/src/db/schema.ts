@@ -145,7 +145,11 @@ export const challenges = sqliteTable(
     starterFiles: text('starter_files', { mode: 'json' }).notNull(),
     hints: text('hints', { mode: 'json' }).notNull(),
     checks: text('checks', { mode: 'json' }).notNull(),
-    kind: text('kind', { enum: ['code', 'ruleworld', 'choice', 'turtle', 'builder', 'sequence'] }).notNull().default('code'),
+    kind: text('kind', {
+      enum: ['code', 'ruleworld', 'choice', 'turtle', 'builder', 'sequence', 'htmllab'],
+    })
+      .notNull()
+      .default('code'),
     puzzle: text('puzzle', { mode: 'json' }),
     createdAt: integer('created_at').notNull(),
   },

@@ -261,3 +261,30 @@ column as the place to check first.
   `gradeSequence`), `apps/api/src/routes/challenges.ts` (`publicPuzzle`,
   `simulate`, `check`), `apps/web/src/components/TurtlePuzzle.tsx`,
   `BuilderPuzzle.tsx`, `SequencePuzzle.tsx`.
+
+### INV-19 — HTML box submissions are allowlisted data, escaped on render
+
+- **Rule.** An `htmllab` submission is `{ tree }` plain data. Before grading, the
+  server validates it against a fixed allowlist: `body` may contain
+  `header|main|footer|div|section|h1|h2|p|button|img|ul`; `ul` may contain only
+  `li`; `li` and the inline text tags may contain text plus `span|strong|em` only.
+  `script`, `style`, `iframe` and every other tag are rejected, as are unknown
+  fields such as `onclick` or an `attrs` bag (Zod `.strict()`). Depth is capped at
+  6 and total nodes at 40. Text is plain text: `renderHtmlLab` escapes
+  `& < > " '` and is the only path from a submission to markup;
+  `renderHtmlLabPeek` does the same for the Builder-only peek. An `img` source must
+  be a `data:image/(png|jpeg|gif|webp);base64,` URI or an inline emoji placeholder
+  — never an external URL. The preview uses the INV-3 sandbox
+  (`sandbox="allow-scripts"`, the exact CSP meta) and never `allow-same-origin`.
+  Grading is server-authoritative and deterministic, with no `eval`; a malformed
+  tree is a `400`, never a crash. The puzzle carries no hidden solution tree: its
+  assertions and `styles.target` are public by design.
+- **Why.** A client that could submit tags or attributes would be a stored-XSS
+  vector on the app's origin, and an external `img` would leak the family's IP and
+  break the "nothing leaves the house" promise. Unbounded trees are a
+  denial-of-service vector.
+- **Where.** `apps/api/src/lib/ruleworld.ts` (`validateHtmlLabPuzzle`,
+  `validateHtmlLabTree`, `gradeHtmlLab`, `renderHtmlLab`, `renderHtmlLabPeek`),
+  `apps/api/src/lib/validate.ts` (`htmlLabNodeSchema`, `.strict()`),
+  `apps/api/src/routes/challenges.ts`, `apps/web/src/components/HtmlBoxPuzzle.tsx`,
+  `apps/web/src/components/SandboxPreview.tsx`.

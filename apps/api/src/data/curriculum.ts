@@ -18,6 +18,7 @@
 
 import { LOGIC_CHALLENGES, LOGIC_LESSONS } from './logic-curriculum';
 import { STAGE0_CHALLENGES, STAGE0_LESSONS } from './precode-curriculum';
+import { HTMLLAB_CHALLENGES, HTMLLAB_LESSONS } from './htmllab-curriculum';
 import type { Puzzle } from '../lib/ruleworld';
 
 export interface StarterFiles {
@@ -27,7 +28,7 @@ export interface StarterFiles {
 }
 
 export type LessonKind = 'code' | 'unplugged';
-export type ChallengeKind = 'code' | 'ruleworld' | 'choice' | 'turtle' | 'builder' | 'sequence';
+export type ChallengeKind = 'code' | 'ruleworld' | 'choice' | 'turtle' | 'builder' | 'sequence' | 'htmllab';
 
 export type CheckType = 'includes' | 'notIncludes' | 'regex' | 'jsEval' | 'custom';
 
@@ -1577,27 +1578,34 @@ and power-up wiring. Then run the game and play it for real.
 /* ------------------------------------------------------------------ */
 
 /**
- * Stage 0 sits in front of Stage 1, so every pre-existing module shifts up by
- * the number of Stage 0 rows. The shift lives here (not in the literals) so the
- * Stage 1/2 seed files keep their readable 1-based ords.
+ * Stage 0 and the HTML-boxes bridge sit in front of Stage 1, so every
+ * pre-existing module shifts up by the number of rows in front of it. The shift
+ * lives here (not in the literals) so the Stage 1/2 seed files keep their
+ * readable 1-based ords.
  */
 const STAGE0_LESSON_COUNT = STAGE0_LESSONS.length;
 const STAGE0_CHALLENGE_COUNT = STAGE0_CHALLENGES.length;
+const HTMLLAB_LESSON_COUNT = HTMLLAB_LESSONS.length;
+const HTMLLAB_CHALLENGE_COUNT = HTMLLAB_CHALLENGES.length;
+const BRIDGE_LESSON_COUNT = STAGE0_LESSON_COUNT + HTMLLAB_LESSON_COUNT;
+const BRIDGE_CHALLENGE_COUNT = STAGE0_CHALLENGE_COUNT + HTMLLAB_CHALLENGE_COUNT;
 
 export const LESSON_SEEDS: LessonSeed[] = [
   ...STAGE0_LESSONS,
+  ...HTMLLAB_LESSONS.map((l, index) => ({ ...l, ord: STAGE0_LESSON_COUNT + index + 1 })),
   ...[...LOGIC_LESSONS, lesson1, lesson2, lesson3, lesson4, lesson5, lesson6].map((l) => ({
     ...l,
-    ord: l.ord + STAGE0_LESSON_COUNT,
+    ord: l.ord + BRIDGE_LESSON_COUNT,
   })),
 ];
 
 export const CHALLENGE_SEEDS: ChallengeSeed[] = [
   ...STAGE0_CHALLENGES,
+  ...HTMLLAB_CHALLENGES.map((c, index) => ({ ...c, ord: STAGE0_CHALLENGE_COUNT + index + 1 })),
   ...[...LOGIC_CHALLENGES, challenge1, challenge2, bug1, bug2, bug3, challenge4, challenge5, challenge6].map(
     (c) => ({
       ...c,
-      ord: c.ord + STAGE0_CHALLENGE_COUNT,
+      ord: c.ord + BRIDGE_CHALLENGE_COUNT,
     }),
   ),
 ];
