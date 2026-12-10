@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { getDb, schema } from '../db';
 import { env, llmConfigured } from '../env';
-import { badRequest, notFound, requireParent, zodMessage } from '../lib/http';
+import { badRequest, notFound, requireParent, toIso, zodMessage } from '../lib/http';
 import { mentorSchema } from '../lib/validate';
 import { callLlm, offlineMentor, type MentorInput } from '../lib/mentor';
 import { dayKey, getUsageCount, incrementUsage } from '../lib/store';
@@ -17,7 +17,7 @@ function logRow(l: typeof schema.mentorLogs.$inferSelect) {
     code: l.code,
     question: l.question,
     reply: l.reply,
-    createdAt: l.createdAt,
+    createdAt: toIso(l.createdAt),
   };
 }
 

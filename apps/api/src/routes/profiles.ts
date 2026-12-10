@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { getDb, getSqlite, schema } from '../db';
-import { badRequest, fail, notFound, zodMessage } from '../lib/http';
+import { badRequest, fail, notFound, toIso, zodMessage } from '../lib/http';
 import { createProfileSchema, patchProfileSchema } from '../lib/validate';
 import { dayKey, getUsageCount } from '../lib/store';
 import { randomUUID } from 'node:crypto';
@@ -13,7 +13,7 @@ function toProfile(p: typeof schema.profiles.$inferSelect, used: number) {
     avatar: p.avatar,
     tier: p.tier,
     dailyAiLimit: p.dailyAiLimit,
-    createdAt: p.createdAt,
+    createdAt: toIso(p.createdAt),
     aiUsedToday: used,
   };
 }
@@ -95,7 +95,7 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
     const rows = db.select().from(schema.projects).where(eq(schema.projects.profileId, id)).all();
     return rows
       .sort((a, b) => b.updatedAt - a.updatedAt)
-      .map((p) => ({ id: p.id, title: p.title, template: p.template, updatedAt: p.updatedAt }));
+      .map((p) => ({ id: p.id, title: p.title, template: p.template, updatedAt: toIso(p.updatedAt) }));
   });
 }
 

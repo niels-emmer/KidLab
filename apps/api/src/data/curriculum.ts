@@ -682,7 +682,7 @@ const bug2: ChallengeSeed = {
   title: 'Bug 2 — The Shy List',
   summary: 'The loop runs one step too far and prints a mystery fourth item.',
   tier: 'both',
-  ord: 3,
+  ord: 4,
   instructionsMd: `# Bug 2 — The Shy List
 
 The list should show exactly three fruits: apple, banana, cherry.
@@ -746,7 +746,7 @@ const bug3: ChallengeSeed = {
   title: 'Bug 3 — The Missing Element',
   summary: 'A typo in an id makes getElementById return null and the app throws.',
   tier: 'both',
-  ord: 3,
+  ord: 5,
   instructionsMd: `# Bug 3 — The Missing Element
 
 Open the console. You will see something like:
@@ -944,7 +944,7 @@ const challenge4: ChallengeSeed = {
   title: 'Teach It Doubt',
   summary: 'Make the model admit when an input is outside its training examples.',
   tier: 'both',
-  ord: 4,
+  ord: 6,
   instructionsMd: `# Teach It Doubt
 
 The model is always 100% confident. That is a hallucination waiting to happen.
@@ -1122,7 +1122,7 @@ const challenge5: ChallengeSeed = {
   title: 'Rewrite the Prompt',
   summary: 'Turn "make a game" into a precise spec with a role, constraints, and an output format.',
   tier: 'both',
-  ord: 5,
+  ord: 7,
   instructionsMd: `# Rewrite the Prompt
 
 The starter prompt is vague: \`make a game\`.
@@ -1359,7 +1359,7 @@ const challenge6: ChallengeSeed = {
   title: 'Power-Ups & Scoreboard',
   summary: 'Add a scoreboard and a power-up star that doubles points for a few seconds.',
   tier: 'builder',
-  ord: 6,
+  ord: 8,
   instructionsMd: `# Power-Ups & Scoreboard
 
 Ship the spec from the lesson against the Star Catcher game.

@@ -30,6 +30,15 @@ export function requireParent(req: FastifyRequest, reply: FastifyReply): boolean
   return false;
 }
 
+/**
+ * SQLite stores timestamps as epoch milliseconds, but the HTTP contract exposes
+ * ISO 8601 UTC strings — that is what the web client's types and `new Date()`
+ * expect, and what every `curl` of the API should show.
+ */
+export function toIso(ms: number): string {
+  return new Date(ms).toISOString();
+}
+
 export function zodMessage(err: unknown): string {
   if (err && typeof err === 'object' && 'issues' in err) {
     const issues = (err as { issues: Array<{ path: Array<string | number>; message: string }> }).issues;

@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { getDb, schema } from '../db';
-import { badRequest, notFound, zodMessage } from '../lib/http';
+import { badRequest, notFound, toIso, zodMessage } from '../lib/http';
 import {
   createProjectSchema,
   projectVersionSchema,
@@ -16,8 +16,8 @@ function toProject(p: typeof schema.projects.$inferSelect) {
     title: p.title,
     template: p.template,
     files: p.files,
-    createdAt: p.createdAt,
-    updatedAt: p.updatedAt,
+    createdAt: toIso(p.createdAt),
+    updatedAt: toIso(p.updatedAt),
   };
 }
 
@@ -125,7 +125,7 @@ export async function projectRoutes(app: FastifyInstance): Promise<void> {
       .where(eq(schema.projectVersions.projectId, id))
       .all()
       .sort((a, b) => b.createdAt - a.createdAt)
-      .map((v) => ({ id: v.id, label: v.label, createdAt: v.createdAt }));
+      .map((v) => ({ id: v.id, label: v.label, createdAt: toIso(v.createdAt) }));
   });
 
   app.post('/projects/:id/versions', async (req, reply) => {
@@ -151,7 +151,7 @@ export async function projectRoutes(app: FastifyInstance): Promise<void> {
       createdAt: Date.now(),
     };
     db.insert(schema.projectVersions).values(version).run();
-    return { id: version.id, label: version.label, createdAt: version.createdAt };
+    return { id: version.id, label: version.label, createdAt: toIso(version.createdAt) };
   });
 
   app.post('/projects/:id/versions/:versionId/restore', async (req, reply) => {
