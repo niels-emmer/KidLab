@@ -5,14 +5,84 @@
  * single source of truth for query shapes; these statements must stay in sync.
  */
 export const DDL = `
+CREATE TABLE IF NOT EXISTS accounts (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL,
+  email TEXT,
+  password_hash TEXT NOT NULL,
+  password_salt TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('kid','parent')),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  password_changed_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS accounts_username_idx ON accounts(username);
+
 CREATE TABLE IF NOT EXISTS profiles (
   id TEXT PRIMARY KEY,
+  account_id TEXT,
   name TEXT NOT NULL,
   avatar TEXT NOT NULL,
   tier TEXT NOT NULL CHECK (tier IN ('explorer','builder')),
   daily_ai_limit INTEGER NOT NULL DEFAULT 50,
   created_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_account_idx ON sessions(account_id);
+CREATE INDEX IF NOT EXISTS sessions_expires_idx ON sessions(expires_at);
+
+CREATE TABLE IF NOT EXISTS invites (
+  id TEXT PRIMARY KEY,
+  code_hash TEXT NOT NULL,
+  name TEXT NOT NULL,
+  avatar TEXT NOT NULL,
+  tier TEXT NOT NULL CHECK (tier IN ('explorer','builder')),
+  email TEXT,
+  profile_id TEXT,
+  created_by TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER,
+  used_by TEXT,
+  revoked_at INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS invites_code_idx ON invites(code_hash);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  token_hash TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS password_resets_token_idx ON password_resets(token_hash);
+CREATE INDEX IF NOT EXISTS password_resets_account_idx ON password_resets(account_id);
+
+CREATE TABLE IF NOT EXISTS login_attempts (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL,
+  ip TEXT NOT NULL,
+  success INTEGER NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS login_attempts_user_ip_idx ON login_attempts(username, ip, at);
+
+CREATE TABLE IF NOT EXISTS progress (
+  id TEXT PRIMARY KEY,
+  profile_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('challenge','lesson')),
+  slug TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS progress_profile_kind_slug_idx ON progress(profile_id, kind, slug);
 
 CREATE TABLE IF NOT EXISTS lessons (
   id TEXT PRIMARY KEY,
@@ -97,6 +167,18 @@ CREATE TABLE IF NOT EXISTS settings (
 `;
 
 /**
+ * DDL that depends on columns added by COLUMN_MIGRATIONS. Runs after them.
+ * The partial index keeps the account↔profile link 1:1 while allowing every
+ * legacy profile to sit at `account_id IS NULL` until it is claimed.
+ */
+export const POST_MIGRATION_DDL = `
+CREATE UNIQUE INDEX IF NOT EXISTS profiles_account_idx
+  ON profiles(account_id) WHERE account_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS accounts_email_idx
+  ON accounts(email) WHERE email IS NOT NULL;
+`;
+
+/**
  * Additive column migrations for databases created before a column existed.
  *
  * `CREATE TABLE IF NOT EXISTS` above is a no-op on an existing table, so any
@@ -120,5 +202,10 @@ export const COLUMN_MIGRATIONS: Array<{ table: string; column: string; ddl: stri
     table: 'challenges',
     column: 'puzzle',
     ddl: 'ALTER TABLE challenges ADD COLUMN puzzle TEXT',
+  },
+  {
+    table: 'profiles',
+    column: 'account_id',
+    ddl: 'ALTER TABLE profiles ADD COLUMN account_id TEXT',
   },
 ];

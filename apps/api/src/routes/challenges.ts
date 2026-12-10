@@ -1,8 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { getDb, schema } from '../db';
-import { badRequest, notFound, zodMessage } from '../lib/http';
+import { badRequest, notFound, requireSession, zodMessage } from '../lib/http';
 import { checkSubmissionSchema, simulateSchema } from '../lib/validate';
+import { resolveSession } from '../lib/session';
+import { profileForAccountId } from '../lib/accounts';
+import { isCompleted, recordProgress } from '../lib/progress';
 import { runChecks, type CheckResult } from '../lib/checks';
 import {
   gradeChoice,
@@ -81,7 +84,14 @@ export async function challengeRoutes(app: FastifyInstance): Promise<void> {
     if (tier === 'explorer' || tier === 'builder') {
       rows = rows.filter((c) => c.tier === tier || c.tier === 'both');
     }
-    return rows.sort((a, b) => a.ord - b.ord).map(summary);
+    const session = resolveSession(req);
+    const profile = session ? profileForAccountId(session.account.id) : null;
+    return rows
+      .sort((a, b) => a.ord - b.ord)
+      .map((c) => ({
+        ...summary(c),
+        completed: profile ? isCompleted(profile.id, 'challenge', c.slug) : false,
+      }));
   });
 
   app.get('/challenges/:slug', async (req, reply) => {
@@ -115,6 +125,8 @@ export async function challengeRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/challenges/:slug/check', async (req, reply) => {
+    const session = requireSession(req, reply);
+    if (!session) return;
     const { slug } = req.params as { slug: string };
     const parsed = checkSubmissionSchema.safeParse(req.body);
     if (!parsed.success) return badRequest(reply, zodMessage(parsed.error));
@@ -158,6 +170,11 @@ export async function challengeRoutes(app: FastifyInstance): Promise<void> {
 
     const passed = results.length > 0 && results.every((r) => r.passed);
     const passedCount = results.filter((r) => r.passed).length;
+
+    if (passed) {
+      const profile = profileForAccountId(session.account.id);
+      if (profile) recordProgress(profile.id, 'challenge', c.slug);
+    }
 
     const earnedHint = passed ? null : hints[Math.min(passedCount, hints.length - 1)] ?? null;
 

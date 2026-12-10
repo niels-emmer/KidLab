@@ -20,7 +20,10 @@ import { mentorRoutes } from './routes/mentor';
 import { agentRoutes } from './routes/agent';
 import { parentRoutes } from './routes/parent';
 import { setupRoutes } from './routes/setup';
-import { verifyParentPin } from './lib/store';
+import { authRoutes } from './routes/auth';
+import { inviteRoutes } from './routes/invites';
+import { progressRoutes } from './routes/progress';
+import { purgeExpiredSessions } from './lib/session';
 
 function resolveWebDist(): string | null {
   const candidates = [
@@ -106,6 +109,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(agentRoutes, { prefix: '/api' });
   await app.register(parentRoutes, { prefix: '/api' });
   await app.register(setupRoutes, { prefix: '/api' });
+  await app.register(authRoutes, { prefix: '/api' });
+  await app.register(inviteRoutes, { prefix: '/api' });
+  await app.register(progressRoutes, { prefix: '/api' });
 
   // --- Media (Range-capable) -----------------------------------------
   app.get('/media/*', async (req, reply) => {
@@ -139,16 +145,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 export async function start(): Promise<void> {
   const db = initDb();
   seedIfNeeded(db);
-
-  // A production install must never keep the well-known demo PIN. (A fresh
-  // production DB generates a random PIN in the seed; this fires only when the
-  // operator explicitly chose 1234, e.g. a copied demo .env.)
-  if (env.isProd && verifyParentPin('1234', db)) {
-    console.warn(
-      'SECURITY WARNING: the parent PIN is still the default "1234". ' +
-        'Change it in Grown-ups → Settings.',
-    );
-  }
+  purgeExpiredSessions();
 
   fs.mkdirSync(paths.media, { recursive: true });
 

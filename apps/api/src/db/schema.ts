@@ -1,13 +1,113 @@
 import { sqliteTable, text, integer, uniqueIndex, index } from 'drizzle-orm/sqlite-core';
 
+export const accounts = sqliteTable(
+  'accounts',
+  {
+    id: text('id').primaryKey(),
+    username: text('username').notNull(),
+    email: text('email'),
+    passwordHash: text('password_hash').notNull(),
+    passwordSalt: text('password_salt').notNull(),
+    role: text('role', { enum: ['kid', 'parent'] }).notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    passwordChangedAt: integer('password_changed_at').notNull(),
+  },
+  (t) => ({
+    usernameIdx: uniqueIndex('accounts_username_idx').on(t.username),
+  }),
+);
+
 export const profiles = sqliteTable('profiles', {
   id: text('id').primaryKey(),
+  accountId: text('account_id'),
   name: text('name').notNull(),
   avatar: text('avatar').notNull(),
   tier: text('tier', { enum: ['explorer', 'builder'] }).notNull(),
   dailyAiLimit: integer('daily_ai_limit').notNull().default(50),
   createdAt: integer('created_at').notNull(),
 });
+
+export const sessions = sqliteTable(
+  'sessions',
+  {
+    id: text('id').primaryKey(),
+    accountId: text('account_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+    lastSeenAt: integer('last_seen_at').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+  },
+  (t) => ({
+    accountIdx: index('sessions_account_idx').on(t.accountId),
+    expiresIdx: index('sessions_expires_idx').on(t.expiresAt),
+  }),
+);
+
+export const invites = sqliteTable(
+  'invites',
+  {
+    id: text('id').primaryKey(),
+    codeHash: text('code_hash').notNull(),
+    name: text('name').notNull(),
+    avatar: text('avatar').notNull(),
+    tier: text('tier', { enum: ['explorer', 'builder'] }).notNull(),
+    email: text('email'),
+    profileId: text('profile_id'),
+    createdBy: text('created_by').notNull(),
+    createdAt: integer('created_at').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+    usedAt: integer('used_at'),
+    usedBy: text('used_by'),
+    revokedAt: integer('revoked_at'),
+  },
+  (t) => ({
+    codeIdx: uniqueIndex('invites_code_idx').on(t.codeHash),
+  }),
+);
+
+export const passwordResets = sqliteTable(
+  'password_resets',
+  {
+    id: text('id').primaryKey(),
+    accountId: text('account_id').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    createdAt: integer('created_at').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+    usedAt: integer('used_at'),
+  },
+  (t) => ({
+    tokenIdx: uniqueIndex('password_resets_token_idx').on(t.tokenHash),
+    accountIdx: index('password_resets_account_idx').on(t.accountId),
+  }),
+);
+
+export const loginAttempts = sqliteTable(
+  'login_attempts',
+  {
+    id: text('id').primaryKey(),
+    username: text('username').notNull(),
+    ip: text('ip').notNull(),
+    success: integer('success').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => ({
+    userIpIdx: index('login_attempts_user_ip_idx').on(t.username, t.ip, t.at),
+  }),
+);
+
+export const progress = sqliteTable(
+  'progress',
+  {
+    id: text('id').primaryKey(),
+    profileId: text('profile_id').notNull(),
+    kind: text('kind', { enum: ['challenge', 'lesson'] }).notNull(),
+    slug: text('slug').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => ({
+    uniq: uniqueIndex('progress_profile_kind_slug_idx').on(t.profileId, t.kind, t.slug),
+  }),
+);
 
 export const lessons = sqliteTable(
   'lessons',
@@ -120,7 +220,12 @@ export const settings = sqliteTable('settings', {
   value: text('value', { mode: 'json' }).notNull(),
 });
 
+export type Account = typeof accounts.$inferSelect;
 export type Profile = typeof profiles.$inferSelect;
+export type Session = typeof sessions.$inferSelect;
+export type Invite = typeof invites.$inferSelect;
+export type PasswordReset = typeof passwordResets.$inferSelect;
+export type ProgressRow = typeof progress.$inferSelect;
 export type Lesson = typeof lessons.$inferSelect;
 export type Challenge = typeof challenges.$inferSelect;
 export type Project = typeof projects.$inferSelect;

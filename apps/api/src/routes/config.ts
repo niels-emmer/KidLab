@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { getDb } from '../db';
-import { env, llmConfigured, paths } from '../env';
-import { defaultDailyLimit, isSetupComplete } from '../lib/store';
+import { env, llmConfigured, mailerConfigured, paths } from '../env';
+import { defaultDailyLimit } from '../lib/store';
+import { onboardingState } from '../lib/onboarding';
 
 // Must stay in sync with the web template gallery (apps/web/src/lib/templates.ts):
 // these ids are what Studio sends as `project.template`.
@@ -42,13 +43,17 @@ const TEMPLATES = [
 export async function configRoutes(app: FastifyInstance): Promise<void> {
   app.get('/config', async () => {
     const db = getDb();
+    const onboarding = onboardingState(db);
     return {
       llmConfigured: llmConfigured(),
       llmModel: env.llmModel || null,
       defaults: { dailyAiLimit: defaultDailyLimit(db) },
       templates: TEMPLATES,
       media: fs.existsSync(paths.media),
-      needsSetup: !isSetupComplete(db),
+      needsSetup: onboarding.needsSetup,
+      needsMigration: onboarding.needsMigration,
+      smtpConfigured: mailerConfigured(),
+      appUrlConfigured: Boolean(env.appUrl),
     };
   });
 }

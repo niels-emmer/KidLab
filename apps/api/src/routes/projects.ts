@@ -1,8 +1,15 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { getDb, schema } from '../db';
-import { badRequest, notFound, toIso, zodMessage } from '../lib/http';
+import {
+  badRequest,
+  notFound,
+  requireProfileAccess,
+  requireSession,
+  toIso,
+  zodMessage,
+} from '../lib/http';
 import {
   createProjectSchema,
   projectVersionSchema,
@@ -23,20 +30,44 @@ function toProject(p: typeof schema.projects.$inferSelect) {
 
 const VERSION_THROTTLE_MS = 60_000;
 
+function loadProject(id: string) {
+  const rows = getDb().select().from(schema.projects).where(eq(schema.projects.id, id)).all();
+  return rows[0] ?? null;
+}
+
+/** Load a project and 403 unless the session may act on its profile. */
+function loadAllowedProject(
+  id: string,
+  session: ReturnType<typeof requireSession>,
+  reply: FastifyReply,
+): typeof schema.projects.$inferSelect | null {
+  const project = loadProject(id);
+  if (!project) {
+    notFound(reply, 'Project not found');
+    return null;
+  }
+  if (!session || !requireProfileAccess(session, reply, project.profileId)) return null;
+  return project;
+}
+
 export async function projectRoutes(app: FastifyInstance): Promise<void> {
   app.get('/projects/:id', async (req, reply) => {
+    const session = requireSession(req, reply);
+    if (!session) return;
     const { id } = req.params as { id: string };
-    const db = getDb();
-    const rows = db.select().from(schema.projects).where(eq(schema.projects.id, id)).all();
-    if (rows.length === 0) return notFound(reply, 'Project not found');
-    return toProject(rows[0]);
+    const project = loadAllowedProject(id, session, reply);
+    if (!project) return;
+    return toProject(project);
   });
 
   app.post('/projects', async (req, reply) => {
+    const session = requireSession(req, reply);
+    if (!session) return;
     const parsed = createProjectSchema.safeParse(req.body);
     if (!parsed.success) return badRequest(reply, zodMessage(parsed.error));
     const db = getDb();
     const data = parsed.data;
+    if (!requireProfileAccess(session, reply, data.profileId)) return;
 
     const profile = db.select().from(schema.profiles).where(eq(schema.profiles.id, data.profileId)).all();
     if (profile.length === 0) return notFound(reply, 'Profile not found');
@@ -56,13 +87,14 @@ export async function projectRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.put('/projects/:id', async (req, reply) => {
+    const session = requireSession(req, reply);
+    if (!session) return;
     const { id } = req.params as { id: string };
     const parsed = updateProjectSchema.safeParse(req.body);
     if (!parsed.success) return badRequest(reply, zodMessage(parsed.error));
     const db = getDb();
-    const rows = db.select().from(schema.projects).where(eq(schema.projects.id, id)).all();
-    if (rows.length === 0) return notFound(reply, 'Project not found');
-    const existing = rows[0];
+    const existing = loadAllowedProject(id, session, reply);
+    if (!existing) return;
 
     const now = Date.now();
     const nextFiles = parsed.data.files ?? existing.files;
@@ -105,21 +137,24 @@ export async function projectRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.delete('/projects/:id', async (req, reply) => {
+    const session = requireSession(req, reply);
+    if (!session) return;
     const { id } = req.params as { id: string };
+    const project = loadAllowedProject(id, session, reply);
+    if (!project) return;
     const db = getDb();
-    const rows = db.select().from(schema.projects).where(eq(schema.projects.id, id)).all();
-    if (rows.length === 0) return notFound(reply, 'Project not found');
     db.delete(schema.projectVersions).where(eq(schema.projectVersions.projectId, id)).run();
     db.delete(schema.projects).where(eq(schema.projects.id, id)).run();
     return { ok: true };
   });
 
   app.get('/projects/:id/versions', async (req, reply) => {
+    const session = requireSession(req, reply);
+    if (!session) return;
     const { id } = req.params as { id: string };
-    const db = getDb();
-    const rows = db.select().from(schema.projects).where(eq(schema.projects.id, id)).all();
-    if (rows.length === 0) return notFound(reply, 'Project not found');
-    return db
+    const project = loadAllowedProject(id, session, reply);
+    if (!project) return;
+    return getDb()
       .select()
       .from(schema.projectVersions)
       .where(eq(schema.projectVersions.projectId, id))
@@ -129,13 +164,14 @@ export async function projectRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/projects/:id/versions', async (req, reply) => {
+    const session = requireSession(req, reply);
+    if (!session) return;
     const { id } = req.params as { id: string };
     const parsed = projectVersionSchema.safeParse(req.body ?? {});
     if (!parsed.success) return badRequest(reply, zodMessage(parsed.error));
+    const project = loadAllowedProject(id, session, reply);
+    if (!project) return;
     const db = getDb();
-    const rows = db.select().from(schema.projects).where(eq(schema.projects.id, id)).all();
-    if (rows.length === 0) return notFound(reply, 'Project not found');
-    const project = rows[0];
 
     const count = db
       .select()
@@ -155,10 +191,12 @@ export async function projectRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/projects/:id/versions/:versionId/restore', async (req, reply) => {
+    const session = requireSession(req, reply);
+    if (!session) return;
     const { id, versionId } = req.params as { id: string; versionId: string };
     const db = getDb();
-    const rows = db.select().from(schema.projects).where(eq(schema.projects.id, id)).all();
-    if (rows.length === 0) return notFound(reply, 'Project not found');
+    const project = loadAllowedProject(id, session, reply);
+    if (!project) return;
 
     const versions = db
       .select()

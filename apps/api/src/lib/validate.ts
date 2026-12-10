@@ -117,23 +117,81 @@ export const parentSettingsSchema = z.object({
   dailyAiLimitDefault: z.number().int().min(0).max(100000).optional(),
 });
 
-/** A parent PIN: 4–20 letters or digits, never stored raw. */
-export const pinValueSchema = z
-  .string()
-  .regex(/^[A-Za-z0-9]{4,20}$/, 'Use 4–20 letters or numbers');
+// --- Accounts / auth -------------------------------------------------------
 
-export const setupChildSchema = z.object({
+/** 3–20 chars, starts alphanumeric, lowercase-normalised. */
+export const usernameSchema = z
+  .string()
+  .trim()
+  .min(3, 'Use at least 3 characters')
+  .max(20, 'Use at most 20 characters')
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/, 'Use letters, numbers, dashes, or underscores')
+  .transform((v) => v.toLowerCase());
+
+export const passwordValueSchema = z.string().min(1, 'Choose a password').max(200);
+
+export const loginSchema = z.object({
+  username: z.string().trim().min(1).max(64),
+  password: z.string().min(1).max(200),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(200),
+  newPassword: passwordValueSchema,
+});
+
+export const passwordCheckSchema = z.object({
+  password: z.string().max(200).default(''),
+  username: z.string().max(64).optional(),
+  name: z.string().max(60).optional(),
+  email: z.string().max(200).optional(),
+});
+
+export const passwordResetRequestSchema = z.object({
+  username: z.string().trim().min(1).max(64),
+});
+
+export const passwordResetSchema = z.object({
+  token: z.string().min(10).max(400),
+  newPassword: passwordValueSchema,
+});
+
+// --- First-run setup / legacy migration ------------------------------------
+
+export const setupSchema = z.object({
+  parentPassword: passwordValueSchema,
+});
+
+/** Upgrade a legacy PIN install: prove the old PIN once, set a real password. */
+export const migrateSchema = z.object({
+  pin: z.string().min(1).max(200),
+  parentPassword: passwordValueSchema,
+});
+
+// --- Invites ---------------------------------------------------------------
+
+const optionalEmail = z.union([z.string().trim().email('Enter a valid email').max(200), z.literal('')]).optional();
+
+export const inviteCreateSchema = z.object({
   name: z.string().trim().min(1, 'Give each child a name').max(24),
   avatar: z.string().min(1).max(8),
   tier: tierSchema,
+  email: optionalEmail,
 });
 
-export const setupSchema = z.object({
-  parentPin: pinValueSchema,
-  children: z.array(setupChildSchema).min(1).max(4),
+export const inviteAcceptSchema = z.object({
+  username: usernameSchema,
+  password: passwordValueSchema,
 });
 
-export const changePinSchema = z.object({
-  currentPin: z.string().min(1).max(200),
-  newPin: pinValueSchema,
+// --- Progress --------------------------------------------------------------
+
+export const progressSchema = z.object({
+  kind: z.enum(['challenge', 'lesson']),
+  slug: z.string().min(1).max(160),
+});
+
+export const progressImportSchema = z.object({
+  challenges: z.array(z.string().min(1).max(160)).max(500).optional().default([]),
+  lessons: z.array(z.string().min(1).max(160)).max(500).optional().default([]),
 });

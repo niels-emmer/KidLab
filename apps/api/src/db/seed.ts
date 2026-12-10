@@ -1,9 +1,9 @@
-import crypto from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { getDb, schema, type DB } from '../db';
 import { env } from '../env';
-import { hashPin } from '../lib/pin';
-import { getParentPinRecord, isSetupComplete, markSetupComplete } from '../lib/store';
+import { hashPassword } from '../lib/password';
+import { hasParentAccount } from '../lib/accounts';
+import { markSetupComplete } from '../lib/store';
 import {
   CHALLENGE_SEEDS,
   DEFAULT_DAILY_AI_LIMIT,
@@ -73,21 +73,41 @@ function setContentRevision(db: DB, revision: number): void {
 }
 
 /**
- * Choose the PIN hashed on first boot.
+ * Demo mode creates real, linked accounts with known throwaway credentials so a
+ * zero-friction demo can log in. It is for dev/demos only; production defaults
+ * to `SEED_DEMO_PROFILES=false` and a real install runs the setup wizard.
  *
- * - `PARENT_PIN` set → use it verbatim.
- * - unset + production → random 6-digit PIN, returned as `generated` so the
- *   caller can print it exactly once. Only its hash is stored.
- * - unset + non-production → `1234` for dev convenience (setup still applies on
- *   a fresh non-demo database).
+ * Demo logins: `parent` / `demo1234`, `alex` / `demo1234`, `sam` / `demo1234`.
  */
-function resolveParentPin(): { pin: string; generated: boolean } {
-  if (env.parentPin) return { pin: env.parentPin, generated: false };
-  if (env.isProd) {
-    const pin = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
-    return { pin, generated: true };
+function seedDemoAccounts(db: DB, now: number): void {
+  const demo: Array<{ acct: string; username: string; role: 'parent' | 'kid'; profileId?: string }> = [
+    { acct: 'acct_demo_parent', username: 'parent', role: 'parent' },
+    { acct: 'acct_demo_alex', username: 'alex', role: 'kid', profileId: 'prof_alex' },
+    { acct: 'acct_demo_sam', username: 'sam', role: 'kid', profileId: 'prof_sam' },
+  ];
+  for (const entry of demo) {
+    const record = hashPassword('demo1234');
+    db.insert(schema.accounts)
+      .values({
+        id: entry.acct,
+        username: entry.username,
+        email: null,
+        passwordHash: record.hash,
+        passwordSalt: record.salt,
+        role: entry.role,
+        createdAt: now,
+        updatedAt: now,
+        passwordChangedAt: now,
+      })
+      .onConflictDoNothing()
+      .run();
+    if (entry.profileId) {
+      db.update(schema.profiles)
+        .set({ accountId: entry.acct })
+        .where(eq(schema.profiles.id, entry.profileId))
+        .run();
+    }
   }
-  return { pin: '1234', generated: false };
 }
 
 function insertLessons(db: DB, now: number): void {
@@ -225,6 +245,7 @@ export function seedIfNeeded(db: DB = getDb()): void {
         .values([
           {
             id: 'prof_alex',
+            accountId: null,
             name: 'Alex',
             avatar: '🚀',
             tier: 'builder',
@@ -233,6 +254,7 @@ export function seedIfNeeded(db: DB = getDb()): void {
           },
           {
             id: 'prof_sam',
+            accountId: null,
             name: 'Sam',
             avatar: '🐣',
             tier: 'explorer',
@@ -247,13 +269,6 @@ export function seedIfNeeded(db: DB = getDb()): void {
     insertLessons(db, now);
     insertChallenges(db, now);
 
-    // --- Settings: parent PIN + editable defaults ---------------------
-    const { pin, generated } = resolveParentPin();
-    db.insert(schema.settings)
-      .values({ key: 'parent_pin', value: hashPin(pin) })
-      .onConflictDoNothing()
-      .run();
-
     db.insert(schema.settings)
       .values({ key: 'daily_ai_limit_default', value: { value: DEFAULT_DAILY_AI_LIMIT } })
       .onConflictDoNothing()
@@ -263,15 +278,11 @@ export function seedIfNeeded(db: DB = getDb()): void {
     // A fresh install already has everything v2 adds.
     markSeeded(db, SEED_V2_SENTINEL, now);
 
-    // Demo mode needs no wizard; a real install waits for POST /api/setup.
-    if (env.seedDemoProfiles) markSetupComplete(db);
-
-    // The one intentional plaintext PIN log line in the whole app. It cannot be
-    // recovered later, so it is printed here and never again.
-    if (generated) {
-      console.log(
-        `\nFIRST-BOOT PARENT PIN: ${pin} — change it in Grown-ups → Settings\n`,
-      );
+    // Demo mode creates linked accounts so someone can log in immediately; a
+    // real install has no parent account yet and runs the setup wizard.
+    if (env.seedDemoProfiles) {
+      seedDemoAccounts(db, now);
+      markSetupComplete(db);
     }
   } else if (!hasSentinel(db, SEED_V2_SENTINEL)) {
     // --- v2 top-up: add Stage 1 and re-slot Stage 2 -------------------
@@ -286,13 +297,13 @@ export function seedIfNeeded(db: DB = getDb()): void {
     setContentRevision(db, CONTENT_REVISION);
   }
 
-  // --- Existing-install migration -------------------------------------
-  // Databases created before first-run onboarding already have profiles and a
-  // parent PIN but no setup sentinel. Mark them complete so upgrading never
-  // shows the wizard to a family that is already using KidLab. A genuinely
-  // fresh non-demo database has no profiles and stays `needsSetup: true`.
-  if (!isSetupComplete(db)) {
-    const hasProfiles = db.select().from(schema.profiles).all().length > 0;
-    if (hasProfiles && getParentPinRecord(db) !== null) markSetupComplete(db);
+  // Demo top-up for an already-seeded database (e.g. a dev DB that predates
+  // accounts). Only when demo mode is explicitly on and no parent exists yet.
+  if (env.seedDemoProfiles && !hasParentAccount()) {
+    const demoProfile = db.select().from(schema.profiles).where(eq(schema.profiles.id, 'prof_alex')).all();
+    if (demoProfile.length > 0 && !demoProfile[0].accountId) {
+      seedDemoAccounts(db, now);
+      markSetupComplete(db);
+    }
   }
 }

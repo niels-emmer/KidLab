@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { getDb, schema } from '../db';
-import { badRequest, notFound, requireParent, zodMessage } from '../lib/http';
+import { badRequest, notFound, requireParentSession, zodMessage } from '../lib/http';
 import { lessonBodySchema, lessonUpdateSchema } from '../lib/validate';
 
 function toLesson(l: typeof schema.lessons.$inferSelect) {
@@ -42,7 +42,8 @@ export async function lessonRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/lessons', async (req, reply) => {
-    if (!requireParent(req, reply)) return;
+    const session = requireParentSession(req, reply);
+    if (!session) return;
     const parsed = lessonBodySchema.safeParse(req.body);
     if (!parsed.success) return badRequest(reply, zodMessage(parsed.error));
     const db = getDb();
@@ -74,7 +75,8 @@ export async function lessonRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.put('/lessons/:id', async (req, reply) => {
-    if (!requireParent(req, reply)) return;
+    const session = requireParentSession(req, reply);
+    if (!session) return;
     const { id } = req.params as { id: string };
     const parsed = lessonUpdateSchema.safeParse(req.body);
     if (!parsed.success) return badRequest(reply, zodMessage(parsed.error));
@@ -105,7 +107,8 @@ export async function lessonRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.delete('/lessons/:id', async (req, reply) => {
-    if (!requireParent(req, reply)) return;
+    const session = requireParentSession(req, reply);
+    if (!session) return;
     const { id } = req.params as { id: string };
     const db = getDb();
     const rows = db.select().from(schema.lessons).where(eq(schema.lessons.id, id)).all();

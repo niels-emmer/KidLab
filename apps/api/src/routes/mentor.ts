@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { getDb, schema } from '../db';
 import { env, llmConfigured } from '../env';
-import { badRequest, notFound, requireParent, toIso, zodMessage } from '../lib/http';
+import { badRequest, notFound, requireParentSession, requireProfileAccess, requireSession, toIso, zodMessage } from '../lib/http';
 import { mentorSchema } from '../lib/validate';
 import { callLlm, offlineMentor, type MentorInput } from '../lib/mentor';
 import { dayKey, getUsageCount, incrementUsage } from '../lib/store';
@@ -26,10 +26,13 @@ export async function mentorRoutes(app: FastifyInstance): Promise<void> {
     '/mentor',
     { config: { rateLimit: { max: env.rateLimitMentorMax, timeWindow: '1 minute' } } },
     async (req, reply) => {
+      const session = requireSession(req, reply);
+      if (!session) return;
       const parsed = mentorSchema.safeParse(req.body);
       if (!parsed.success) return badRequest(reply, zodMessage(parsed.error));
       const db = getDb();
       const data = parsed.data;
+      if (!requireProfileAccess(session, reply, data.profileId)) return;
 
       const profiles = db.select().from(schema.profiles).where(eq(schema.profiles.id, data.profileId)).all();
       if (profiles.length === 0) return notFound(reply, 'Profile not found');
@@ -96,7 +99,8 @@ export async function mentorRoutes(app: FastifyInstance): Promise<void> {
   );
 
   app.get('/mentor/logs', async (req, reply) => {
-    if (!requireParent(req, reply)) return;
+    const session = requireParentSession(req, reply);
+    if (!session) return;
     const { profileId } = req.query as { profileId?: string };
     const db = getDb();
     let rows = db.select().from(schema.mentorLogs).all();

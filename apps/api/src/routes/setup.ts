@@ -1,75 +1,140 @@
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
+import { eq, isNull } from 'drizzle-orm';
 import { getDb, getSqlite, schema } from '../db';
-import { badRequest, fail, zodMessage } from '../lib/http';
-import { setupSchema } from '../lib/validate';
-import { hashPin } from '../lib/pin';
-import { defaultDailyLimit, isSetupComplete, markSetupComplete, setSetting } from '../lib/store';
-import { toProfile } from './profiles';
+import { createAccount, hasParentAccount, toPublicAccount } from '../lib/accounts';
+import { firstPasswordProblem, makeInviteCode, normalizeInviteCode, passwordOk, sha256 } from '../lib/password';
+import { createSession, setSessionCookie } from '../lib/session';
+import { badRequest, fail, toIso, zodMessage } from '../lib/http';
+import { getParentPinRecord, markSetupComplete, verifyParentPin } from '../lib/store';
+import { migrateSchema, setupSchema } from '../lib/validate';
+import { INVITE_TTL_MS } from './invites';
+
+const PARENT_USERNAME = 'parent';
+const PARENT_CONTEXT = { username: PARENT_USERNAME };
+
+function createParent(password: string): string {
+  const id = 'acct_' + randomUUID();
+  createAccount({ id, username: PARENT_USERNAME, password, role: 'parent' });
+  markSetupComplete(getDb());
+  return id;
+}
 
 /**
- * One-time first-run setup. Creates the parent PIN and the first child profiles
- * in a single transaction, then flips the `setup_complete` sentinel.
- *
- * Unauthenticated by necessity (a fresh install has no PIN yet), but it is only
- * actionable while setup is incomplete; afterwards every call returns 409.
+ * First-run setup and legacy-PIN migration. Unauthenticated by necessity: a
+ * fresh install has no parent yet. Both are actionable only while no parent
+ * account exists, and both create a session so the operator lands logged in.
  */
 export async function setupRoutes(app: FastifyInstance): Promise<void> {
-  app.post('/setup', async (req, reply) => {
+  app.post('/setup', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
+    if (hasParentAccount()) {
+      return fail(reply, 409, 'already_setup', 'KidLab has already been set up');
+    }
+    // A legacy PIN install must prove control through /setup/migrate; never let
+    // a fresh setup path claim it without the old PIN.
+    if (getParentPinRecord()) {
+      return fail(reply, 409, 'needs_migration', 'This install must be upgraded with its old parent PIN');
+    }
     const parsed = setupSchema.safeParse(req.body);
     if (!parsed.success) return badRequest(reply, zodMessage(parsed.error));
-
-    const db = getDb();
-    if (isSetupComplete(db)) {
-      return fail(reply, 409, 'already_setup', 'KidLab has already been set up');
+    if (!passwordOk(parsed.data.parentPassword, PARENT_CONTEXT)) {
+      const problem = firstPasswordProblem(parsed.data.parentPassword, PARENT_CONTEXT);
+      return fail(reply, 400, 'weak_password', problem?.message ?? 'Choose a stronger password');
     }
 
-    const { parentPin, children } = parsed.data;
-    const dailyAiLimit = defaultDailyLimit(db);
-    const now = Date.now();
-    const rows = children.map((child) => ({
-      id: 'prof_' + randomUUID(),
-      name: child.name,
-      avatar: child.avatar,
-      tier: child.tier,
-      dailyAiLimit,
-      createdAt: now,
-    }));
-    const pin = hashPin(parentPin);
+    let accountId = '';
+    getSqlite().transaction(() => {
+      if (hasParentAccount()) return;
+      accountId = createParent(parsed.data.parentPassword);
+    })();
 
-    let alreadySetup = false;
-    const sqlite = getSqlite();
-    const tx = sqlite.transaction(() => {
-      // Re-check inside the transaction so a double-submit or a race cannot
-      // create two sets of profiles or overwrite an established PIN.
-      if (isSetupComplete(db)) {
-        alreadySetup = true;
-        return;
-      }
-      // Setup only runs on a fresh database, so this is normally a no-op; it
-      // keeps the "replace child profiles" promise and mirrors the cascade in
-      // DELETE /api/profiles/:id.
-      sqlite
-        .prepare('DELETE FROM project_versions WHERE project_id IN (SELECT id FROM projects)')
-        .run();
-      sqlite.prepare('DELETE FROM projects').run();
-      sqlite.prepare('DELETE FROM mentor_logs').run();
-      sqlite.prepare('DELETE FROM ai_usage').run();
-      sqlite.prepare('DELETE FROM profiles').run();
-
-      db.insert(schema.profiles).values(rows).run();
-      setSetting(db, 'parent_pin', pin);
-      markSetupComplete(db);
-    });
-    tx();
-
-    if (alreadySetup) {
-      return fail(reply, 409, 'already_setup', 'KidLab has already been set up');
-    }
-
-    return reply.send({
-      ok: true,
-      profiles: rows.map((row) => toProfile(row as typeof schema.profiles.$inferSelect, 0)),
-    });
+    const createdId = accountId as string;
+    if (!createdId) return fail(reply, 409, 'already_setup', 'KidLab has already been set up');
+    const token = createSession(createdId);
+    setSessionCookie(reply, token);
+    const account = getDb().select().from(schema.accounts).where(eq(schema.accounts.id, createdId)).all()[0];
+    return { ok: true, account: account ? toPublicAccount(account) : null, profile: null };
   });
+
+  /**
+   * Upgrade an install that predates accounts: the existing parent PIN proves
+   * control once, then a real parent password is set. Every passwordless learner
+   * profile gets a one-time claim invite, returned here so the parent can save
+   * or share the codes.
+   */
+  app.post(
+    '/setup/migrate',
+    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      if (hasParentAccount()) {
+        return fail(reply, 409, 'already_setup', 'KidLab has already been set up');
+      }
+      if (!getParentPinRecord()) {
+        return fail(reply, 400, 'not_legacy', 'This install has no parent PIN to upgrade from');
+      }
+      const parsed = migrateSchema.safeParse(req.body);
+      if (!parsed.success) return badRequest(reply, zodMessage(parsed.error));
+      if (!verifyParentPin(parsed.data.pin, getDb())) {
+        return fail(reply, 401, 'bad_pin', 'That parent PIN is wrong');
+      }
+      if (!passwordOk(parsed.data.parentPassword, PARENT_CONTEXT)) {
+        const problem = firstPasswordProblem(parsed.data.parentPassword, PARENT_CONTEXT);
+        return fail(reply, 400, 'weak_password', problem?.message ?? 'Choose a stronger password');
+      }
+
+      const db = getDb();
+      let parentId = '';
+      const claims: Array<{
+        profileId: string;
+        name: string;
+        avatar: string;
+        tier: string;
+        code: string;
+        expiresAt: string;
+      }> = [];
+
+      getSqlite().transaction(() => {
+        if (hasParentAccount()) return;
+        parentId = createParent(parsed.data.parentPassword);
+        const now = Date.now();
+        const legacy = db.select().from(schema.profiles).where(isNull(schema.profiles.accountId)).all();
+        for (const profile of legacy) {
+          const code = makeInviteCode();
+          db.insert(schema.invites)
+            .values({
+              id: 'inv_' + randomUUID(),
+              codeHash: sha256(normalizeInviteCode(code)),
+              name: profile.name,
+              avatar: profile.avatar,
+              tier: profile.tier,
+              email: null,
+              profileId: profile.id,
+              createdBy: parentId,
+              createdAt: now,
+              expiresAt: now + INVITE_TTL_MS,
+              usedAt: null,
+              usedBy: null,
+              revokedAt: null,
+            })
+            .run();
+          claims.push({
+            profileId: profile.id,
+            name: profile.name,
+            avatar: profile.avatar,
+            tier: profile.tier,
+            code,
+            expiresAt: toIso(now + INVITE_TTL_MS),
+          });
+        }
+      })();
+
+      const createdId = parentId as string;
+      if (!createdId) return fail(reply, 409, 'already_setup', 'KidLab has already been set up');
+      const token = createSession(createdId);
+      setSessionCookie(reply, token);
+      return { ok: true, account: { username: PARENT_USERNAME, role: 'parent' }, claims };
+    },
+  );
 }
+
+export { PARENT_USERNAME };

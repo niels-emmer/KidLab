@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { env } from '../env';
-import { badRequest, zodMessage } from '../lib/http';
+import { badRequest, requireSession, zodMessage } from '../lib/http';
 import { runSchema } from '../lib/validate';
 import { runCode } from '../lib/sandbox';
 
@@ -9,6 +9,8 @@ export async function runRoutes(app: FastifyInstance): Promise<void> {
     '/run',
     { config: { rateLimit: { max: env.rateLimitRunMax, timeWindow: '1 minute' } } },
     async (req, reply) => {
+      const session = requireSession(req, reply);
+      if (!session) return;
       const parsed = runSchema.safeParse(req.body);
       if (!parsed.success) return badRequest(reply, zodMessage(parsed.error));
       const { language, code, stdin } = parsed.data;

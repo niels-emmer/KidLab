@@ -3,7 +3,7 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { env, paths } from '../env';
-import { DDL, COLUMN_MIGRATIONS } from './ddl';
+import { DDL, COLUMN_MIGRATIONS, POST_MIGRATION_DDL } from './ddl';
 import * as schema from './schema';
 
 let sqlite: Database.Database | null = null;
@@ -29,6 +29,7 @@ export function initDb(): BetterSQLite3Database<typeof schema> {  if (dbInstance
   sqlite.pragma('busy_timeout = 5000');
   sqlite.exec(DDL);
   applyColumnMigrations(sqlite);
+  sqlite.exec(POST_MIGRATION_DDL);
 
   dbInstance = drizzle(sqlite, { schema });
   return dbInstance;

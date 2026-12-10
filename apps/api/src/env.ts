@@ -18,12 +18,27 @@ export const env = {
   llmApiKey: process.env.LLM_API_KEY ?? '',
   llmModel: process.env.LLM_MODEL ?? '',
 
-  // Parent PIN. No implicit default in production: a fresh production database
-  // generates a random PIN on first boot and prints it once (see db/seed.ts).
-  parentPin: process.env.PARENT_PIN ?? '',
+  // Public base URL used to build invite/reset links, e.g. https://kidlab.example.org
+  appUrl: (process.env.APP_URL ?? '').replace(/\/+$/, ''),
 
-  // Demo profiles (Alex/Sam) are a convenience for demos and local dev, never a
-  // default for a real family install. Unset => enabled in non-production only.
+  // Session cookies: 30-day rolling. Secure when APP_URL is https or forced.
+  sessionTtlDays: Number(process.env.SESSION_TTL_DAYS ?? 30),
+  cookieSecure:
+    bool(process.env.COOKIE_SECURE) || (process.env.APP_URL ?? '').startsWith('https://'),
+
+  // Optional SMTP for invite and password-reset email. Blank host/from = disabled,
+  // so the app makes no mail egress unless the operator opts in.
+  smtp: {
+    host: process.env.SMTP_HOST ?? '',
+    port: Number(process.env.SMTP_PORT ?? 587),
+    secure: bool(process.env.SMTP_SECURE) || Number(process.env.SMTP_PORT ?? 587) === 465,
+    user: process.env.SMTP_USER ?? '',
+    pass: process.env.SMTP_PASS ?? '',
+    from: process.env.SMTP_FROM ?? '',
+  },
+
+  // Demo profiles/accounts (Alex/Sam) are a convenience for demos and local dev,
+  // never a default for a real family install. Unset => enabled in non-production.
   seedDemoProfiles:
     process.env.SEED_DEMO_PROFILES === undefined
       ? !isProd
@@ -55,6 +70,10 @@ export function llmConfigured(): boolean {
   // A model and base URL are needed along with a key. A key alone (with default
   // base url) can be enough for OpenAI itself.
   return Boolean(env.llmApiKey && env.llmModel);
+}
+
+export function mailerConfigured(): boolean {
+  return Boolean(env.smtp.host && env.smtp.from);
 }
 
 export { bool };
