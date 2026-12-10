@@ -5,10 +5,16 @@ container that serves a React app, a Fastify API, and a SQLite database — with
 zero telemetry, zero analytics, and no third-party calls unless *you* configure
 an OpenAI-compatible LLM.
 
-Kids follow a six-module curriculum (HTML/CSS/JS → game loops → debugging →
-how AI learns → prompt engineering → agentic building), edit real projects in
+Kids follow a **14-module, two-stage curriculum**. Stage 1 (modules 1–8) is
+logic *before* syntax: statements, if/then, if/else, and·or·not, sequencing,
+events, loops and variables — unplugged and as puzzles, with no markup at all.
+Stage 2 then moves into real code: a first screen, a first game, debugging, how
+AI learns, prompt engineering, and an agentic build. Kids edit real projects in
 the browser, run JavaScript/Python in a sandbox, and ask a mentor for hints that
 never dump the full answer. Parents gate settings behind a PIN.
+
+See [`docs/PLAN.md`](docs/PLAN.md) for curriculum state and what is next, and
+[`docs/CONTENT-GUIDE.md`](docs/CONTENT-GUIDE.md) before editing any lesson.
 
 ```
 ┌──────────────────────────────────────────────┐
@@ -206,7 +212,8 @@ All responses are JSON under `/api`. Errors are `{"error":{"code","message"}}`.
 | GET | `/api/lessons[/:slug]` | `?tier=explorer\|builder` |
 | POST/PUT/DELETE | `/api/lessons[/:id]` | **Parent** |
 | GET | `/api/challenges[/:slug]` | `?tier=explorer\|builder` |
-| POST | `/api/challenges/:slug/check` | Deterministic server-side checks |
+| POST | `/api/challenges/:slug/simulate` | Rule-world trace for the live preview |
+| POST | `/api/challenges/:slug/check` | Deterministic server-side grading |
 | POST | `/api/run` | Sandboxed JS/Python; rate limited |
 | POST | `/api/mentor` | Offline or LLM mentor; daily cap |
 | GET | `/api/mentor/logs?profileId=` | **Parent** |
@@ -214,9 +221,17 @@ All responses are JSON under `/api`. Errors are `{"error":{"code","message"}}`.
 | POST | `/api/parent/login` | `{pin} -> {ok}` |
 | GET/PUT | `/api/parent/settings` | **Parent** |
 
-**Parent** routes require `X-Parent-Pin`. Challenge checks support
-`includes`, `notIncludes`, `regex`, `jsEval` (Node `vm` + stub DOM), and
-`custom` checkers — all deterministic and browser-free.
+**Parent** routes require `X-Parent-Pin`. Challenges come in three kinds:
+
+- `code` — an editor + preview, graded by `includes`, `notIncludes`, `regex`,
+  `jsEval` (Node `vm` + stub DOM) and `custom` checkers. All deterministic and
+  browser-free.
+- `ruleworld` — a declarative logic puzzle (things, worlds, rules, goal) graded
+  by simulating the learner's rule order over every fixture world.
+- `choice` — multiple choice, optionally around a code snippet.
+
+Rule-world and choice answer keys are stripped server-side before the payload is
+sent to the browser.
 
 ---
 
@@ -249,7 +264,11 @@ extra privileges. Run it on a trusted home network.
 .
 ├─ apps/
 │  ├─ api/        Fastify 5 + Drizzle + better-sqlite3 (this worker)
+│  │  └─ src/data/   seed curriculum (logic-curriculum.ts, curriculum.ts)
 │  └─ web/        React SPA (built separately, served by the API)
+├─ docs/
+│  ├─ PLAN.md          curriculum state and next steps
+│  └─ CONTENT-GUIDE.md authoring rules for lessons and puzzles
 ├─ docker/
 │  ├─ Dockerfile
 │  ├─ docker-compose.yml
@@ -259,9 +278,12 @@ extra privileges. Run it on a trusted home network.
 └─ README.md
 ```
 
-The database schema is created with idempotent DDL on boot and seeded once
-(two profiles, the six-module curriculum, and eight challenges with automated
-checks). Re-running the app is always safe.
+The database schema is created with idempotent DDL on boot and seeded in
+generations (two profiles, then the 14-module curriculum and its 18 challenges,
+then content revisions). Re-running the app is always safe: seeding inserts only
+what is missing, and authored-text updates are gated by a `CONTENT_REVISION`
+counter so a rewritten lesson reaches an existing install exactly once. See
+`docs/CONTENT-GUIDE.md` § Seeding.
 
 ---
 
