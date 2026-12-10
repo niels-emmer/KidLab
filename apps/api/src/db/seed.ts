@@ -23,14 +23,15 @@ const SEED_V2_SENTINEL = 'seeded_v2';
  * Bump CONTENT_REVISION whenever a lesson or challenge body changes, and add the
  * slug to one of the lists below. Nothing else is needed.
  */
-const CONTENT_REVISION = 2;
+const CONTENT_REVISION = 3;
 const CONTENT_REVISION_KEY = 'content_revision';
 
 /** Lessons whose authored fields are overwritten on upgrade. */
-const REFRESHED_LESSON_SLUGS = ['how-apps-work', 'logic-state-debugging'];
+const REFRESHED_LESSON_SLUGS = ['how-apps-work', 'game-loop-physics', 'logic-state-debugging'];
 /** Challenges whose authored fields are overwritten on upgrade. */
 const REFRESHED_CHALLENGE_SLUGS = [
   'add-a-rain-button',
+  'count-your-bounces',
   'bug-hunt-1-fair-judge',
   'bug-hunt-2-greedy-branch',
   'bug-hunt-3-missing-element',

@@ -449,82 +449,128 @@ loop();`,
 const lesson2: LessonSeed = {
   id: 'lsn_game_loop',
   slug: 'game-loop-physics',
-  title: 'Game Loop & Physics',
-  summary: 'requestAnimationFrame, coordinates, velocity, and collision — the four ingredients of every game.',
+  title: 'Your First Game',
+  summary: 'Loop, variables, events and AND — everything you already know, running sixty times a second.',
   tier: 'both',
   ord: 10,
-  contentMd: `# Game Loop & Physics
+  contentMd: `# Your First Game
 
-A game is a loop that runs about 60 times every second. Each trip around the
-loop is called a **frame**.
+Everything in this module you already know. That is not a trick; it is the whole
+point. A game is four ideas from earlier modules, running about sixty times a
+second.
 
-## The loop
+## 1. A game is a loop
 
-\`\`\`js
-function loop() {
-  update();          // move everything
-  draw();            // paint everything
-  requestAnimationFrame(loop); // do it again next frame
-}
-loop();
-\`\`\`
+You met loops in module 7:
 
-\`requestAnimationFrame\` asks the browser to call us again just before the next
-screen refresh. That timing is what makes motion look smooth.
+    REPEAT 3 TIMES:
+        take a step
 
-## Coordinates
+A game is the same idea with no number at the end:
 
-The canvas is a grid. \`(0, 0)\` is the **top-left**. \`x\` grows to the right, and
-\`y\` grows **downward** (this surprises almost everyone the first time).
+    REPEAT FOREVER:
+        move everything
+        paint everything
 
-## Velocity
+In JavaScript, "forever" is written like this:
 
-Velocity is "how much position changes each frame":
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+    loop();
 
-\`\`\`js
-ball.x += ball.vx;
-ball.y += ball.vy;
-\`\`\`
+requestAnimationFrame asks the browser: call me again just before you paint the
+next picture. Roughly sixty times a second.
 
-Want the ball faster? Make \`vx\` and \`vy\` bigger. Want it to bounce? Flip the
-sign: \`vx *= -1\`.
+## 2. Positions are variables
 
-## Collision = overlap test
+In module 8 a variable was a labelled box. A position is just two boxes:
 
-Two rectangles overlap when they overlap on **both** axes. For the paddle we ask
-"is the ball low enough, and also inside the paddle's left/right edges?"
+    ball.x
+    ball.y
 
-\`\`\`js
-if (ball.y + ball.r > paddle.y &&
-    ball.x > paddle.x &&
-    ball.x < paddle.x + PADDLE_W) {
-  ball.vy = -Math.abs(ball.vy);
-}
-\`\`\`
+A canvas counts from its top-left corner. x grows to the right. y grows
+**downward**. That surprises almost everyone the first time: down is bigger.
+
+## 3. Velocity is "score = score + 1", for position
+
+In module 8 you wrote score = score + 1. That is a variable changing itself.
+Velocity is exactly the same move, for a position:
+
+    ball.x = ball.x + ball.vx;
+    ball.y = ball.y + ball.vy;
+
+vx means "how much x changes each frame". A bigger number is a faster ball.
+
+To bounce, flip the sign: vx = -vx. That is not a new idea either — it is
+"change one variable", which you have already done.
+
+## 4. Collision is an AND
+
+In module 4 you learned AND: both things have to be true.
+
+"Did the ball hit the paddle?" is an AND question. Is the ball low enough? AND is
+it between the paddle's left edge and its right edge?
+
+    if (ball.y > paddle.y &&
+        ball.x > paddle.x &&
+        ball.x < paddle.x + PADDLE_W) {
+      ball.vy = -Math.abs(ball.vy);
+    }
+
+Read it as a sentence, not as symbols: "if the ball is past the paddle's top,
+and also to the right of its left edge, and also left of its right edge — then
+bounce."
+
+Every && is just the word "and", written with two keys because one key was
+already taken.
+
+## 5. A key press is an event
+
+Module 6: WHEN something happens THEN do something. Holding an arrow key is the
+same shape; it just fires many times a second while the key is down.
+
+## Predict, then run
+
+Before you press Run, look at the starter and answer these out loud:
+
+1. Which way does the ball move first — up or down?
+2. The ball starts near the top. When it reaches a brick, what happens to vy?
+3. What happens if the paddle misses?
+
+Now run it and check your guesses. Being wrong is useful here: it tells you
+exactly which line to read again.
 
 ## Tuning is design
 
 The constants at the top of the starter are the *feel* of the game:
 
-- \`BALL_SPEED\` — how frantic it is
-- \`PADDLE_SPEED\` — how forgiving controls are
-- \`BRICK_ROWS\` / \`BRICK_COLS\` — how long a round lasts
+- BALL_SPEED — how frantic it is
+- PADDLE_SPEED — how forgiving the controls are
+- BRICK_ROWS and BRICK_COLS — how long a round lasts
+
+Change one, run it, look. That is most of a game designer's job.
 
 ## Try This Now
 
 1. Run the game. Move the paddle with the arrow keys.
-2. Change \`BALL_SPEED\` to \`2\` (calm) then \`7\` (chaos).
-3. Change \`BRICK_ROWS\` to \`2\` and clear the board faster.
+2. Change BALL_SPEED to 2 (calm), then to 7 (chaos).
+3. Change BRICK_ROWS to 2 and clear the board faster.
 
 Then take on **Count Your Bounces**.
+
+## Remember
+
+- A game is REPEAT FOREVER: update, draw, again.
+- A position and a velocity are variables.
+- A collision is an AND condition.
+- Run it, then read the line that surprised you.
 `,
   diagram: {
-    kind: 'loop',
-    nodes: [
-      { id: 'update', label: 'update()' },
-      { id: 'draw', label: 'draw()' },
-      { id: 'raf', label: 'requestAnimationFrame' },
-    ],
+    title: 'One frame',
+    steps: ['Move things (update)', 'Paint things (draw)', 'Ask for the next frame'],
   },
   videoUrl: null,
   videoPath: null,
@@ -540,21 +586,22 @@ const challenge2: ChallengeSeed = {
   ord: 12,
   instructionsMd: `# Count Your Bounces
 
-Right now bricks disappear but nothing is counted. Add a **scoreboard**.
+Right now bricks disappear, but nothing is counted. Add a **scoreboard**.
 
-1. In the HTML, add an element with \`id="score"\` that starts at \`0\`.
-2. In the JavaScript, create a \`score\` variable.
-3. Add \`1\` to the score every time a brick is hit.
-4. Write the score into the scoreboard element.
+1. In the HTML, add an element with id="score" that starts at 0.
+2. In the JavaScript, create a score variable.
+3. Add 1 to the score every time a brick is hit.
+4. Write the score into the scoreboard element so the number actually changes on
+   the page.
 
-The checks look for the score element and the \`score +=\` update.
-`,
+Steps 2 and 3 are the variable you built in module 8. Step 4 is the id from
+module 9: the page needs a name tag, and the JavaScript needs to find it.`,
   starterFiles: breakoutFiles,
   hints: [
-    'In HTML add: <p>Score: <span id="score">0</span></p>',
-    'Create let score = 0; near the top of the JS.',
+    'In the HTML, add: <p>Score: <span id="score">0</span></p>',
+    'Create let score = 0; near the top of the JavaScript.',
     'Inside the brick collision block, add score += 1;',
-    'Then update document.getElementById("score").textContent = score;',
+    'Then update the element: document.getElementById("score").textContent = score;',
   ],
   checks: [
     {
@@ -566,14 +613,6 @@ The checks look for the score element and the \`score +=\` update.
       hint: 'Add an element with id="score".',
     },
     {
-      id: 'score-increment',
-      label: 'The score increases when a brick is hit',
-      type: 'regex',
-      file: 'js',
-      pattern: 'score\\s*\\+=\\s*1',
-      hint: 'Add score += 1; inside the brick collision block.',
-    },
-    {
       id: 'score-variable',
       label: 'A score variable exists',
       type: 'regex',
@@ -581,9 +620,26 @@ The checks look for the score element and the \`score +=\` update.
       pattern: '(let|const|var)\\s+score\\b',
       hint: 'Create a score variable near the top of the JS.',
     },
+    {
+      id: 'score-increment',
+      label: 'The score goes up when a brick is hit',
+      type: 'regex',
+      file: 'js',
+      pattern: 'score\\s*(\\+=\\s*1|=\\s*score\\s*\\+\\s*1)',
+      hint: 'Add score += 1; (or score = score + 1;) inside the brick collision block.',
+    },
+    {
+      id: 'score-shown',
+      label: 'The score is written onto the page',
+      type: 'regex',
+      file: 'js',
+      pattern: 'getElementById\\(\\s*["\']score["\']\\s*\\)',
+      hint: 'Update document.getElementById("score").textContent = score; so the number is visible.',
+    },
   ],
 };
 
+/* ------------------------------------------------------------------ */
 /* Lesson 3 — Debugging: three kinds of wrong                            */
 /* ------------------------------------------------------------------ */
 
