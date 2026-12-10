@@ -211,6 +211,23 @@ export async function inviteRoutes(app: FastifyInstance): Promise<void> {
           return;
         }
 
+        // Validate the profile claim BEFORE creating the account. Otherwise a
+        // conflict on an already-claimed profile would commit an orphan account
+        // (the transaction callback returns normally after `createAccount`).
+        let profileId: string;
+        let claimedProfileId: string | null = null;
+        if (fresh.profileId) {
+          const existing = db.select().from(schema.profiles).where(eq(schema.profiles.id, fresh.profileId)).all()[0];
+          if (!existing || existing.accountId) {
+            conflict = 'That learner profile has already been claimed';
+            return;
+          }
+          profileId = existing.id;
+          claimedProfileId = existing.id;
+        } else {
+          profileId = 'prof_' + randomUUID();
+        }
+
         const accountId = 'acct_' + randomUUID();
         createAccount({
           id: accountId,
@@ -220,20 +237,12 @@ export async function inviteRoutes(app: FastifyInstance): Promise<void> {
           role: 'kid',
         });
 
-        let profileId: string;
-        if (fresh.profileId) {
-          const existing = db.select().from(schema.profiles).where(eq(schema.profiles.id, fresh.profileId)).all()[0];
-          if (!existing || existing.accountId) {
-            conflict = 'That learner profile has already been claimed';
-            return;
-          }
-          profileId = existing.id;
+        if (claimedProfileId) {
           db.update(schema.profiles)
             .set({ accountId })
-            .where(eq(schema.profiles.id, profileId))
+            .where(eq(schema.profiles.id, claimedProfileId))
             .run();
         } else {
-          profileId = 'prof_' + randomUUID();
           db.insert(schema.profiles)
             .values({
               id: profileId,
