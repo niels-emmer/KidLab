@@ -463,7 +463,7 @@ function PreviewBanner() {
           type="button"
           onClick={() => void leave()}
           disabled={busy}
-          className="focus-ring ml-auto min-h-10 rounded-xl border-2 border-accent-sky/50 bg-card px-3 text-sm font-extrabold text-foreground hover:border-accent-coral/60 disabled:opacity-60"
+          className="focus-ring ml-auto min-h-11 rounded-xl border-2 border-accent-sky/50 bg-card px-3 text-sm font-extrabold text-foreground hover:border-accent-coral/60 disabled:opacity-60"
         >
           Exit preview
         </button>

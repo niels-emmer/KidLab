@@ -55,7 +55,7 @@ export function ReadAloud({
       aria-pressed={speaking}
       className={cn(
         "focus-ring inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border-2 border-border bg-card px-4 text-sm font-bold text-muted-foreground transition-colors hover:border-accent-sky/60 hover:bg-accent-sky-soft hover:text-foreground",
-        compact && "size-12 px-0",
+        compact && "size-12 shrink-0 px-0",
         className,
       )}
     >

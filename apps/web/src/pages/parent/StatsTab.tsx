@@ -110,7 +110,7 @@ export function StatsTab({
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-xl font-extrabold tracking-tight">Usage at a glance</h2>
           <Badge variant="secondary">updated {formatRelative(stats.generatedAt)}</Badge>
-          <Button variant="ghost" size="sm" className="ml-auto" onClick={onRetry}>
+          <Button variant="ghost" size="sm" className="ml-auto min-h-11" onClick={onRetry}>
             <RefreshCw className="size-4" />
             Refresh
           </Button>

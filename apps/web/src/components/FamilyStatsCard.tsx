@@ -44,7 +44,7 @@ export function FamilyStatsCard({
         <button
           type="button"
           onClick={onRetry}
-          className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-xl border-2 border-border bg-background px-3 font-bold hover:border-accent-coral/60"
+          className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-border bg-background px-3 font-bold hover:border-accent-coral/60"
         >
           <RefreshCw className="size-4" />
           Try again
@@ -75,7 +75,7 @@ export function FamilyStatsCard({
           href={stats.releaseUrl}
           target="_blank"
           rel="noreferrer"
-          className="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-xl border-2 border-border bg-background px-3 text-sm font-bold hover:border-accent-coral/60"
+          className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-xl border-2 border-border bg-background px-3 text-sm font-bold hover:border-accent-coral/60"
         >
           Release notes
           <ArrowUpRight className="size-4" />
