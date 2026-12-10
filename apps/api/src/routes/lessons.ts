@@ -18,6 +18,7 @@ function toLesson(l: typeof schema.lessons.$inferSelect) {
     videoUrl: l.videoUrl ?? null,
     videoPath: l.videoPath ?? null,
     starter: l.starter,
+    kind: l.kind ?? 'code',
   };
 }
 
@@ -65,6 +66,7 @@ export async function lessonRoutes(app: FastifyInstance): Promise<void> {
       videoUrl: data.videoUrl ?? null,
       videoPath: data.videoPath ?? null,
       starter: data.starter ?? { title: 'Starter', files: { html: '', css: '', js: '' } },
+      kind: data.kind ?? 'code',
       createdAt: Date.now(),
     };
     db.insert(schema.lessons).values(row).run();

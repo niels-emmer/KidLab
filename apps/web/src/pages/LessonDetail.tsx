@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { FlaskConical, Loader2, PlayCircle, Sparkles } from "lucide-react";
 import { api, type Lesson } from "@/lib/api";
 import { useProfile } from "@/contexts/ProfileProvider";
@@ -155,6 +155,7 @@ export function LessonDetailPage() {
   if (!lesson) return null;
 
   const hasVideo = Boolean(lesson.videoPath || lesson.videoUrl);
+  const isUnplugged = lesson.kind === "unplugged";
   const readText = `${lesson.title}. ${lesson.summary}`;
 
   return (
@@ -171,6 +172,7 @@ export function LessonDetailPage() {
                 Video
               </Badge>
             ) : null}
+            {isUnplugged ? <Badge variant="mint">🌿 Unplugged</Badge> : null}
           </div>
           <h1 className="mt-3 text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">
             {lesson.title}
@@ -180,15 +182,17 @@ export function LessonDetailPage() {
             <ReadAloud text={readText} />
           </div>
         </div>
-        <Button
-          size="lg"
-          onClick={() => void tryThisNow()}
-          disabled={creating}
-          className="hidden shrink-0 sm:inline-flex"
-        >
-          {creating ? <Loader2 className="size-5 animate-spin" /> : <FlaskConical className="size-5" />}
-          Try This Now
-        </Button>
+        {isUnplugged ? null : (
+          <Button
+            size="lg"
+            onClick={() => void tryThisNow()}
+            disabled={creating}
+            className="hidden shrink-0 sm:inline-flex"
+          >
+            {creating ? <Loader2 className="size-5 animate-spin" /> : <FlaskConical className="size-5" />}
+            Try This Now
+          </Button>
+        )}
       </header>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
@@ -200,15 +204,30 @@ export function LessonDetailPage() {
           <section className="rounded-3xl border-[3px] border-border bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))]">
             <h2 className="flex items-center gap-2 text-xl font-extrabold">
               <Sparkles className="size-5 text-[hsl(var(--accent-grape))]" />
-              What you'll build
+              {isUnplugged ? "Do this one together" : "What you'll build"}
             </h2>
-            <p className="mt-2 text-[17px] font-bold">{lesson.starter?.title || lesson.title}</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              A real project with HTML, CSS and JavaScript — ready for you to change.
-            </p>
-            <p className="mt-3 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
-              Use <strong className="text-foreground">Try This Now</strong> at the top to make it yours.
-            </p>
+            {isUnplugged ? (
+              <>
+                <p className="mt-2 text-[17px] font-bold">No screen needed for this one.</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Grab a grown-up and work through the cards together, then try the matching
+                  challenge.
+                </p>
+                <Button asChild variant="outline" className="mt-4 w-full">
+                  <Link to="/challenges">Go to Play</Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                <p className="mt-2 text-[17px] font-bold">{lesson.starter?.title || lesson.title}</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  A real project with HTML, CSS and JavaScript — ready for you to change.
+                </p>
+                <p className="mt-3 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
+                  Use <strong className="text-foreground">Try This Now</strong> at the top to make it yours.
+                </p>
+              </>
+            )}
           </section>
 
           {hasVideo ? (
@@ -232,12 +251,14 @@ export function LessonDetailPage() {
       </div>
 
       {/* Sticky Explorer-friendly action on small screens */}
-      <div className="fixed inset-x-0 bottom-[62px] z-30 border-t border-border bg-card/95 p-3 backdrop-blur md:hidden">
-        <Button className="w-full" size="lg" onClick={() => void tryThisNow()} disabled={creating}>
-          {creating ? <Loader2 className="size-5 animate-spin" /> : <FlaskConical className="size-5" />}
-          Try This Now
-        </Button>
-      </div>
+      {isUnplugged ? null : (
+        <div className="fixed inset-x-0 bottom-[62px] z-30 border-t border-border bg-card/95 p-3 backdrop-blur md:hidden">
+          <Button className="w-full" size="lg" onClick={() => void tryThisNow()} disabled={creating}>
+            {creating ? <Loader2 className="size-5 animate-spin" /> : <FlaskConical className="size-5" />}
+            Try This Now
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

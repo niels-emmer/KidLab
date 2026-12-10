@@ -61,14 +61,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="pointer-events-none fixed inset-x-0 bottom-4 z-[100] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-4 sm:items-end"
+        className="pointer-events-none fixed inset-x-0 bottom-24 z-[100] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-4 sm:items-end"
       >
         {items.map((item) => (
           <div
             key={item.id}
             role="status"
             className={cn(
-              "pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border bg-card p-4 text-card-foreground shadow-soft animate-fade-in",
+              "pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border-2 bg-card p-4 text-card-foreground shadow-e2 animate-fade-in",
               variantStyles[item.variant],
             )}
           >
@@ -82,10 +82,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => dismiss(item.id)}
-              className="focus-ring shrink-0 rounded-md p-1 text-muted-foreground hover:text-foreground"
+              className="focus-ring flex size-12 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground"
               aria-label="Dismiss notification"
             >
-              <X className="size-4" />
+              <X className="size-5" />
             </button>
           </div>
         ))}

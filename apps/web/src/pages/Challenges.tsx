@@ -107,6 +107,11 @@ export function ChallengesPage() {
                       <Swords className="size-7" />
                     </span>
                     <div className="flex flex-wrap items-center justify-end gap-2">
+                      {challenge.kind === "ruleworld" ? (
+                        <Badge variant="bubblegum">Rule world</Badge>
+                      ) : challenge.kind === "choice" ? (
+                        <Badge variant="sunshine">Pick one</Badge>
+                      ) : null}
                       <Badge variant={tierBadgeTone(challenge.tier)}>
                         {tierName(challenge.tier)}
                       </Badge>

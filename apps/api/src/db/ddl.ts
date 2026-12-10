@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS lessons (
   video_url TEXT,
   video_path TEXT,
   starter TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'code',
   created_at INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS lessons_slug_idx ON lessons(slug);
@@ -42,6 +43,8 @@ CREATE TABLE IF NOT EXISTS challenges (
   starter_files TEXT NOT NULL,
   hints TEXT NOT NULL,
   checks TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'code',
+  puzzle TEXT,
   created_at INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS challenges_slug_idx ON challenges(slug);
@@ -92,3 +95,26 @@ CREATE TABLE IF NOT EXISTS settings (
   value TEXT NOT NULL
 );
 `;
+
+/**
+ * Additive column migrations for databases created before a column existed.
+ * `CREATE TABLE IF NOT EXISTS` is a no-op on an existing table, so every column
+ * added after v1 is listed here and applied at most once.
+ */
+export const COLUMN_MIGRATIONS: Array<{ table: string; column: string; ddl: string }> = [
+  {
+    table: 'lessons',
+    column: 'kind',
+    ddl: "ALTER TABLE lessons ADD COLUMN kind TEXT NOT NULL DEFAULT 'code'",
+  },
+  {
+    table: 'challenges',
+    column: 'kind',
+    ddl: "ALTER TABLE challenges ADD COLUMN kind TEXT NOT NULL DEFAULT 'code'",
+  },
+  {
+    table: 'challenges',
+    column: 'puzzle',
+    ddl: 'ALTER TABLE challenges ADD COLUMN puzzle TEXT',
+  },
+];

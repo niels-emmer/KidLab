@@ -51,6 +51,7 @@ export const projectVersionSchema = z.object({
 
 export const lessonBodySchema = z.object({
   slug: z.string().min(1).max(120),
+  kind: z.enum(['code', 'unplugged']).optional(),
   title: z.string().min(1).max(160),
   summary: z.string().max(400).optional().default(''),
   tier: lessonTierSchema.optional().default('both'),
@@ -69,6 +70,19 @@ export const lessonUpdateSchema = lessonBodySchema.partial();
 
 export const checkSubmissionSchema = z.object({
   files: filesSchema,
+  /** Rule-world and choice challenges submit a decision instead of files. */
+  puzzle: z
+    .object({
+      ruleIds: z.array(z.string().max(80)).max(20).optional(),
+      ticks: z.number().int().min(1).max(12).optional(),
+      choiceId: z.string().max(80).optional(),
+    })
+    .optional(),
+});
+
+export const simulateSchema = z.object({
+  ruleIds: z.array(z.string().max(80)).max(20).default([]),
+  ticks: z.number().int().min(1).max(12).optional(),
 });
 
 export const runSchema = z.object({

@@ -135,6 +135,7 @@ export function LearnPage() {
                           New
                         </span>
                       )}
+                      {lesson.kind === "unplugged" ? <Badge variant="mint">🌿 Unplugged</Badge> : null}
                       <Badge variant={tierBadgeTone(lesson.tier)}>{tierName(lesson.tier)}</Badge>
                     </div>
                   </div>
