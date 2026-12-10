@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { getDb, schema, type DB } from '../db';
-import { env } from '../env';
 import { hashPassword } from '../lib/password';
+import { seedDemoProfiles } from '../lib/runtime';
 import { hasParentAccount } from '../lib/accounts';
 import { markSetupComplete } from '../lib/store';
 import {
@@ -246,7 +246,7 @@ export function seedIfNeeded(db: DB = getDb()): void {
     // --- Profiles -----------------------------------------------------
     // Demo learners are gated by SEED_DEMO_PROFILES; a real family install
     // starts empty and runs the first-run setup wizard instead.
-    if (env.seedDemoProfiles) {
+    if (seedDemoProfiles()) {
       db.insert(schema.profiles)
         .values([
           {
@@ -286,7 +286,7 @@ export function seedIfNeeded(db: DB = getDb()): void {
 
     // Demo mode creates linked accounts so someone can log in immediately; a
     // real install has no parent account yet and runs the setup wizard.
-    if (env.seedDemoProfiles) {
+    if (seedDemoProfiles()) {
       seedDemoAccounts(db, now);
       markSetupComplete(db);
     }
@@ -305,7 +305,7 @@ export function seedIfNeeded(db: DB = getDb()): void {
 
   // Demo top-up for an already-seeded database (e.g. a dev DB that predates
   // accounts). Only when demo mode is explicitly on and no parent exists yet.
-  if (env.seedDemoProfiles && !hasParentAccount()) {
+  if (seedDemoProfiles() && !hasParentAccount()) {
     const demoProfile = db.select().from(schema.profiles).where(eq(schema.profiles.id, 'prof_alex')).all();
     if (demoProfile.length > 0 && !demoProfile[0].accountId) {
       seedDemoAccounts(db, now);

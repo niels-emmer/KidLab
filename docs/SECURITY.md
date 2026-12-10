@@ -54,13 +54,16 @@ is exactly one preview frame.
 
 ### T2 — SSRF through `LLM_BASE_URL`
 
-**Mitigation.** The URL is read from server env only; no request field can influence
-it. The only outbound request is `POST {base}/chat/completions` with a fixed path,
-20 s timeout (`AbortSignal.timeout(20_000)`), and `max_tokens: 500`.
+**Mitigation.** The URL comes from `.env` or from the parent-only
+`runtime_config` row (INV-19); no child request, kid session, or unauthenticated
+field can influence it. The only outbound request is `POST {base}/chat/completions`
+with a fixed path, 20 s timeout (`AbortSignal.timeout(20_000)`), and
+`max_tokens: 500`.
 
-**Residual.** The operator can point it at any host the container can reach (including
-`169.254.169.254` or internal services). That is an operator decision, not a child
-action. Do not expose a settings UI that writes `LLM_BASE_URL`.
+**Residual.** A parent can point it at any host the container can reach (including
+`169.254.169.254` or internal services). That is deliberate: online onboarding and a
+local model server must not require editing files on the server. A compromised parent
+account already controls the install; still, keep the app off untrusted networks.
 
 ### T3 — Prompt injection from child code
 
@@ -94,8 +97,9 @@ trust the proxy. With `TRUST_PROXY=false` (the default), a reverse proxy makes
 every request look like it came from the proxy, so the per-IP login lockout and
 rate limit become *global* — one attacker can lock everyone out. Set
 `TRUST_PROXY` to the proxy hop count (usually `1`) or `true` so `X-Forwarded-For`
-is honoured. Do not enable it when clients reach the app directly, or a client can
-spoof its address.
+is honoured. It can also be set in Grown-ups → Settings → Other server settings,
+where it takes effect at the next server start. Do not enable it when clients reach
+the app directly, or a client can spoof its address.
 
 ### T5 — Session theft / CSRF
 
@@ -111,15 +115,17 @@ cookie is valid until it expires; there is no per-session device list yet.
 
 ### T6 — Email abuse / SMTP credentials
 
-**Mitigation.** SMTP is opt-in and read from env only; blank host/from disables it
-entirely, so there is no mail egress by default. Reset requests are capped at three
-per account per hour and always answer generically. Tokens are single-use, hashed
-at rest, and short-lived (invite 7 days, reset 1 hour). The recipient and message
-body are never logged.
+**Mitigation.** SMTP is opt-in and read from `.env` or the parent-only
+`runtime_config` row; blank host/from disables it entirely, so there is no mail
+egress by default. Reset requests are capped at three per account per hour and
+always answer generically. Tokens are single-use, hashed at rest, and short-lived
+(invite 7 days, reset 1 hour). The recipient and message body are never logged.
 
 **Residual.** A compromised SMTP credential lets an attacker send mail as the
-operator; keep it in the environment/secret store, not in the image. Deliverability
-depends on the chosen provider.
+operator. When configured through the app, the LLM key and SMTP password are stored
+in plaintext inside `DATA_DIR/kidlab.sqlite` (`settings.runtime_config`); this is the
+same trust boundary as every other family record. Restrict `DATA_DIR` permissions and
+treat database backups as secrets. Deliverability depends on the chosen provider.
 
 ### T7 — Path traversal on `/media/*`
 
@@ -167,6 +173,10 @@ the service.
 - Never spawn through a shell (`INV-4`).
 - Never log request bodies, passwords, reset/invite tokens, or `LLM_API_KEY`
   (`logger: false` in `index.ts`).
+- Never return an LLM key or SMTP password from the API. The parent settings view
+  may say a secret is set and where it came from, never its value (INV-19).
+- Keep every runtime-settings and preview route behind `requireParentSession`; the
+  `kidlab_preview` cookie is a parent convenience, not a permission (INV-20).
 - Keep the 2 MB body limit and per-route rate limits on auth, `/api/run`, and
   `/api/mentor`.
 - Serve the SPA and API from one origin, use HTTPS for reachability beyond the LAN,

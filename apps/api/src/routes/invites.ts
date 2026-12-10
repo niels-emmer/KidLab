@@ -2,8 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { getDb, getSqlite, schema } from '../db';
-import { mailerConfigured } from '../env';
 import { inviteEmail, sendMail } from '../lib/mailer';
+import { mailerConfigured } from '../lib/runtime';
 import {
   createAccount,
   emailTaken,
@@ -218,7 +218,7 @@ export async function inviteRoutes(app: FastifyInstance): Promise<void> {
         let claimedProfileId: string | null = null;
         if (fresh.profileId) {
           const existing = db.select().from(schema.profiles).where(eq(schema.profiles.id, fresh.profileId)).all()[0];
-          if (!existing || existing.accountId) {
+          if (!existing || existing.accountId || existing.isPreview) {
             conflict = 'That learner profile has already been claimed';
             return;
           }

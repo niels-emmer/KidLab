@@ -26,6 +26,8 @@ import { progressRoutes } from './routes/progress';
 import { scoreboardRoutes } from './routes/scoreboard';
 import { purgeExpiredSessions } from './lib/session';
 import { backfillActivity, sweepChampions } from './lib/gamification';
+import { ensurePreviewProfiles } from './lib/preview';
+import { trustProxySetting } from './lib/runtime';
 
 function resolveWebDist(): string | null {
   const candidates = [
@@ -50,7 +52,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
     logger: false, // no request bodies / secrets in logs
     bodyLimit: 2 * 1024 * 1024,
-    trustProxy: env.trustProxy,
+    trustProxy: trustProxySetting(),
   });
 
   await app.register(helmet, {
@@ -148,6 +150,8 @@ export async function buildApp(): Promise<FastifyInstance> {
 export async function start(): Promise<void> {
   const db = initDb();
   seedIfNeeded(db);
+  // Hidden learner profiles behind the parent's "view as" switch.
+  ensurePreviewProfiles();
   // History -> events once, then settle any week that closed while we were off.
   backfillActivity();
   sweepChampions();

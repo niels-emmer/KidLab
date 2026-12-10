@@ -1,6 +1,6 @@
 import * as React from "react";
-import { Cpu, KeyRound, Loader2, Mail, Save, Server, ShieldCheck, Trophy } from "lucide-react";
-import { api, type ParentSettings } from "@/lib/api";
+import { Cpu, KeyRound, Loader2, Mail, Save, Server, Settings2, ShieldCheck, Trophy } from "lucide-react";
+import { api, type ConfigSource, type ParentSettings } from "@/lib/api";
 import { useProfile } from "@/contexts/ProfileProvider";
 import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,23 @@ import { Switch } from "@/components/ui/switch";
 import { ErrorState, LoadingState } from "@/components/States";
 import { PasswordLesson } from "@/components/PasswordLesson";
 import { errorMessage } from "@/lib/utils";
+import {
+  AiSettingsDialog,
+  EmailSettingsDialog,
+  ServerSettingsDialog,
+} from "@/pages/parent/SettingsDialogs";
+
+function sourceLabel(source: ConfigSource): string {
+  if (source === "settings") return "Set here";
+  if (source === "env") return "From .env";
+  return "Not set";
+}
+
+function SourceBadge({ source }: { source: ConfigSource }) {
+  if (source === "settings") return <Badge variant="mint">Set here</Badge>;
+  if (source === "env") return <Badge variant="secondary">From .env</Badge>;
+  return <Badge variant="outline">Not set</Badge>;
+}
 
 export function SettingsTab() {
   const { toast } = useToast();
@@ -21,6 +38,10 @@ export function SettingsTab() {
   const [limit, setLimit] = React.useState("50");
   const [saving, setSaving] = React.useState(false);
   const [savingBoard, setSavingBoard] = React.useState(false);
+
+  const [aiOpen, setAiOpen] = React.useState(false);
+  const [emailOpen, setEmailOpen] = React.useState(false);
+  const [serverOpen, setServerOpen] = React.useState(false);
 
   const [currentPassword, setCurrentPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
@@ -108,12 +129,22 @@ export function SettingsTab() {
   if (error) return <ErrorState message={error} onRetry={() => void load()} />;
   if (!settings) return null;
 
+  const runtime = settings.runtime;
+  const llm = runtime.llm;
+  const email = runtime.email;
+  const links = runtime.links;
+  const server = runtime.server;
+
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <section className="space-y-4 rounded-xl border border-border bg-card p-5">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ShieldCheck className="size-5 text-primary" />
           <h3 className="font-bold">AI help</h3>
+          <Badge variant={settings.llmConfigured ? "mint" : "secondary"}>
+            {settings.llmConfigured ? "connected" : "offline mentor"}
+          </Badge>
+          <SourceBadge source={llm.source} />
         </div>
 
         <div className="space-y-2">
@@ -146,16 +177,93 @@ export function SettingsTab() {
               </>
             ) : (
               <>
-                Offline mentor <Badge variant="secondary">no LLM key</Badge>
+                Offline mentor <Badge variant="secondary">no model</Badge>
               </>
             )}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             {settings.llmConfigured
-              ? `Using ${settings.llmModel ?? "the configured model"}.`
-              : "Hints are rule-based and free. Add LLM_API_KEY and LLM_MODEL to enable a model."}
+              ? `Using ${llm.model}${llm.provider ? ` on ${llm.provider}` : ""}.`
+              : "Hints are rule-based and free until a provider and model are set here or in .env."}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Key: {llm.apiKeySet ? "set" : "not set"} · {sourceLabel(llm.apiKeySource)}
           </p>
         </div>
+
+        <Button variant="outline" onClick={() => setAiOpen(true)}>
+          <Settings2 className="size-4" />
+          Configure AI provider
+        </Button>
+      </section>
+
+      <section className="space-y-4 rounded-xl border border-border bg-card p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Mail className="size-5 text-primary" />
+          <h3 className="font-bold">Email &amp; links</h3>
+          <Badge variant={settings.smtpConfigured ? "mint" : "secondary"}>
+            {settings.smtpConfigured ? "SMTP on" : "email off"}
+          </Badge>
+          <SourceBadge source={email.source} />
+        </div>
+
+        <p className="text-sm text-muted-foreground">
+          {settings.smtpConfigured
+            ? `Invite and password-reset emails are sent through ${email.host} as ${email.from}.`
+            : "Email is off. Invite codes still work in chat, and kids without email can have a password set here."}
+        </p>
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Server className="size-4" />
+          Public link base: {links.configured ? links.value : "not set (invite links need one)"}
+          <SourceBadge source={links.source} />
+        </p>
+
+        <Button variant="outline" onClick={() => setEmailOpen(true)}>
+          <Settings2 className="size-4" />
+          Configure email &amp; links
+        </Button>
+      </section>
+
+      <section className="space-y-4 rounded-xl border border-border bg-card p-5 lg:col-span-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Server className="size-5 text-primary" />
+          <h3 className="font-bold">Other server settings</h3>
+          <Badge variant="secondary">apply immediately</Badge>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          These normally come from .env. Set them here to finish an online setup without editing
+          files on the server.
+        </p>
+        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-lg bg-muted p-3">
+            <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Session</dt>
+            <dd className="mt-1 font-extrabold">{server.sessionTtlDays} days</dd>
+            <dd className="text-xs text-muted-foreground">
+              Cookies: {server.cookieSecure} · proxy: {server.trustProxy === "env" ? ".env" : server.trustProxy}
+            </dd>
+          </div>
+          <div className="rounded-lg bg-muted p-3">
+            <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Sandbox</dt>
+            <dd className="mt-1 font-extrabold">{server.sandboxTimeoutMs} ms</dd>
+            <dd className="text-xs text-muted-foreground">{server.sandboxMaxMemoryMb} MB memory</dd>
+          </div>
+          <div className="rounded-lg bg-muted p-3">
+            <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Rate limits</dt>
+            <dd className="mt-1 font-extrabold">
+              {server.rateLimitRunMax} run · {server.rateLimitMentorMax} AI
+            </dd>
+            <dd className="text-xs text-muted-foreground">per minute</dd>
+          </div>
+          <div className="rounded-lg bg-muted p-3">
+            <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Demo profiles</dt>
+            <dd className="mt-1 font-extrabold">{server.demoProfiles ? "on" : "off"}</dd>
+            <dd className="text-xs text-muted-foreground">fresh database only</dd>
+          </div>
+        </dl>
+        <Button variant="outline" onClick={() => setServerOpen(true)}>
+          <Settings2 className="size-4" />
+          Configure other settings
+        </Button>
       </section>
 
       <section className="space-y-4 rounded-xl border border-border bg-card p-5">
@@ -205,13 +313,13 @@ export function SettingsTab() {
         </form>
       </section>
 
-      <section className="space-y-3 rounded-xl border border-border bg-card p-5 lg:col-span-2">
+      <section className="space-y-3 rounded-xl border border-border bg-card p-5">
         <div className="flex items-center gap-2">
           <Trophy className="size-5 text-primary" />
           <h3 className="font-bold">Family board</h3>
           {settings.leaderboardEnabled ? <Badge variant="mint">on</Badge> : <Badge variant="secondary">off</Badge>}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-3">
           <div className="max-w-prose space-y-1">
             <p className="font-semibold">Let kids see the family scoreboard</p>
             <p className="text-sm text-muted-foreground">
@@ -234,22 +342,24 @@ export function SettingsTab() {
         </div>
       </section>
 
-      <section className="space-y-3 rounded-xl border border-border bg-card p-5 lg:col-span-2">
-        <div className="flex items-center gap-2">
-          <Mail className="size-5 text-primary" />
-          <h3 className="font-bold">Email &amp; links</h3>
-          {settings.smtpConfigured ? <Badge variant="mint">SMTP on</Badge> : <Badge variant="secondary">SMTP off</Badge>}
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {settings.smtpConfigured
-            ? "Invite and password-reset emails are sent through your configured SMTP server."
-            : "Email is off. Invite codes still work in chat, and kids without email can have a password set here."}
-        </p>
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Server className="size-4" />
-          Public link base: {settings.appUrlConfigured ? "configured" : "not set (set APP_URL for email links)"}
-        </p>
-      </section>
+      <AiSettingsDialog
+        open={aiOpen}
+        onOpenChange={setAiOpen}
+        settings={settings}
+        onSaved={() => void load()}
+      />
+      <EmailSettingsDialog
+        open={emailOpen}
+        onOpenChange={setEmailOpen}
+        settings={settings}
+        onSaved={() => void load()}
+      />
+      <ServerSettingsDialog
+        open={serverOpen}
+        onOpenChange={setServerOpen}
+        settings={settings}
+        onSaved={() => void load()}
+      />
     </div>
   );
 }

@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { badRequest, fail, requireSession, zodMessage } from '../lib/http';
-import { profileForAccountId } from '../lib/accounts';
+import { activeProfile, badRequest, fail, requireSession, zodMessage } from '../lib/http';
 import { listProgress, recordProgress } from '../lib/progress';
 import { progressImportSchema, progressSchema } from '../lib/validate';
 
@@ -9,7 +8,7 @@ export async function progressRoutes(app: FastifyInstance): Promise<void> {
   app.get('/progress', async (req, reply) => {
     const session = requireSession(req, reply);
     if (!session) return;
-    const profile = profileForAccountId(session.account.id);
+    const profile = activeProfile(session, req);
     if (!profile) return { challenges: [], lessons: [] };
     return listProgress(profile.id);
   });
@@ -17,7 +16,7 @@ export async function progressRoutes(app: FastifyInstance): Promise<void> {
   app.post('/progress', async (req, reply) => {
     const session = requireSession(req, reply);
     if (!session) return;
-    const profile = profileForAccountId(session.account.id);
+    const profile = activeProfile(session, req);
     if (!profile) return fail(reply, 403, 'profile_required', 'This account has no learner profile');
     const parsed = progressSchema.safeParse(req.body);
     if (!parsed.success) return badRequest(reply, zodMessage(parsed.error));
@@ -29,7 +28,7 @@ export async function progressRoutes(app: FastifyInstance): Promise<void> {
   app.post('/progress/import', async (req, reply) => {
     const session = requireSession(req, reply);
     if (!session) return;
-    const profile = profileForAccountId(session.account.id);
+    const profile = activeProfile(session, req);
     if (!profile) return fail(reply, 403, 'profile_required', 'This account has no learner profile');
     const parsed = progressImportSchema.safeParse(req.body ?? {});
     if (!parsed.success) return badRequest(reply, zodMessage(parsed.error));

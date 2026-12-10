@@ -1,10 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { getDb, schema } from '../db';
-import { badRequest, notFound, requireSession, zodMessage } from '../lib/http';
+import { activeProfile, badRequest, notFound, requireSession, zodMessage } from '../lib/http';
 import { checkSubmissionSchema, simulateSchema } from '../lib/validate';
 import { resolveSession } from '../lib/session';
-import { profileForAccountId } from '../lib/accounts';
 import { isCompleted, recordProgress } from '../lib/progress';
 import { runChecks, type CheckResult } from '../lib/checks';
 import {
@@ -101,7 +100,7 @@ export async function challengeRoutes(app: FastifyInstance): Promise<void> {
       rows = rows.filter((c) => c.tier === tier || c.tier === 'both');
     }
     const session = resolveSession(req);
-    const profile = session ? profileForAccountId(session.account.id) : null;
+    const profile = session ? activeProfile(session, req) : null;
     return rows
       .sort((a, b) => a.ord - b.ord)
       .map((c) => ({
@@ -280,7 +279,7 @@ export async function challengeRoutes(app: FastifyInstance): Promise<void> {
     const passedCount = results.filter((r) => r.passed).length;
 
     if (passed) {
-      const profile = profileForAccountId(session.account.id);
+      const profile = activeProfile(session, req);
       if (profile) recordProgress(profile.id, 'challenge', c.slug);
     }
 

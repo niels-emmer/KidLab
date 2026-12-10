@@ -34,12 +34,12 @@ function Deferred({ children }: { children: React.ReactNode }) {
 
 /** Kid pages: a session with a learner profile, and not a parent account. */
 function RequireKid({ children }: { children: React.ReactNode }) {
-  const { account, profile, loading } = useProfile();
+  const { account, profile, loading, isPreview } = useProfile();
   const location = useLocation();
 
   if (loading) return <LoadingState label="Getting things ready…" className="py-24" />;
   if (!account) return <Navigate to="/" replace state={{ from: location.pathname }} />;
-  if (account.role === "parent") return <Navigate to="/parent" replace />;
+  if (account.role === "parent" && !isPreview) return <Navigate to="/parent" replace />;
   if (!profile) return <Navigate to="/" replace />;
   return <>{children}</>;
 }

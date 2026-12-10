@@ -146,9 +146,74 @@ export const parentLoginSchema = z.object({
   pin: z.string().min(1).max(200),
 });
 
+const optionalText = (max: number) =>
+  z
+    .union([z.string().max(max), z.null()])
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value));
+
+export const runtimeSettingsSchema = z.object({
+  llm: z
+    .object({
+      provider: optionalText(40),
+      baseUrl: optionalText(300),
+      apiKey: optionalText(500),
+      model: optionalText(120),
+    })
+    .optional(),
+  smtp: z
+    .object({
+      host: optionalText(255),
+      port: z.union([z.number().int().min(1).max(65535), z.null()]).optional(),
+      secure: z.union([z.boolean(), z.null()]).optional(),
+      user: optionalText(255),
+      pass: optionalText(500),
+      from: optionalText(255),
+    })
+    .optional(),
+  appUrl: optionalText(300),
+  network: z
+    .object({
+      trustProxy: z.union([z.enum(['off', 'socket', '1', '2']), z.null()]).optional(),
+    })
+    .optional(),
+  session: z
+    .object({
+      ttlDays: z.union([z.number().int().min(1).max(365), z.null()]).optional(),
+      cookieSecure: z.union([z.enum(['auto', 'on', 'off']), z.null()]).optional(),
+    })
+    .optional(),
+  seed: z
+    .object({
+      demoProfiles: z.union([z.boolean(), z.null()]).optional(),
+    })
+    .optional(),
+  sandbox: z
+    .object({
+      timeoutMs: z.union([z.number().int().min(500).max(30000), z.null()]).optional(),
+      maxMemoryMb: z.union([z.number().int().min(16).max(1024), z.null()]).optional(),
+    })
+    .optional(),
+  rateLimit: z
+    .object({
+      runMax: z.union([z.number().int().min(1).max(10000), z.null()]).optional(),
+      mentorMax: z.union([z.number().int().min(1).max(10000), z.null()]).optional(),
+    })
+    .optional(),
+});
+
 export const parentSettingsSchema = z.object({
   dailyAiLimitDefault: z.number().int().min(0).max(100000).optional(),
   leaderboardEnabled: z.boolean().optional(),
+  runtime: runtimeSettingsSchema.optional(),
+});
+
+export const previewTierSchema = z.object({
+  tier: tierSchema,
+});
+
+export const testEmailSchema = z.object({
+  to: z.string().trim().email('Enter a valid email').max(200),
 });
 
 // --- Accounts / auth -------------------------------------------------------

@@ -9,6 +9,11 @@ interface ProfileContextValue {
   account: AccountInfo | null;
   role: "kid" | "parent" | null;
   isParent: boolean;
+  /** A parent is currently seeing the kid view through a hidden profile. */
+  isPreview: boolean;
+  previewTier: Tier | null;
+  startPreview: (tier: Tier) => Promise<void>;
+  exitPreview: () => Promise<void>;
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
@@ -102,6 +107,22 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
     setProfile((current) => (current && current.id === next.id ? next : current));
   }, []);
 
+  const previewTier = account?.role === "parent" && profile ? profile.tier : null;
+  const isPreview = previewTier !== null;
+
+  const startPreview = React.useCallback(
+    async (tier: Tier) => {
+      await api.startPreview(tier);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const exitPreview = React.useCallback(async () => {
+    await api.exitPreview();
+    await refresh();
+  }, [refresh]);
+
   const value = React.useMemo<ProfileContextValue>(
     () => ({
       profiles: profile ? [profile] : [],
@@ -109,7 +130,11 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
       profileId: profile?.id ?? null,
       account,
       role: account?.role ?? null,
-      isParent: account?.role === "parent",
+      isParent: account?.role === "parent" && !isPreview,
+      isPreview,
+      previewTier,
+      startPreview,
+      exitPreview,
       loading,
       error,
       refresh,
@@ -124,6 +149,10 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
     [
       profile,
       account,
+      isPreview,
+      previewTier,
+      startPreview,
+      exitPreview,
       loading,
       error,
       refresh,

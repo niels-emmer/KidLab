@@ -97,7 +97,12 @@ export async function setupRoutes(app: FastifyInstance): Promise<void> {
         if (hasParentAccount()) return;
         parentId = createParent(parsed.data.parentPassword);
         const now = Date.now();
-        const legacy = db.select().from(schema.profiles).where(isNull(schema.profiles.accountId)).all();
+        const legacy = db
+          .select()
+          .from(schema.profiles)
+          .where(isNull(schema.profiles.accountId))
+          .all()
+          .filter((profile) => !profile.isPreview);
         for (const profile of legacy) {
           const code = makeInviteCode();
           db.insert(schema.invites)

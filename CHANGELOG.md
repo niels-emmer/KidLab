@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Online onboarding in Grown-ups → Settings.** The AI provider, key, model,
+  SMTP server, public link, session lifetime, secure-cookie mode, reverse-proxy
+  trust, sandbox limits, rate limits, and demo-seed flag can be set in the browser.
+  Values are stored in `settings.runtime_config` and take precedence over the
+  matching `.env` value when present; secrets stay write-only.
+- **Stats tab and a Manage KidLab overview.** Family account and learner counts,
+  AI usage, lessons/puzzles/projects, points, leaderboard highlights, a
+  per-learner table, and a version/release card replace the old reassurance box.
+- **View as Explorer / View as Builder.** The Grown-ups menu can switch to the
+  real kid UI through hidden preview profiles that never appear in profile
+  lists, scoreboards, mentor logs, or stats.
+
 ## [1.2.0] - 2026-12-10
 
 Adds the trophy board and a new Stage 0 that teaches logic before any code.

@@ -16,7 +16,7 @@ export async function scoreboardRoutes(app: FastifyInstance): Promise<void> {
   app.get('/scoreboard', async (req, reply) => {
     const session = requireSession(req, reply);
     if (!session) return;
-    const profile = requireKidProfile(session, reply);
+    const profile = requireKidProfile(session, reply, req);
     if (!profile) return;
     const window = parseWindow((req.query as { window?: unknown } | undefined)?.window);
     return buildScoreboard(profile, window);
@@ -25,7 +25,7 @@ export async function scoreboardRoutes(app: FastifyInstance): Promise<void> {
   app.get('/scoreboard/timeline', async (req, reply) => {
     const session = requireSession(req, reply);
     if (!session) return;
-    const profile = requireKidProfile(session, reply);
+    const profile = requireKidProfile(session, reply, req);
     if (!profile) return;
     const window = parseWindow((req.query as { window?: unknown } | undefined)?.window);
     return buildTimeline(profile, window);
@@ -34,7 +34,7 @@ export async function scoreboardRoutes(app: FastifyInstance): Promise<void> {
   app.get('/scoreboard/badges', async (req, reply) => {
     const session = requireSession(req, reply);
     if (!session) return;
-    const profile = requireKidProfile(session, reply);
+    const profile = requireKidProfile(session, reply, req);
     if (!profile) return;
     return listBadges(profile.id);
   });

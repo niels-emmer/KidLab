@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, gte, lt } from 'drizzle-orm';
 import { getDb, getSqlite, schema, type DB } from '../db';
+import { previewProfileIds } from './preview';
 import { getSetting, setSetting } from './store';
 
 /**
@@ -299,7 +300,12 @@ function nameMap(): Map<string, string> {
 export function sweepChampions(now = Date.now()): void {
   const db = getDb();
   const currentWeek = weekStartKey(now);
-  const events = db.select().from(schema.activityEvents).all();
+  const hidden = previewProfileIds();
+  const events = db
+    .select()
+    .from(schema.activityEvents)
+    .all()
+    .filter((event) => !hidden.has(event.profileId));
   if (events.length === 0) return;
 
   const weeks = new Set<string>();
@@ -552,10 +558,21 @@ export function buildScoreboard(me: ProfileRow, window: ScoreWindow, now = Date.
   sweepChampions(now);
   const db = getDb();
   const bounds = windowBounds(window, now);
-  const profiles = db.select().from(schema.profiles).all();
+  const hidden = previewProfileIds();
+  // Preview profiles are invisible to the family. The one exception is the
+  // previewer's own row, so the "view as" board renders like a real kid's.
+  const profiles = db
+    .select()
+    .from(schema.profiles)
+    .all()
+    .filter((profile) => !profile.isPreview || profile.id === me.id);
   const allEvents = db.select().from(schema.activityEvents).all();
   const windowEvents = allEvents.filter((e) => e.createdAt >= bounds.startMs && e.createdAt < bounds.endMs);
-  const wins = db.select().from(schema.weeklyChampions).all();
+  const wins = db
+    .select()
+    .from(schema.weeklyChampions)
+    .all()
+    .filter((win) => !hidden.has(win.profileId));
   const winsByProfile = new Map<string, number>();
   for (const win of wins) winsByProfile.set(win.profileId, (winsByProfile.get(win.profileId) ?? 0) + 1);
 

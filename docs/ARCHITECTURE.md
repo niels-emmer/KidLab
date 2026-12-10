@@ -42,7 +42,7 @@ Two independent execution paths for child code:
 apps/api/
   src/index.ts            buildApp(): helmet, CORS, body parser, route registration,
                           /media, static SPA + fallback. start(): initDb, seed, listen.
-  src/env.ts              All env parsing; `paths.sqlite`, `paths.media`, llmConfigured().
+  src/env.ts              Startup env parsing; `paths.sqlite`, `paths.media`.
   src/db/index.ts         initDb/getDb/getSqlite; WAL, foreign_keys, busy_timeout=5000.
   src/db/ddl.ts           Idempotent CREATE TABLE IF NOT EXISTS statements.
   src/db/schema.ts        Drizzle table definitions (source of truth for query shapes).
@@ -56,8 +56,11 @@ apps/api/
                           progress, projects, lessons, challenges, run, mentor,
                           agent, parent, scoreboard.
   src/lib/password.ts     scrypt hashes, password policy, invite codes.
-  src/lib/session.ts      httpOnly session cookie <-> hashed sessions row.
-  src/lib/mailer.ts       optional SMTP (invites, password resets).
+  src/lib/session.ts      httpOnly session cookie <-> hashed sessions row; preview cookie.
+  src/lib/runtime.ts      DB-backed operator settings that override .env at runtime.
+  src/lib/preview.ts      hidden Explorer/Builder profiles behind the parent's view-as switch.
+  src/lib/stats.ts        family usage aggregates for the Stats tab.
+  src/lib/mailer.ts       optional SMTP (invites, password resets), re-reads runtime config.
   src/lib/sandbox.ts      runCode(): JS harness + Python prelude, spawn/timeout.
   src/lib/mentor.ts       MENTOR_SYSTEM_PROMPT, offlineMentor() rules, callLlm().
   src/lib/agent.ts        planStage / diffStage (LCS unified diff) / testStage (vm).
@@ -100,7 +103,7 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | Table | Columns |
 | --- | --- |
 | `accounts` | `id` PK · `username` (unique, lowercase) · `email` null (unique when set) · `password_hash` · `password_salt` · `role` CHECK(kid,parent) · timestamps |
-| `profiles` | `id` PK · `account_id` null (unique when set) · `name` · `avatar` · `tier` CHECK(explorer,builder) · `daily_ai_limit` INT default 50 · `created_at` INT |
+| `profiles` | `id` PK · `account_id` null (unique when set) · `name` · `avatar` · `tier` CHECK(explorer,builder) · `daily_ai_limit` INT default 50 · `is_preview` INT default 0 (hidden view-as profile) · `created_at` INT |
 | `sessions` | `id` PK (SHA-256 of the cookie token) · `account_id` (idx) · `created_at` · `last_seen_at` · `expires_at` (idx) |
 | `invites` | `id` PK · `code_hash` (unique) · `name` · `avatar` · `tier` · `email` null · `profile_id` null (claim target) · `created_by` · timestamps · `used_at` · `used_by` · `revoked_at` |
 | `password_resets` | `id` PK · `account_id` (idx) · `token_hash` (unique) · `created_at` · `expires_at` · `used_at` |
@@ -114,7 +117,7 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | `ai_usage` | `id` PK · `profile_id` · `day` TEXT `YYYY-MM-DD` · `count` INT — unique `(profile_id, day)` |
 | `activity_events` | `id` PK · `profile_id` (idx) · `kind` CHECK(lesson,challenge,project,version,agent_test,streak) · `slug` · `points` INT · `meta` JSON null · `created_at` (idx) — unique `(profile_id, kind, slug)` |
 | `weekly_champions` | `week_start` TEXT `YYYY-MM-DD` PK · `profile_id` · `points` INT · `awarded_at` |
-| `settings` | `key` PK · `value` JSON — holds `parent_pin` (legacy only), `daily_ai_limit_default`, `leaderboard_enabled`, `activity_backfill_v1`, `seeded_v1`, `seeded_v2`, `content_revision`, `setup_complete` |
+| `settings` | `key` PK · `value` JSON — holds `parent_pin` (legacy only), `daily_ai_limit_default`, `leaderboard_enabled`, `runtime_config`, `activity_backfill_v1`, `seeded_v1`, `seeded_v2`, `content_revision`, `setup_complete` |
 
 `projects.files`, `project_versions.files`, `challenges.starter_files`, and
 `mentor_logs.code` all hold `{ html, css, js }`.
@@ -171,11 +174,18 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | GET | `/api/scoreboard` | `?window=week/month/all`; player rows, me, champion | learner profile |
 | GET | `/api/scoreboard/timeline` | `?window=`; per-day events and totals | learner profile |
 | GET | `/api/scoreboard/badges` | Earned/locked badge shelf | learner profile |
-| GET/PUT | `/api/parent/settings` | AI limit, LLM/SMTP status, `leaderboardEnabled` | **Parent** |
+| GET/PUT | `/api/parent/settings` | AI limit, leaderboard, runtime LLM/SMTP/links/session/proxy/sandbox/rate overrides | **Parent** |
+| POST | `/api/parent/settings/test-email` | `{to}`; send a test through saved SMTP | **Parent** |
+| GET | `/api/parent/stats` | Family counts, usage, leaderboard highlights, per-learner rows | **Parent** |
+| POST/DELETE | `/api/parent/preview` | Start / stop `{tier:explorer|builder}` kid-view preview | **Parent** |
 | GET | `/media/*` | Local media with HTTP Range | — |
 
 Session = a valid `kidlab_session` cookie. **Parent** = a session whose account
 role is `parent`. A kid may only act on its own `profile_id`; anything else is 403.
+A parent with the `kidlab_preview` cookie resolves learner routes against the hidden
+preview profile for that tier (`activeProfile`), so the kid pages work without
+touching a real child's data. Preview profiles are excluded from profile lists,
+scoreboards, mentor logs, and stats.
 
 ### Challenge check / simulate bodies
 
