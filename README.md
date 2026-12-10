@@ -344,10 +344,9 @@ proxy, set `TRUST_PROXY` so per-IP login lockout and rate limits see the real
 client. The full threat model, residual risks, and accepted risks are in
 [docs/SECURITY.md](docs/SECURITY.md) and [SECURITY.md](SECURITY.md).
 
-`npm audit` reports advisories in transitive dependencies (`drizzle-orm`, `zod`,
-and `@fastify/static`'s `glob`/`minimatch`). They are fixed only by major-version
-upgrades; KidLab's usage does not exercise the vulnerable paths. Review and
-upgrade deliberately before exposing the app beyond a trusted network.
+`npm audit --omit=dev` is clean in both apps at release time. Re-run it after any
+dependency change and review upgrades deliberately before exposing the app beyond
+a trusted network.
 
 ### Documentation
 
