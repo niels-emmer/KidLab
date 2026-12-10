@@ -1,33 +1,39 @@
+import * as React from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, BookOpen, FlaskConical, Sparkles, Swords } from "lucide-react";
+import { ArrowRight, BookOpen, Clock, Play, Sparkles, Swords, Wand2 } from "lucide-react";
+import { api, type ProjectSummary } from "@/lib/api";
 import { useProfile } from "@/contexts/ProfileProvider";
-import { ThemeToggle } from "@/contexts/ThemeProvider";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/Progress";
-import { PageHeading } from "@/components/AppShell";
-import { cn } from "@/lib/utils";
+import { Byte } from "@/components/Byte";
+import { ReadAloud } from "@/components/ReadAloud";
+import { templateLabel } from "@/lib/templates";
+import { formatRelative } from "@/lib/utils";
 
 const DESTINATIONS = [
   {
     to: "/learn",
     title: "Learn",
-    description: "Guided lessons with videos, diagrams, and hands-on projects.",
+    description: "Short lessons with pictures and real code.",
     icon: BookOpen,
-    tint: "from-sky-500/15 to-sky-500/5 text-sky-600 dark:text-sky-300",
+    tone: "bg-accent-sky-soft text-[hsl(var(--accent-sky))]",
+    meta: "Lessons & videos",
   },
   {
     to: "/challenges",
-    title: "Challenges",
-    description: "Puzzles to solve in the sandbox, with hints when you need them.",
+    title: "Play",
+    description: "Puzzles and challenges. Clues when you need them.",
     icon: Swords,
-    tint: "from-violet-500/15 to-violet-500/5 text-violet-600 dark:text-violet-300",
+    tone: "bg-accent-bubblegum-soft text-[hsl(var(--accent-bubblegum))]",
+    meta: "Challenges & puzzles",
   },
   {
     to: "/studio",
-    title: "Studio",
-    description: "Build your own apps, games, stories, and chatbots.",
-    icon: FlaskConical,
-    tint: "from-emerald-500/15 to-emerald-500/5 text-emerald-600 dark:text-emerald-300",
+    title: "Make",
+    description: "Build a game, a story or a chatbot in the Studio.",
+    icon: Wand2,
+    tone: "bg-accent-grape-soft text-[hsl(var(--accent-grape))]",
+    meta: "Starters & projects",
   },
 ];
 
@@ -40,6 +46,28 @@ function greeting(): string {
 
 export function HomePage() {
   const { profile } = useProfile();
+  const [recent, setRecent] = React.useState<ProjectSummary | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!profile) return;
+    api
+      .listProjects(profile.id)
+      .then((projects) => {
+        if (cancelled) return;
+        const newest = [...projects].sort(
+          (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+        )[0];
+        setRecent(newest ?? null);
+      })
+      .catch(() => {
+        /* the home page still works without a resume card */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile]);
+
   if (!profile) return null;
 
   const limit = Math.max(profile.dailyAiLimit, 0);
@@ -47,86 +75,119 @@ export function HomePage() {
   const remaining = Math.max(limit - used, 0);
   const ratio = limit > 0 ? Math.min(used / limit, 1) : 0;
   const atLimit = limit > 0 && remaining === 0;
+  const greetingText = `${greeting()}, ${profile.name}! What do you want to make today?`;
 
   return (
-    <div className="space-y-8">
-      <PageHeading
-        eyebrow="Your home base"
-        title={`${greeting()}, ${profile.name}!`}
-        description="What would you like to make or discover today?"
-        actions={<ThemeToggle className="hidden sm:inline-flex" />}
-      />
-
-      <section aria-label="Daily AI coach usage">
-        <div className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-4">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-2xl">
-              🤖
-            </span>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-bold">AI mentor today</h2>
-                {atLimit ? (
-                  <Badge variant="warning">All used up</Badge>
-                ) : (
-                  <Badge variant="success">{remaining} left</Badge>
-                )}
-              </div>
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                {used} of {limit} help requests used today
-              </p>
-              <Progress
-                value={Math.round(ratio * 100)}
-                className="mt-3 w-full max-w-xs"
-                aria-label="Daily AI usage"
-              />
-            </div>
-          </div>
-          <p className="max-w-xs text-sm text-muted-foreground">
-            {atLimit
-              ? "You've reached today's limit. Keep building — it resets tomorrow!"
-              : "Ask the mentor to explain code, give hints, or challenge you."}
+    <div className="space-y-7">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="inline-flex items-center gap-2 rounded-full border-2 border-accent-mint/40 bg-accent-mint-soft px-3 py-1 text-xs font-extrabold uppercase tracking-[0.12em] text-[#0B4A30] dark:text-accent-mint">
+            <Sparkles className="size-3.5" />
+            Your home base
           </p>
+          <h1 className="mt-3 text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">
+            {greeting()}, {profile.name}! 👋
+          </h1>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <p className="text-[18px] text-muted-foreground">What do you want to make today?</p>
+            <ReadAloud text={greetingText} compact />
+          </div>
         </div>
-      </section>
+        <Byte className="hidden size-28 sm:block" />
+      </div>
+
+      {recent ? (
+        <Link
+          to={`/studio/${recent.id}`}
+          className="focus-ring group flex flex-wrap items-center gap-4 rounded-3xl border-[3px] border-accent-coral/40 bg-card p-5 shadow-[0_6px_0_hsl(var(--accent-coral-soft))] transition-transform hover:-translate-y-0.5 sm:p-6"
+        >
+          <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-accent-coral text-3xl" aria-hidden>
+            🕹️
+          </span>
+          <span className="min-w-0 flex-1 basis-48">
+            <span className="block text-xs font-extrabold uppercase tracking-[0.14em] text-[hsl(var(--primary-strong))]">
+              Keep building
+            </span>
+            <span className="block text-xl font-extrabold leading-tight tracking-tight sm:text-2xl">
+              {recent.title}
+            </span>
+            <span className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              {templateLabel(recent.template)}
+              <span aria-hidden>·</span>
+              <span className="inline-flex items-center gap-1">
+                <Clock className="size-3.5" />
+                saved {formatRelative(recent.updatedAt)}
+              </span>
+            </span>
+          </span>
+          <span className="inline-flex min-h-12 w-full items-center justify-center rounded-2xl border-2 border-accent-coral/40 bg-card px-6 text-[17px] font-extrabold text-[hsl(var(--primary-strong))] sm:w-auto">
+            Open
+            <ArrowRight className="ml-2 size-5" />
+          </span>
+        </Link>
+      ) : null}
 
       <section aria-label="Things to do" className="grid gap-4 md:grid-cols-3">
         {DESTINATIONS.map((destination) => (
           <Link
             key={destination.to}
             to={destination.to}
-            className="focus-ring group flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-sm transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-soft"
+            className="focus-ring group flex min-h-[200px] flex-col gap-3 rounded-3xl border-[3px] border-border bg-card p-6 shadow-[0_6px_0_hsl(var(--secondary))] transition-all hover:-translate-y-1 hover:border-accent-coral/30 hover:shadow-e2"
           >
-            <span
-              className={cn(
-                "flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br",
-                destination.tint,
-              )}
-            >
-              <destination.icon className="size-7" />
+            <span className={`flex size-16 items-center justify-center rounded-2xl ${destination.tone}`}>
+              <destination.icon className="size-8" />
             </span>
-            <div className="min-w-0">
-              <h2 className="text-xl font-bold">{destination.title}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{destination.description}</p>
-            </div>
-            <span className="mt-auto inline-flex items-center gap-1 text-sm font-bold text-primary">
-              Open
-              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+            <span className="min-w-0">
+              <span className="block text-2xl font-extrabold tracking-tight">{destination.title}</span>
+              <span className="mt-1 block text-[15px] leading-snug text-muted-foreground">
+                {destination.description}
+              </span>
+            </span>
+            <span className="mt-auto inline-flex items-center gap-2 text-sm font-extrabold text-primary">
+              {destination.meta}
+              <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
             </span>
           </Link>
         ))}
       </section>
 
-      <section className="rounded-2xl border border-dashed border-border p-6">
-        <div className="flex items-center gap-2 text-sm font-bold text-muted-foreground">
-          <Sparkles className="size-4 text-primary" />
-          Tip for today
+      <section
+        aria-label="Daily hints"
+        className="flex flex-wrap items-center gap-4 rounded-3xl border-[3px] border-border bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))] sm:p-6"
+      >
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-accent-sunshine-soft text-2xl" aria-hidden>
+          💡
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-extrabold">Hints left today</h2>
+            {atLimit ? (
+              <Badge variant="sunshine">Back tomorrow</Badge>
+            ) : (
+              <Badge variant="mint">{remaining} left</Badge>
+            )}
+          </div>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Ask Byte when you are stuck. Hints reset tomorrow.
+          </p>
+          <Progress
+            value={Math.round(ratio * 100)}
+            className="mt-3 w-full max-w-sm"
+            aria-label="Daily hints used"
+          />
         </div>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Try a lesson, then press <strong className="text-foreground">Try This Now</strong> to
-          open its starter code in the Studio. Change one line, run it, and see what happens.
-        </p>
+        <div className="text-right">
+          <p className="text-2xl font-extrabold leading-none">
+            {remaining}
+            <span className="block pt-1 text-xs font-bold text-muted-foreground">of {limit} left</span>
+          </p>
+        </div>
       </section>
+
+      <p className="flex items-center justify-center gap-2 text-center text-sm text-muted-foreground">
+        <Play className="size-4" />
+        Tip: open a lesson, then press “Try This Now” to make it yours.
+      </p>
     </div>
   );
 }

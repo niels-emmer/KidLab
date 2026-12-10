@@ -8,6 +8,7 @@ import {
   Code2,
   History,
   Loader2,
+  MoreHorizontal,
   Save,
   Sparkles,
   Blocks,
@@ -19,7 +20,7 @@ import {
   type ProjectFiles,
   type Version,
 } from "@/lib/api";
-import { useProfile } from "@/contexts/ProfileProvider";
+import { tierLabel, useProfile } from "@/contexts/ProfileProvider";
 import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -72,6 +73,7 @@ export function StudioEditorPage() {
   const [saveState, setSaveState] = React.useState<SaveState>("idle");
 
   const [mode, setMode] = React.useState<EditorMode>("builder");
+  const modeInitialised = React.useRef(false);
   const [activeFile, setActiveFile] = React.useState<EditorFile>("html");
   const [pane, setPane] = React.useState<WorkspacePane>("code");
   const [consoleLines, setConsoleLines] = React.useState<ConsoleEntry[]>([]);
@@ -113,6 +115,13 @@ export function StudioEditorPage() {
   React.useEffect(() => {
     void load();
   }, [load]);
+
+  // The tier picks the default editor mode. The child can still switch freely.
+  React.useEffect(() => {
+    if (!profile || modeInitialised.current) return;
+    modeInitialised.current = true;
+    setMode(profile.tier === "explorer" ? "explorer" : "builder");
+  }, [profile]);
 
   // Auto-save after 800ms of inactivity.
   React.useEffect(() => {
@@ -255,92 +264,120 @@ export function StudioEditorPage() {
 
   return (
     <div className="flex h-[100dvh] flex-col bg-background">
-      <header className="flex flex-wrap items-center gap-2 border-b border-border bg-background px-3 py-2">
-        <Link
-          to="/studio"
-          aria-label="Back to Studio"
-          className="focus-ring flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <ArrowLeft className="size-5" />
-        </Link>
+      <h1 className="sr-only">Studio editor: {title || "Your project"}</h1>
+      <header className="border-b border-border bg-background px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/studio"
+            aria-label="Back to Studio"
+            className="focus-ring flex size-12 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground"
+          >
+            <ArrowLeft className="size-5" />
+          </Link>
 
-        <Input
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          aria-label="Project title"
-          className="h-9 w-full max-w-[16rem] border-transparent bg-muted text-base font-bold focus-visible:border-input"
-        />
+          <Input
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            aria-label="Project title"
+            className="h-12 min-w-0 flex-1 basis-40 border-2 bg-card text-lg font-extrabold sm:max-w-xs"
+          />
 
-        <div
-          role="tablist"
-          aria-label="Editor mode"
-          className="flex items-center gap-1 rounded-xl bg-muted p-1"
-        >
-          {MODES.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              role="tab"
-              aria-selected={mode === item.value}
-              onClick={() => setMode(item.value)}
+          <div className="ml-auto flex items-center gap-2">
+            <span
+              aria-live="polite"
               className={cn(
-                "focus-ring flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold transition-colors sm:px-3",
-                mode === item.value
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
+                "hidden items-center gap-1.5 text-sm font-bold sm:flex",
+                saveState === "error" ? "text-destructive" : "text-muted-foreground",
               )}
             >
-              {item.icon}
-              <span className="hidden sm:inline">{item.label}</span>
+              {saveState === "saving" ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Saving…
+                </>
+              ) : saveState === "error" ? (
+                <>
+                  <AlertTriangle className="size-4" />
+                  Not saved
+                </>
+              ) : (
+                <>
+                  <Check className="size-4 text-success" />
+                  Saved
+                </>
+              )}
+            </span>
+
+            <details className="relative">
+              <summary
+                className="focus-ring flex size-12 cursor-pointer list-none items-center justify-center rounded-xl border-2 border-border bg-card text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden"
+                aria-label="More project actions"
+              >
+                <MoreHorizontal className="size-5" />
+              </summary>
+              <div className="absolute right-0 z-30 mt-1 w-56 rounded-2xl border border-border bg-card p-2 shadow-e3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVersionOpen(true);
+                    (document.activeElement as HTMLElement | null)
+                      ?.closest("details")
+                      ?.removeAttribute("open");
+                  }}
+                  className="focus-ring flex min-h-12 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-bold hover:bg-secondary"
+                >
+                  <Save className="size-4" />
+                  Save version
+                </button>
+              </div>
+            </details>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTimeMachineOpen(true);
+                void refreshVersions();
+              }}
+              aria-label="Open Time Machine"
+              className="focus-ring flex size-12 items-center justify-center rounded-xl border-2 border-border bg-card text-muted-foreground hover:text-foreground"
+            >
+              <History className="size-5" />
             </button>
-          ))}
+            <Button className="h-12 px-3" onClick={() => setMentorOpen(true)} aria-label="Ask the mentor">
+              <Sparkles className="size-5" />
+              <span className="hidden sm:inline">Mentor</span>
+            </Button>
+          </div>
         </div>
 
-        <div className="ml-auto flex items-center gap-1.5">
-          <span
-            aria-live="polite"
-            className={cn(
-              "hidden items-center gap-1.5 text-xs font-semibold sm:flex",
-              saveState === "error" ? "text-destructive" : "text-muted-foreground",
-            )}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Editor mode"
+            className="flex items-center gap-1 rounded-2xl bg-muted p-1"
           >
-            {saveState === "saving" ? (
-              <>
-                <Loader2 className="size-3.5 animate-spin" />
-                Saving…
-              </>
-            ) : saveState === "error" ? (
-              <>
-                <AlertTriangle className="size-3.5" />
-                Not saved
-              </>
-            ) : (
-              <>
-                <Check className="size-3.5 text-success" />
-                Saved
-              </>
-            )}
-          </span>
-
-          <Button variant="outline" size="sm" onClick={() => setVersionOpen(true)}>
-            <Save className="size-4" />
-            <span className="hidden md:inline">Save version</span>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setTimeMachineOpen(true);
-              void refreshVersions();
-            }}
-          >
-            <History className="size-4" />
-            <span className="hidden md:inline">Time Machine</span>
-          </Button>
-          <Button size="sm" onClick={() => setMentorOpen(true)}>
-            <Sparkles className="size-4" />
-            <span className="hidden sm:inline">Mentor</span>
-          </Button>
+            {MODES.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                role="tab"
+                aria-selected={mode === item.value}
+                onClick={() => setMode(item.value)}
+                className={cn(
+                  "focus-ring flex min-h-12 items-center gap-1.5 rounded-xl px-3 text-[15px] font-bold transition-colors",
+                  mode === item.value
+                    ? "bg-card text-foreground shadow-e1"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+          <p className="px-1 text-xs font-semibold text-muted-foreground">
+            Saves automatically · {tierLabel(profile.tier)} mode
+          </p>
         </div>
       </header>
 
@@ -425,7 +462,7 @@ export function StudioEditorPage() {
               </div>
             ) : versions.length === 0 ? (
               <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                No versions yet. Use “Save version” to create your first checkpoint.
+                No checkpoints yet. Open the ⋯ menu and choose “Save version” to make one.
               </p>
             ) : (
               <ul className="space-y-2">
@@ -446,14 +483,12 @@ export function StudioEditorPage() {
                       {confirmRestoreId === version.id ? (
                         <>
                           <Button
-                            size="sm"
                             variant="outline"
                             onClick={() => setConfirmRestoreId(null)}
                           >
                             Cancel
                           </Button>
                           <Button
-                            size="sm"
                             onClick={() => void restoreVersion(version)}
                             disabled={restoringId !== null}
                           >
@@ -465,7 +500,6 @@ export function StudioEditorPage() {
                         </>
                       ) : (
                         <Button
-                          size="sm"
                           variant="outline"
                           onClick={() => setConfirmRestoreId(version.id)}
                         >

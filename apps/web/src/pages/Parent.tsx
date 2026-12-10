@@ -151,7 +151,7 @@ export function ParentPage() {
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 [&>button]:min-h-14 sm:inline-flex sm:h-14 sm:w-auto">
           <TabsTrigger value="profiles">Profiles</TabsTrigger>
           <TabsTrigger value="lessons">Lessons</TabsTrigger>
           <TabsTrigger value="logs">AI Mentor logs</TabsTrigger>

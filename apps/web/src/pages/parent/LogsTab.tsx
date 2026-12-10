@@ -125,7 +125,7 @@ export function LogsTab() {
                             <p className="text-[11px] font-bold uppercase text-muted-foreground">
                               {key}
                             </p>
-                            <pre className="scrollbar-thin mt-1 max-h-40 overflow-auto rounded-md bg-slate-950 p-2 font-mono text-[11px] text-slate-200">
+                            <pre className="scrollbar-thin mt-1 max-h-40 overflow-auto rounded-xl border border-border bg-muted p-3 font-mono text-[13px] text-foreground">
                               {log.code?.[key] || "(empty)"}
                             </pre>
                           </div>

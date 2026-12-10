@@ -74,7 +74,7 @@ export function EditorWorkspace({
       <div
         role="tablist"
         aria-label="Workspace panes"
-        className="flex items-center gap-1 rounded-xl bg-muted p-1 lg:hidden"
+        className="flex items-center gap-1 rounded-2xl bg-muted p-1 lg:hidden"
       >
         {PANES.map((item) => (
           <button
@@ -84,9 +84,9 @@ export function EditorWorkspace({
             aria-selected={pane === item.value}
             onClick={() => onPaneChange(item.value)}
             className={cn(
-              "focus-ring flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold transition-colors",
+              "focus-ring flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-[15px] font-bold transition-colors",
               pane === item.value
-                ? "bg-background text-foreground shadow-sm"
+                ? "bg-card text-foreground shadow-e1"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -103,7 +103,7 @@ export function EditorWorkspace({
       >
         <div
           className={cn(
-            "min-h-0 overflow-hidden rounded-xl border border-border",
+            "min-h-0 overflow-hidden rounded-2xl border-2 border-border",
             "h-[52vh] lg:h-auto lg:w-[var(--split)] lg:flex-none",
             pane === "code" ? "flex flex-col" : "hidden lg:flex lg:flex-col",
           )}
@@ -136,7 +136,7 @@ export function EditorWorkspace({
         >
           <div
             className={cn(
-              "min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-white",
+              "min-h-0 flex-1 overflow-hidden rounded-2xl border-2 border-border bg-card",
               "h-[52vh] lg:h-auto",
               pane === "console" && "hidden lg:block",
             )}
@@ -148,7 +148,7 @@ export function EditorWorkspace({
             onClear={onClearConsole}
             className={cn(
               "shrink-0",
-              pane === "console" ? "h-[52vh] flex-1 lg:h-40 lg:flex-none" : "hidden lg:flex lg:h-40",
+              pane === "console" ? "flex-1 lg:flex-none" : "hidden lg:flex",
             )}
           />
         </div>

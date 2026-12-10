@@ -25,6 +25,29 @@ export function markChallengeCompleted(slug: string): void {
   }
 }
 
+const OPENED_LESSONS_KEY = "kidlab.openedLessons";
+
+export function getOpenedLessons(): string[] {
+  try {
+    const raw = localStorage.getItem(OPENED_LESSONS_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function markLessonOpened(slug: string): void {
+  const current = getOpenedLessons();
+  if (current.includes(slug)) return;
+  try {
+    localStorage.setItem(OPENED_LESSONS_KEY, JSON.stringify([...current, slug]));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 export const PROFILE_STORAGE_KEY = "kidlab.profileId";
 export const THEME_STORAGE_KEY = "kidlab.theme";
 

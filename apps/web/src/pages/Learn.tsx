@@ -1,51 +1,51 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, BookOpen, CheckCircle2, PlayCircle } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, PlayCircle, Sparkles } from "lucide-react";
 import { api, type Lesson, type LessonTier } from "@/lib/api";
+import { getOpenedLessons } from "@/lib/storage";
 import { PageHeading } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
-type Filter = "all" | LessonTier;
+type Filter = "all" | Exclude<LessonTier, "both">;
 
 const FILTERS: { value: Filter; label: string }[] = [
-  { value: "all", label: "All tiers" },
+  { value: "all", label: "All levels" },
   { value: "explorer", label: "Explorer" },
   { value: "builder", label: "Builder" },
-  { value: "both", label: "Bonuses" },
 ];
 
-export function tierBadgeTone(tier: LessonTier): "accent" | "default" | "warning" {
-  if (tier === "explorer") return "accent";
-  if (tier === "builder") return "default";
-  return "warning";
+export function tierBadgeTone(tier: LessonTier): "mint" | "grape" | "secondary" {
+  if (tier === "explorer") return "mint";
+  if (tier === "builder") return "grape";
+  return "secondary";
 }
 
 export function tierName(tier: LessonTier): string {
-  if (tier === "both") return "Bonus";
+  if (tier === "both") return "For everyone";
   return tier === "explorer" ? "Explorer" : "Builder";
 }
+
+const TILE_TONES = [
+  "bg-accent-sky-soft text-[hsl(var(--accent-sky))]",
+  "bg-accent-mint-soft text-[hsl(var(--accent-mint))]",
+  "bg-accent-grape-soft text-[hsl(var(--accent-grape))]",
+  "bg-accent-sunshine-soft text-[hsl(var(--accent-sunshine))]",
+];
 
 export function LearnPage() {
   const [lessons, setLessons] = React.useState<Lesson[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState<Filter>("all");
+  const [opened, setOpened] = React.useState<string[]>([]);
 
   const load = React.useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const list = await api.listLessons();
-      setLessons(list);
+      setLessons(await api.listLessons());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load lessons.");
     } finally {
@@ -54,44 +54,46 @@ export function LearnPage() {
   }, []);
 
   React.useEffect(() => {
+    setOpened(getOpenedLessons());
     void load();
   }, [load]);
 
   const visible = React.useMemo(() => {
     const sorted = [...lessons].sort((a, b) => a.order - b.order);
     if (filter === "all") return sorted;
-    // Bonuses ("both") are always shown alongside a specific tier.
-    return sorted.filter(
-      (lesson) => lesson.tier === "both" || lesson.tier === filter,
-    );
+    return sorted.filter((lesson) => lesson.tier === "both" || lesson.tier === filter);
   }, [lessons, filter]);
 
   return (
     <div>
       <PageHeading
-        eyebrow="Study & Video Hub"
+        eyebrow="Learn something new"
         title="Learn"
         description="Watch, read, and then build it yourself. Every lesson can become a project."
-        actions={
-          <div className="w-full sm:w-52">
-            <label htmlFor="tier-filter" className="sr-only">
-              Filter lessons by tier
-            </label>
-            <Select value={filter} onValueChange={(value) => setFilter(value as Filter)}>
-              <SelectTrigger id="tier-filter" aria-label="Filter lessons by tier">
-                <SelectValue placeholder="Filter" />
-              </SelectTrigger>
-              <SelectContent>
-                {FILTERS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        }
       />
+
+      <div
+        role="group"
+        aria-label="Filter lessons by level"
+        className="mb-6 flex flex-wrap gap-2"
+      >
+        {FILTERS.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => setFilter(option.value)}
+            aria-pressed={filter === option.value}
+            className={cn(
+              "focus-ring min-h-12 rounded-full border-2 px-5 text-[15px] font-bold transition-colors",
+              filter === option.value
+                ? "border-accent-coral bg-accent-coral text-[#1B1206]"
+                : "border-border bg-card text-muted-foreground hover:border-accent-coral/40 hover:text-foreground",
+            )}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
 
       {loading ? (
         <LoadingState label="Loading lessons…" />
@@ -100,46 +102,66 @@ export function LearnPage() {
       ) : visible.length === 0 ? (
         <EmptyState
           title="No lessons here yet"
-          message="A parent can add lessons in the Parent area."
+          message="A parent can add lessons in the Grown-ups area."
         />
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {visible.map((lesson) => (
-            <li key={lesson.id}>
-              <Link
-                to={`/learn/${lesson.slug}`}
-                className={cn(
-                  "focus-ring group flex h-full flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-sm transition-all",
-                  "hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-soft",
-                )}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <BookOpen className="size-5" />
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    {lesson.videoUrl || lesson.videoPath ? (
-                      <PlayCircle className="size-4 text-muted-foreground" aria-label="Has video" />
-                    ) : null}
-                    {lesson.diagram ? (
-                      <CheckCircle2 className="size-4 text-muted-foreground" aria-label="Has diagram" />
-                    ) : null}
-                    <Badge variant={tierBadgeTone(lesson.tier)}>{tierName(lesson.tier)}</Badge>
+        <ul className="grid gap-5 md:grid-cols-2">
+          {visible.map((lesson, index) => {
+            const wasOpened = opened.includes(lesson.slug);
+            return (
+              <li key={lesson.id}>
+                <Link
+                  to={`/learn/${lesson.slug}`}
+                  className="focus-ring group flex h-full flex-col gap-3 rounded-3xl border-[3px] border-border bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))] transition-all hover:-translate-y-1 hover:border-accent-coral/30 hover:shadow-e2 sm:p-6"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <span
+                      className={cn(
+                        "flex size-14 items-center justify-center rounded-2xl",
+                        TILE_TONES[index % TILE_TONES.length],
+                      )}
+                    >
+                      <BookOpen className="size-7" />
+                    </span>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {wasOpened ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-success">
+                          <CheckCircle2 className="size-4" />
+                          Opened
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-bold text-secondary-foreground">
+                          <Sparkles className="size-3" />
+                          New
+                        </span>
+                      )}
+                      <Badge variant={tierBadgeTone(lesson.tier)}>{tierName(lesson.tier)}</Badge>
+                    </div>
                   </div>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-lg font-bold leading-tight">{lesson.title}</h2>
-                  <p className="mt-1 line-clamp-3 text-sm text-muted-foreground">
-                    {lesson.summary}
-                  </p>
-                </div>
-                <span className="inline-flex items-center gap-1 text-sm font-bold text-primary">
-                  Open lesson
-                  <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-                </span>
-              </Link>
-            </li>
-          ))}
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-[22px] font-extrabold leading-tight tracking-tight">
+                      {lesson.title}
+                    </h2>
+                    <p className="mt-1 line-clamp-2 text-[15px] leading-snug text-muted-foreground">
+                      {lesson.summary}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center justify-between gap-2 text-[15px] font-extrabold text-primary">
+                    <span className="inline-flex items-center gap-2">
+                      Open lesson
+                      <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+                    </span>
+                    {lesson.videoUrl || lesson.videoPath ? (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
+                        <PlayCircle className="size-4" />
+                        Video
+                      </span>
+                    ) : null}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

@@ -4,56 +4,97 @@
 
 @layer base {
   :root {
-    --background: 220 50% 98%;
-    --foreground: 224 44% 14%;
+    /* Sunny Playground — light theme */
+    --background: 252 100% 99%;
+    --foreground: 222 38% 12%;
     --card: 0 0% 100%;
-    --card-foreground: 224 44% 14%;
+    --card-foreground: 222 38% 12%;
     --popover: 0 0% 100%;
-    --popover-foreground: 224 44% 14%;
-    --primary: 245 72% 58%;
+    --popover-foreground: 222 38% 12%;
+    --primary: 17 88% 40%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 245 40% 94%;
-    --secondary-foreground: 245 50% 30%;
-    --muted: 220 30% 94%;
-    --muted-foreground: 220 12% 42%;
-    --accent: 168 70% 90%;
-    --accent-foreground: 172 60% 22%;
-    --destructive: 0 74% 56%;
+    --primary-strong: 15 79% 34%;
+    --secondary: 249 100% 96%;
+    --secondary-foreground: 246 45% 30%;
+    --muted: 250 60% 96%;
+    --muted-foreground: 221 14% 41%;
+    --accent: 151 64% 92%;
+    --accent-foreground: 154 60% 20%;
+    --destructive: 3 71% 41%;
     --destructive-foreground: 0 0% 100%;
-    --success: 152 60% 40%;
+    --success: 152 69% 25%;
     --success-foreground: 0 0% 100%;
-    --warning: 38 92% 52%;
-    --warning-foreground: 30 60% 14%;
-    --border: 220 24% 88%;
-    --input: 220 24% 86%;
-    --ring: 245 72% 58%;
-    --radius: 1.1rem;
+    --success-soft: 145 52% 92%;
+    --warning: 36 100% 27%;
+    --warning-foreground: 43 100% 6%;
+    --warning-fill: 37 91% 55%;
+    --danger-soft: 4 88% 94%;
+    --border: 251 35% 91%;
+    --input: 251 30% 86%;
+    --ring: 246 71% 59%;
+
+    --accent-coral: 17 100% 64%;
+    --accent-coral-soft: 19 100% 94%;
+    --accent-sunshine: 42 100% 62%;
+    --accent-sunshine-soft: 44 100% 92%;
+    --accent-mint: 154 69% 55%;
+    --accent-mint-soft: 151 64% 92%;
+    --accent-sky: 194 85% 62%;
+    --accent-sky-soft: 194 81% 94%;
+    --accent-grape: 252 100% 68%;
+    --accent-grape-soft: 250 100% 95%;
+    --accent-bubblegum: 332 100% 68%;
+    --accent-bubblegum-soft: 333 100% 95%;
+
+    --radius: 1.25rem;
+    --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    color-scheme: light;
   }
 
   .dark {
-    --background: 228 30% 9%;
-    --foreground: 220 30% 96%;
-    --card: 228 26% 13%;
-    --card-foreground: 220 30% 96%;
-    --popover: 228 26% 13%;
-    --popover-foreground: 220 30% 96%;
-    --primary: 245 80% 70%;
-    --primary-foreground: 245 40% 12%;
-    --secondary: 228 22% 20%;
-    --secondary-foreground: 220 30% 92%;
-    --muted: 228 20% 18%;
-    --muted-foreground: 220 16% 68%;
-    --accent: 172 40% 24%;
-    --accent-foreground: 168 70% 86%;
-    --destructive: 0 65% 58%;
-    --destructive-foreground: 0 0% 100%;
-    --success: 152 55% 48%;
-    --success-foreground: 150 40% 8%;
-    --warning: 38 90% 58%;
-    --warning-foreground: 30 60% 10%;
-    --border: 228 18% 24%;
-    --input: 228 18% 26%;
-    --ring: 245 80% 70%;
+    --background: 227 39% 9%;
+    --foreground: 222 42% 95%;
+    --card: 225 35% 13%;
+    --card-foreground: 222 42% 95%;
+    --popover: 225 35% 13%;
+    --popover-foreground: 222 42% 95%;
+    --primary: 16 100% 68%;
+    --primary-foreground: 30 74% 6%;
+    --primary-strong: 16 100% 74%;
+    --secondary: 248 30% 20%;
+    --secondary-foreground: 248 80% 92%;
+    --muted: 226 24% 18%;
+    --muted-foreground: 223 19% 71%;
+    --accent: 154 40% 22%;
+    --accent-foreground: 151 70% 84%;
+    --destructive: 0 91% 71%;
+    --destructive-foreground: 0 60% 8%;
+    --success: 142 69% 58%;
+    --success-foreground: 150 70% 7%;
+    --success-soft: 151 40% 16%;
+    --warning: 43 96% 56%;
+    --warning-foreground: 43 100% 6%;
+    --warning-fill: 37 91% 55%;
+    --danger-soft: 0 45% 18%;
+    --border: 226 31% 24%;
+    --input: 226 28% 27%;
+    --ring: 247 100% 74%;
+
+    --accent-coral: 17 100% 70%;
+    --accent-coral-soft: 17 35% 20%;
+    --accent-sunshine: 42 100% 66%;
+    --accent-sunshine-soft: 42 40% 18%;
+    --accent-mint: 154 69% 60%;
+    --accent-mint-soft: 154 35% 18%;
+    --accent-sky: 194 85% 68%;
+    --accent-sky-soft: 194 40% 18%;
+    --accent-grape: 247 100% 74%;
+    --accent-grape-soft: 247 35% 22%;
+    --accent-bubblegum: 332 100% 72%;
+    --accent-bubblegum-soft: 332 35% 20%;
+
+    color-scheme: dark;
   }
 
   * {
@@ -68,24 +109,53 @@
 
   body {
     @apply bg-background text-foreground antialiased;
+    font-size: 18px;
+    line-height: 1.6;
     font-synthesis-weight: none;
     text-rendering: optimizeLegibility;
-    overflow-x: hidden;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-extrabold tracking-tight;
+    line-height: 1.12;
   }
 
   ::selection {
-    background: hsl(var(--primary) / 0.25);
+    background: hsl(var(--accent-coral) / 0.35);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  html[data-motion="reduced"] *,
+  html[data-motion="reduced"] *::before,
+  html[data-motion="reduced"] *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
   }
 }
 
 @layer utilities {
   .touch-target {
-    min-height: 44px;
-    min-width: 44px;
+    min-height: 48px;
+    min-width: 48px;
   }
 
   .focus-ring {
-    @apply outline-none ring-offset-2 ring-offset-background focus-visible:ring-2 focus-visible:ring-ring;
+    @apply outline-none ring-offset-2 ring-offset-background focus-visible:ring-[3px] focus-visible:ring-ring;
   }
 
   .scrollbar-thin {
@@ -104,6 +174,31 @@
     border: 2px solid transparent;
     background-clip: content-box;
   }
+
+  .sunny-shell {
+    background-image:
+      radial-gradient(45% 32% at 8% 0%, hsl(var(--accent-coral) / 0.12), transparent 70%),
+      radial-gradient(38% 30% at 96% 4%, hsl(var(--accent-sky) / 0.14), transparent 70%),
+      radial-gradient(30% 26% at 50% 100%, hsl(var(--accent-mint) / 0.08), transparent 70%);
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+  }
+
+  .kid-card {
+    @apply rounded-3xl border border-border bg-card shadow-[0_1px_2px_hsl(230_40%_12%/0.06)];
+  }
+
+  .kid-card-hover {
+    @apply transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_40px_-24px_hsl(230_40%_12%/0.35)];
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .text-pretty {
+    text-wrap: pretty;
+  }
 }
 
 /* CodeMirror fills its container */
@@ -112,21 +207,22 @@
 }
 .cm-scroller {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  line-height: 1.55;
+  line-height: 1.65;
 }
 
 /* Markdown content */
 .prose-kidlab {
-  @apply text-[15px] leading-7 text-foreground;
+  @apply text-[18px] leading-[1.7] text-foreground;
+  max-width: 68ch;
 }
 .prose-kidlab h1 {
-  @apply mb-3 mt-2 text-3xl font-bold tracking-tight;
+  @apply mb-3 mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl;
 }
 .prose-kidlab h2 {
-  @apply mb-2 mt-6 text-2xl font-bold tracking-tight;
+  @apply mb-2 mt-7 text-2xl font-extrabold tracking-tight;
 }
 .prose-kidlab h3 {
-  @apply mb-2 mt-5 text-xl font-semibold;
+  @apply mb-2 mt-6 text-xl font-bold;
 }
 .prose-kidlab p {
   @apply my-3;
@@ -138,25 +234,25 @@
   @apply my-3 list-decimal pl-6;
 }
 .prose-kidlab li {
-  @apply my-1;
+  @apply my-1.5;
 }
 .prose-kidlab a {
-  @apply font-medium text-primary underline underline-offset-2;
+  @apply font-semibold text-primary underline underline-offset-2;
 }
 .prose-kidlab code {
-  @apply rounded-md bg-muted px-1.5 py-0.5 font-mono text-[13px];
+  @apply rounded-md bg-muted px-1.5 py-0.5 font-mono text-[15px];
 }
 .prose-kidlab pre {
-  @apply my-4 overflow-x-auto rounded-xl bg-slate-900 p-4 text-slate-100;
+  @apply my-4 overflow-x-auto rounded-2xl border border-border bg-muted p-4 text-foreground;
 }
 .prose-kidlab pre code {
-  @apply bg-transparent p-0 text-[13px] text-inherit;
+  @apply bg-transparent p-0 text-[15px] text-inherit;
 }
 .prose-kidlab blockquote {
-  @apply my-4 border-l-4 border-primary/40 pl-4 italic text-muted-foreground;
+  @apply my-4 rounded-r-xl border-l-4 border-primary/50 bg-primary/5 py-2 pl-4 italic text-muted-foreground;
 }
 .prose-kidlab table {
-  @apply my-4 w-full border-collapse text-sm;
+  @apply my-4 w-full border-collapse text-[15px];
 }
 .prose-kidlab th,
 .prose-kidlab td {

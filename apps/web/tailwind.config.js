@@ -53,6 +53,30 @@ export default {
           DEFAULT: "hsl(var(--warning))",
           foreground: "hsl(var(--warning-foreground))",
         },
+        "accent-coral": {
+          DEFAULT: "hsl(var(--accent-coral))",
+          soft: "hsl(var(--accent-coral-soft))",
+        },
+        "accent-sunshine": {
+          DEFAULT: "hsl(var(--accent-sunshine))",
+          soft: "hsl(var(--accent-sunshine-soft))",
+        },
+        "accent-mint": {
+          DEFAULT: "hsl(var(--accent-mint))",
+          soft: "hsl(var(--accent-mint-soft))",
+        },
+        "accent-sky": {
+          DEFAULT: "hsl(var(--accent-sky))",
+          soft: "hsl(var(--accent-sky-soft))",
+        },
+        "accent-grape": {
+          DEFAULT: "hsl(var(--accent-grape))",
+          soft: "hsl(var(--accent-grape-soft))",
+        },
+        "accent-bubblegum": {
+          DEFAULT: "hsl(var(--accent-bubblegum))",
+          soft: "hsl(var(--accent-bubblegum-soft))",
+        },
       },
       borderRadius: {
         xl: "calc(var(--radius) + 6px)",
@@ -79,6 +103,10 @@ export default {
       },
       boxShadow: {
         soft: "0 12px 40px -18px hsl(var(--foreground) / 0.35)",
+        e1: "0 1px 2px hsl(230 40% 12% / .06)",
+        e2: "0 12px 32px -16px hsl(230 40% 12% / .28)",
+        e3: "0 24px 64px -24px hsl(230 40% 12% / .40)",
+        sticker: "0 6px 0 hsl(var(--secondary))",
       },
       keyframes: {
         "fade-in": {
@@ -90,10 +118,15 @@ export default {
           "70%": { transform: "scale(1.02)" },
           "100%": { transform: "scale(1)", opacity: "1" },
         },
+        "slide-in": {
+          from: { transform: "translateX(24px)", opacity: "0" },
+          to: { transform: "translateX(0)", opacity: "1" },
+        },
       },
       animation: {
-        "fade-in": "fade-in 200ms ease-out",
-        pop: "pop 220ms ease-out",
+        "fade-in": "fade-in 200ms cubic-bezier(.2,.8,.2,1)",
+        pop: "pop 220ms cubic-bezier(.2,.9,.3,1.2)",
+        "slide-in": "slide-in 240ms ease-out",
       },
     },
   },

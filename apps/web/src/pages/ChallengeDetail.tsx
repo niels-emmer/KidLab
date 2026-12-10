@@ -1,10 +1,11 @@
 import * as React from "react";
 import { Link, useParams } from "react-router-dom";
 import {
-  ArrowLeft,
   CheckCircle2,
+  ChevronRight,
+  Lightbulb,
   Loader2,
-  PartyPopper,
+  MoreHorizontal,
   RefreshCw,
   Sparkles,
   XCircle,
@@ -24,8 +25,12 @@ import { Markdown } from "@/components/Markdown";
 import { CodeEditor, type EditorFile } from "@/components/CodeEditor";
 import { SandboxPreview, type ConsoleEntry } from "@/components/SandboxPreview";
 import { EditorWorkspace, type WorkspacePane } from "@/components/EditorWorkspace";
+import { Byte } from "@/components/Byte";
+import { ReadAloud } from "@/components/ReadAloud";
+import { Breadcrumb } from "@/components/AppShell";
 import { ErrorState, LoadingState } from "@/components/States";
 import { tierBadgeTone, tierName } from "@/pages/Learn";
+import { stripLeadingHeading } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
 export function ChallengeDetailPage() {
@@ -73,11 +78,8 @@ export function ChallengeDetailPage() {
     void load();
   }, [load]);
 
-  // Debounce preview rebuilds so typing does not reload the iframe on every keystroke.
   React.useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setPreviewFiles(files);
-    }, 600);
+    const timer = window.setTimeout(() => setPreviewFiles(files), 600);
     return () => window.clearTimeout(timer);
   }, [files]);
 
@@ -101,12 +103,16 @@ export function ChallengeDetailPage() {
           variant: "success",
         });
       } else if (!response.passed) {
-        toast({ title: "Not quite yet", description: "Check the results and try again.", variant: "warning" });
+        toast({
+          title: "Not quite yet",
+          description: "Read the results, change one thing, and check again.",
+          variant: "warning",
+        });
       }
     } catch (err) {
       const message =
         err instanceof ApiError && err.status === 429
-          ? "You've used today's AI checks. Keep experimenting and try later."
+          ? "You've used today's checks. Keep experimenting and try later."
           : err instanceof Error
             ? err.message
             : "Could not check your code.";
@@ -129,82 +135,116 @@ export function ChallengeDetailPage() {
   const canReveal = revealed < hints.length;
 
   return (
-    <div className="flex min-h-[70vh] flex-col">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <Link
-            to="/challenges"
-            className="focus-ring inline-flex items-center gap-1.5 rounded-md text-sm font-semibold text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" />
-            All challenges
-          </Link>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-black tracking-tight sm:text-3xl">{challenge.title}</h1>
+    <div className="flex min-h-[70vh] flex-col pb-40 md:pb-0">
+      <Breadcrumb items={[{ label: "Play", to: "/challenges" }, { label: challenge.title }]} />
+
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant={tierBadgeTone(challenge.tier)}>{tierName(challenge.tier)}</Badge>
             {passed ? (
               <Badge variant="success">
-                <CheckCircle2 className="size-3.5" />
-                Complete
+                <CheckCircle2 className="size-4" />
+                Passed
               </Badge>
             ) : null}
           </div>
+          <h1 className="mt-2 text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">
+            {challenge.title}
+          </h1>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => void load()}>
-            <RefreshCw className="size-4" />
-            Reset code
-          </Button>
-          <Button onClick={() => void check()} disabled={checking}>
-            {checking ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
-            Check
+        <div className="flex shrink-0 items-center gap-2">
+          <details className="relative">
+            <summary
+              className="focus-ring flex size-12 cursor-pointer list-none items-center justify-center rounded-xl border-2 border-border bg-card text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden"
+              aria-label="More challenge actions"
+            >
+              <MoreHorizontal className="size-5" />
+            </summary>
+            <div className="absolute right-0 z-20 mt-1 w-52 rounded-2xl border border-border bg-card p-2 shadow-e3">
+              <button
+                type="button"
+                onClick={() => void load()}
+                className="focus-ring flex min-h-12 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-bold hover:bg-secondary"
+              >
+                <RefreshCw className="size-4" />
+                Reset code
+              </button>
+            </div>
+          </details>
+          <Button
+            className="hidden md:inline-flex"
+            size="lg"
+            onClick={() => void check()}
+            disabled={checking}
+          >
+            {checking ? <Loader2 className="size-5 animate-spin" /> : <CheckCircle2 className="size-5" />}
+            Check my code
           </Button>
         </div>
       </div>
 
       {passed ? (
-        <div className="mb-4 flex items-center gap-3 rounded-2xl border border-success/40 bg-success/10 p-4 animate-pop">
-          <span className="text-3xl">🎉</span>
-          <div>
-            <p className="font-bold text-success">You did it!</p>
-            <p className="text-sm text-muted-foreground">
-              Challenge complete. Try a harder one, or make this your own in the Studio.
+        <div className="mb-5 flex animate-pop flex-wrap items-center gap-4 rounded-3xl border-2 border-success/40 bg-success-soft p-4 sm:p-5">
+          <Byte state="cheer" className="size-20" />
+          <div className="min-w-0">
+            <p className="text-xl font-extrabold text-success">You did it!</p>
+            <p className="text-[15px] text-muted-foreground">
+              Every check passed. Try another challenge, or make this one your own in the Studio.
             </p>
           </div>
-          <PartyPopper className="ml-auto size-6 text-success" aria-hidden />
+          <div className="ml-auto flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link to="/challenges">
+                Try another
+                <ChevronRight className="size-5" />
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link to="/studio">Open Studio</Link>
+            </Button>
+          </div>
         </div>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
         <aside className="space-y-4">
-          <div className="rounded-xl border border-border bg-card p-4">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">
-              Your mission
-            </h2>
-            <div className="mt-2 max-h-56 overflow-y-auto pr-1 lg:max-h-none">
-              <Markdown>{challenge.instructionsMd}</Markdown>
+          <div className="rounded-3xl border-[3px] border-border bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))]">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-extrabold uppercase tracking-widest text-muted-foreground">
+                Your mission
+              </h2>
+              <ReadAloud compact text={`${challenge.title}. ${challenge.summary}`} label="Read the mission" />
+            </div>
+            <div className="mt-3 max-h-64 overflow-y-auto pr-1 lg:max-h-none">
+              <Markdown>{stripLeadingHeading(challenge.instructionsMd)}</Markdown>
             </div>
           </div>
 
           {result ? (
-            <div className="rounded-xl border border-border bg-card p-4">
-              <h2 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">
+            <div className="rounded-3xl border-[3px] border-border bg-card p-5">
+              <h2 className="text-sm font-extrabold uppercase tracking-widest text-muted-foreground">
                 Check results
               </h2>
-              <ul className="mt-3 space-y-2">
+              <ul className="mt-3 space-y-3">
                 {result.results.map((item) => (
-                  <li key={item.id} className="flex items-start gap-2 text-sm">
+                  <li key={item.id} className="flex items-start gap-2 text-[16px]">
                     {item.passed ? (
-                      <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
+                      <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" />
                     ) : (
-                      <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
+                      <XCircle className="mt-0.5 size-5 shrink-0 text-destructive" />
                     )}
                     <div className="min-w-0">
-                      <p className={cn("font-semibold", item.passed ? "text-foreground" : "text-destructive")}>
+                      <p
+                        className={cn(
+                          "font-bold",
+                          item.passed ? "text-foreground" : "text-destructive",
+                        )}
+                      >
                         {item.label}
                       </p>
                       {item.detail ? (
-                        <p className="text-xs text-muted-foreground">{item.detail}</p>
+                        <p className="text-sm text-muted-foreground">{item.detail}</p>
                       ) : null}
                     </div>
                   </li>
@@ -214,45 +254,49 @@ export function ChallengeDetailPage() {
           ) : null}
 
           {earnedHint ? (
-            <div className="rounded-xl border border-warning/40 bg-warning/10 p-4">
-              <div className="flex items-center gap-2 text-sm font-bold text-warning-foreground dark:text-warning">
+            <div className="rounded-3xl border-2 border-warning-fill/50 bg-accent-sunshine-soft p-5">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-warning">
                 <Sparkles className="size-4" />
                 Earned hint
               </div>
-              <p className="mt-1 text-sm text-foreground">{earnedHint}</p>
+              <p className="mt-1 text-[16px] text-foreground">{earnedHint}</p>
             </div>
           ) : null}
 
           {hints.length > 0 ? (
-            <div className="rounded-xl border border-border bg-card p-4">
-              <h2 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">
-                Hints
+            <div className="rounded-3xl border-[3px] border-border bg-card p-5">
+              <h2 className="text-sm font-extrabold uppercase tracking-widest text-muted-foreground">
+                Clues
               </h2>
-              {revealed === 0 ? (
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Stuck? Reveal one gentle hint at a time.
-                </p>
-              ) : (
-                <ol className="mt-2 space-y-2">
-                  {hints.slice(0, revealed).map((hint, index) => (
-                    <li key={index} className="rounded-lg bg-muted p-3 text-sm">
-                      <span className="mr-1 font-bold text-primary">{index + 1}.</span>
+              <p className="mt-1 text-sm text-muted-foreground">
+                One gentle clue at a time. Nothing is locked.
+              </p>
+              <div className="mt-3 min-h-[3.5rem] space-y-2">
+                {revealed === 0 ? (
+                  <p className="rounded-2xl bg-muted p-3 text-sm text-muted-foreground">
+                    Stuck? Tap the clue button below.
+                  </p>
+                ) : (
+                  hints.slice(0, revealed).map((hint, index) => (
+                    <p key={index} className="rounded-2xl bg-accent-sunshine-soft p-3 text-[15px]">
+                      <span className="mr-1 font-extrabold text-warning">{index + 1}.</span>
                       {hint}
-                    </li>
-                  ))}
-                </ol>
-              )}
+                    </p>
+                  ))
+                )}
+              </div>
               <Button
                 variant="outline"
                 className="mt-3 w-full"
                 onClick={() => setRevealed((value) => Math.min(value + 1, hints.length))}
                 disabled={!canReveal}
               >
+                <Lightbulb className="size-5" />
                 {canReveal
                   ? revealed === 0
-                    ? "Reveal a hint"
-                    : `Reveal hint ${revealed + 1} of ${hints.length}`
-                  : "All hints revealed"}
+                    ? "Need a clue (1 of " + hints.length + ")"
+                    : "Need another clue (" + (revealed + 1) + " of " + hints.length + ")"
+                  : "All clues shown"}
               </Button>
             </div>
           ) : null}
@@ -278,6 +322,13 @@ export function ChallengeDetailPage() {
             className="h-[68vh]"
           />
         </div>
+      </div>
+
+      <div className="fixed inset-x-0 bottom-[62px] z-30 border-t border-border bg-card/95 p-3 backdrop-blur md:hidden">
+        <Button className="w-full" size="lg" onClick={() => void check()} disabled={checking}>
+          {checking ? <Loader2 className="size-5 animate-spin" /> : <CheckCircle2 className="size-5" />}
+          Check my code
+        </Button>
       </div>
     </div>
   );

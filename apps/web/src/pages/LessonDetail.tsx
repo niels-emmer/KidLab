@@ -1,15 +1,19 @@
 import * as React from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, FlaskConical, Loader2, PlayCircle } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
+import { FlaskConical, Loader2, PlayCircle, Sparkles } from "lucide-react";
 import { api, type Lesson } from "@/lib/api";
 import { useProfile } from "@/contexts/ProfileProvider";
+import { markLessonOpened } from "@/lib/storage";
 import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Markdown } from "@/components/Markdown";
 import { Diagram } from "@/components/Diagram";
+import { ReadAloud } from "@/components/ReadAloud";
+import { Breadcrumb } from "@/components/AppShell";
 import { ErrorState, LoadingState } from "@/components/States";
 import { tierBadgeTone, tierName } from "@/pages/Learn";
+import { stripLeadingHeading } from "@/lib/utils";
 
 function youtubeId(rawUrl: string): string | null {
   try {
@@ -35,7 +39,7 @@ function VideoSection({ lesson }: { lesson: Lesson }) {
 
   if (lesson.videoPath && !failedPath) {
     return (
-      <div className="overflow-hidden rounded-xl border border-border bg-black">
+      <div className="overflow-hidden rounded-2xl border border-border bg-black">
         <video
           key={lesson.videoPath}
           controls
@@ -46,9 +50,6 @@ function VideoSection({ lesson }: { lesson: Lesson }) {
           <source src={lesson.videoPath} />
           Your browser cannot play this video.
         </video>
-        <p className="bg-card px-4 py-2 text-xs text-muted-foreground">
-          Local video from your home server: {lesson.videoPath}
-        </p>
       </div>
     );
   }
@@ -57,7 +58,7 @@ function VideoSection({ lesson }: { lesson: Lesson }) {
     const id = youtubeId(lesson.videoUrl);
     if (id) {
       return (
-        <div className="overflow-hidden rounded-xl border border-border bg-black">
+        <div className="overflow-hidden rounded-2xl border border-border bg-black">
           <iframe
             title={`Video for ${lesson.title}`}
             src={`https://www.youtube-nocookie.com/embed/${id}`}
@@ -66,14 +67,11 @@ function VideoSection({ lesson }: { lesson: Lesson }) {
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
           />
-          <p className="bg-card px-4 py-2 text-xs text-muted-foreground">
-            Privacy-enhanced YouTube embed (no cookies until you press play).
-          </p>
         </div>
       );
     }
     return (
-      <div className="overflow-hidden rounded-xl border border-border bg-black">
+      <div className="overflow-hidden rounded-2xl border border-border bg-black">
         <iframe
           title={`Video for ${lesson.title}`}
           src={lesson.videoUrl}
@@ -103,7 +101,9 @@ export function LessonDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      setLesson(await api.getLesson(slug));
+      const data = await api.getLesson(slug);
+      setLesson(data);
+      markLessonOpened(data.slug);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load this lesson.");
     } finally {
@@ -155,55 +155,65 @@ export function LessonDetailPage() {
   if (!lesson) return null;
 
   const hasVideo = Boolean(lesson.videoPath || lesson.videoUrl);
+  const readText = `${lesson.title}. ${lesson.summary}`;
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <Link
-        to="/learn"
-        className="focus-ring inline-flex items-center gap-1.5 rounded-md text-sm font-semibold text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        All lessons
-      </Link>
+    <div className="mx-auto max-w-5xl pb-40 md:pb-0">
+      <Breadcrumb items={[{ label: "Learn", to: "/learn" }, { label: lesson.title }]} />
 
-      <header className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={tierBadgeTone(lesson.tier)}>{tierName(lesson.tier)}</Badge>
             {hasVideo ? (
-              <Badge variant="secondary">
-                <PlayCircle className="size-3.5" />
+              <Badge variant="sky">
+                <PlayCircle className="size-4" />
                 Video
               </Badge>
             ) : null}
           </div>
-          <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">{lesson.title}</h1>
-          <p className="mt-2 max-w-2xl text-muted-foreground">{lesson.summary}</p>
+          <h1 className="mt-3 text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">
+            {lesson.title}
+          </h1>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <p className="max-w-2xl text-[19px] text-muted-foreground">{lesson.summary}</p>
+            <ReadAloud text={readText} />
+          </div>
         </div>
         <Button
           size="lg"
           onClick={() => void tryThisNow()}
           disabled={creating}
-          className="shrink-0"
+          className="hidden shrink-0 sm:inline-flex"
         >
-          {creating ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <FlaskConical className="size-4" />
-          )}
+          {creating ? <Loader2 className="size-5 animate-spin" /> : <FlaskConical className="size-5" />}
           Try This Now
         </Button>
       </header>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1.5fr_1fr]">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <article className="min-w-0">
-          <Markdown>{lesson.contentMd}</Markdown>
+          <Markdown>{stripLeadingHeading(lesson.contentMd)}</Markdown>
         </article>
 
-        <aside className="space-y-6">
+        <aside className="space-y-5">
+          <section className="rounded-3xl border-[3px] border-border bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))]">
+            <h2 className="flex items-center gap-2 text-xl font-extrabold">
+              <Sparkles className="size-5 text-[hsl(var(--accent-grape))]" />
+              What you'll build
+            </h2>
+            <p className="mt-2 text-[17px] font-bold">{lesson.starter?.title || lesson.title}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              A real project with HTML, CSS and JavaScript — ready for you to change.
+            </p>
+            <p className="mt-3 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
+              Use <strong className="text-foreground">Try This Now</strong> at the top to make it yours.
+            </p>
+          </section>
+
           {hasVideo ? (
             <section aria-label="Lesson video">
-              <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-muted-foreground">
+              <h2 className="mb-2 text-sm font-extrabold uppercase tracking-widest text-muted-foreground">
                 Watch
               </h2>
               <VideoSection lesson={lesson} />
@@ -212,24 +222,21 @@ export function LessonDetailPage() {
 
           {lesson.diagram ? (
             <section aria-label="Lesson diagram">
-              <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-muted-foreground">
+              <h2 className="mb-2 text-sm font-extrabold uppercase tracking-widest text-muted-foreground">
                 How it works
               </h2>
               <Diagram diagram={lesson.diagram} />
             </section>
           ) : null}
-
-          <section className="rounded-xl border border-primary/30 bg-primary/5 p-5">
-            <h2 className="text-base font-bold">Ready to build?</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Start from this lesson's code in the Studio, then make it your own.
-            </p>
-            <Button className="mt-3 w-full" onClick={() => void tryThisNow()} disabled={creating}>
-              {creating ? <Loader2 className="size-4 animate-spin" /> : <FlaskConical className="size-4" />}
-              Try This Now
-            </Button>
-          </section>
         </aside>
+      </div>
+
+      {/* Sticky Explorer-friendly action on small screens */}
+      <div className="fixed inset-x-0 bottom-[62px] z-30 border-t border-border bg-card/95 p-3 backdrop-blur md:hidden">
+        <Button className="w-full" size="lg" onClick={() => void tryThisNow()} disabled={creating}>
+          {creating ? <Loader2 className="size-5 animate-spin" /> : <FlaskConical className="size-5" />}
+          Try This Now
+        </Button>
       </div>
     </div>
   );

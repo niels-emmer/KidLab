@@ -30,9 +30,9 @@ function OptionRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <p className="text-base font-bold">{title}</p>
-      <p className="mb-3 text-sm text-muted-foreground">{hint}</p>
+    <div className="rounded-2xl border-2 border-border bg-card p-5">
+      <p className="text-lg font-extrabold">{title}</p>
+      <p className="mb-3 text-[15px] text-muted-foreground">{hint}</p>
       {children}
     </div>
   );
@@ -63,20 +63,19 @@ export function ExplorerBuilder({ files, onChange }: ExplorerBuilderProps) {
         <div className="flex items-center gap-2">
           <Sparkles className="size-5 text-primary" />
           <div>
-            <p className="font-bold">Guided builder</p>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-xl font-extrabold">Make it your own</p>
+            <p className="text-[15px] text-muted-foreground">
               Change a setting and the code updates for you.
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => apply(defaultExplorerOptions)}>
+          <Button variant="outline" onClick={() => apply(defaultExplorerOptions)}>
             <RotateCcw className="size-4" />
             Start over
           </Button>
           <Button
             variant={showCode ? "default" : "outline"}
-            size="sm"
             onClick={() => setShowCode((value) => !value)}
             aria-pressed={showCode}
           >
@@ -96,14 +95,14 @@ export function ExplorerBuilder({ files, onChange }: ExplorerBuilderProps) {
                 onClick={() => apply({ ...options, background: bg.value })}
                 aria-pressed={options.background === bg.value}
                 className={cn(
-                  "focus-ring touch-target flex items-center gap-2 rounded-xl border-2 px-3 py-2 text-sm font-semibold",
+                  "focus-ring flex min-h-14 items-center gap-2 rounded-2xl border-2 px-4 py-2 text-[15px] font-bold",
                   options.background === bg.value
                     ? "border-primary bg-primary/10"
                     : "border-border hover:border-primary/40",
                 )}
               >
                 <span
-                  className="size-6 rounded-md border border-black/20"
+                  className="size-8 rounded-lg border border-black/20"
                   style={{ backgroundColor: bg.value }}
                   aria-hidden
                 />
@@ -122,7 +121,7 @@ export function ExplorerBuilder({ files, onChange }: ExplorerBuilderProps) {
                 onClick={() => apply({ ...options, character: emoji })}
                 aria-pressed={options.character === emoji}
                 className={cn(
-                  "focus-ring touch-target flex size-12 items-center justify-center rounded-xl border-2 text-2xl",
+                  "focus-ring flex size-16 items-center justify-center rounded-2xl border-2 text-3xl",
                   options.character === emoji
                     ? "border-primary bg-primary/10"
                     : "border-border hover:border-primary/40",
@@ -180,42 +179,36 @@ export function ExplorerBuilder({ files, onChange }: ExplorerBuilderProps) {
 
         <OptionRow title="Game rules" hint="Turn parts of the game on or off.">
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2">
-              <Label htmlFor="rule-jump" className="text-sm">
-                Jumping
-              </Label>
+            <label htmlFor="rule-jump" className="flex min-h-16 cursor-pointer items-center justify-between gap-3 rounded-2xl bg-muted px-4">
+              <span className="text-[17px] font-bold">Jumping</span>
               <Switch
                 id="rule-jump"
                 checked={options.rules.jump}
                 onCheckedChange={(value) => updateRules("jump", value)}
               />
-            </div>
-            <div className="flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2">
-              <Label htmlFor="rule-coins" className="text-sm">
-                Collect coins
-              </Label>
+            </label>
+            <label htmlFor="rule-coins" className="flex min-h-16 cursor-pointer items-center justify-between gap-3 rounded-2xl bg-muted px-4">
+              <span className="text-[17px] font-bold">Collect coins</span>
               <Switch
                 id="rule-coins"
                 checked={options.rules.coins}
                 onCheckedChange={(value) => updateRules("coins", value)}
               />
-            </div>
-            <div className="flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2">
-              <Label htmlFor="rule-walls" className="text-sm">
-                Bounce off walls
-              </Label>
+            </label>
+            <label htmlFor="rule-walls" className="flex min-h-16 cursor-pointer items-center justify-between gap-3 rounded-2xl bg-muted px-4">
+              <span className="text-[17px] font-bold">Bounce off walls</span>
               <Switch
                 id="rule-walls"
                 checked={options.rules.walls}
                 onCheckedChange={(value) => updateRules("walls", value)}
               />
-            </div>
+            </label>
           </div>
         </OptionRow>
 
         {showCode ? (
-          <div className="overflow-hidden rounded-xl border border-border">
-            <div className="border-b border-border bg-muted px-3 py-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+          <div className="overflow-hidden rounded-2xl border-2 border-border">
+            <div className="border-b border-border bg-muted px-4 py-3 text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
               Your generated code (read only)
             </div>
             <div className="h-64">

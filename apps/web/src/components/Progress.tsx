@@ -17,12 +17,12 @@ export function Progress({
       aria-valuemax={100}
       aria-valuenow={clamped}
       aria-label={ariaLabel}
-      className={cn("h-2.5 w-full overflow-hidden rounded-full bg-muted", className)}
+      className={cn("h-3 w-full overflow-hidden rounded-full bg-muted", className)}
     >
       <div
         className={cn(
           "h-full rounded-full transition-[width] duration-300",
-          clamped >= 100 ? "bg-destructive" : clamped >= 75 ? "bg-warning" : "bg-primary",
+          clamped >= 100 ? "bg-[hsl(var(--warning-fill))]" : "bg-primary",
         )}
         style={{ width: `${clamped}%` }}
       />

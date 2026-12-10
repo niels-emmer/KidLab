@@ -35,7 +35,7 @@ interface ProfileForm {
   dailyAiLimit: string;
 }
 
-const EMPTY_FORM: ProfileForm = { name: "", avatar: "🦊", tier: "explorer", dailyAiLimit: "20" };
+const EMPTY_FORM: ProfileForm = { name: "", avatar: "🦊", tier: "explorer", dailyAiLimit: "50" };
 
 export function ProfilesTab() {
   const { toast } = useToast();
@@ -140,11 +140,11 @@ export function ProfilesTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-[15px] text-muted-foreground">
           Add a learner, choose their tier, and set a daily AI help limit.
         </p>
-        <Button onClick={openCreate}>
+        <Button onClick={openCreate} className="w-full sm:w-auto">
           <Plus className="size-4" />
           Add profile
         </Button>
@@ -157,34 +157,36 @@ export function ProfilesTab() {
       ) : profiles.length === 0 ? (
         <EmptyState title="No profiles yet" message="Add the first learner to get started." />
       ) : (
-        <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+        <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
           {profiles.map((profile) => (
-            <li key={profile.id} className="flex flex-wrap items-center gap-3 p-4">
-              <span className="flex size-12 items-center justify-center rounded-full bg-secondary text-2xl">
+            <li key={profile.id} className="flex items-center gap-3 p-4">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-2xl">
                 {profile.avatar}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="font-bold">{profile.name}</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs leading-snug text-muted-foreground">
                   {profile.aiUsedToday} of {profile.dailyAiLimit} AI helps used today
                 </p>
               </div>
-              <Badge variant={profile.tier === "explorer" ? "accent" : "default"}>
-                {tierLabel(profile.tier)}
-              </Badge>
-              <div className="flex items-center gap-1">
-                <Button variant="ghost" size="icon" aria-label={`Edit ${profile.name}`} onClick={() => openEdit(profile)}>
-                  <Pencil className="size-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Delete ${profile.name}`}
-                  className="text-muted-foreground hover:text-destructive"
-                  onClick={() => setDeleteTarget(profile)}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <Badge variant={profile.tier === "explorer" ? "accent" : "default"}>
+                  {tierLabel(profile.tier)}
+                </Badge>
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="icon" aria-label={`Edit ${profile.name}`} onClick={() => openEdit(profile)}>
+                    <Pencil className="size-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Delete ${profile.name}`}
+                    className="text-muted-foreground hover:text-destructive"
+                    onClick={() => setDeleteTarget(profile)}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
               </div>
             </li>
           ))}

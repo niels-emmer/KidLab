@@ -7,6 +7,7 @@ import { css } from "@codemirror/lang-css";
 import { javascript } from "@codemirror/lang-javascript";
 import { linter, type Diagnostic } from "@codemirror/lint";
 import { oneDark } from "@codemirror/theme-one-dark";
+import { useTheme } from "@/contexts/ThemeProvider";
 import { cn } from "@/lib/utils";
 import type { ProjectFiles } from "@/lib/api";
 
@@ -65,10 +66,24 @@ function jsDiagnostics(view: EditorView): Diagnostic[] {
 }
 
 const editorTheme = EditorView.theme({
-  "&": { height: "100%", fontSize: "13.5px" },
-  ".cm-scroller": { overflow: "auto" },
-  ".cm-content": { padding: "10px 0" },
-  ".cm-gutters": { borderRight: "1px solid rgba(255,255,255,0.08)" },
+  "&": {
+    height: "100%",
+    fontSize: "16px",
+    backgroundColor: "hsl(var(--card))",
+    color: "hsl(var(--foreground))",
+  },
+  ".cm-scroller": { overflow: "auto", fontFamily: "inherit" },
+  ".cm-content": { padding: "12px 0" },
+  ".cm-gutters": {
+    backgroundColor: "hsl(var(--muted))",
+    color: "hsl(var(--muted-foreground))",
+    borderRight: "1px solid hsl(var(--border))",
+  },
+  ".cm-activeLine": { backgroundColor: "hsl(var(--muted) / .55)" },
+  ".cm-activeLineGutter": { backgroundColor: "hsl(var(--muted))" },
+  ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
+    backgroundColor: "hsl(var(--accent-coral) / .18)",
+  },
 });
 
 interface CodeEditorProps {
@@ -90,6 +105,7 @@ export function CodeEditor({
   className,
   showTabs = true,
 }: CodeEditorProps) {
+  const { resolved } = useTheme();
   const hostRef = React.useRef<HTMLDivElement>(null);
   const viewRef = React.useRef<EditorView | null>(null);
   const filesRef = React.useRef(files);
@@ -107,13 +123,15 @@ export function CodeEditor({
       basicSetup,
       editorTheme,
       languageFor(active),
-      oneDark,
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {
           onChangeRef.current(activeRef.current, update.state.doc.toString());
         }
       }),
     ];
+    if (resolved === "dark") {
+      extensions.push(oneDark);
+    }
     if (active === "js") {
       extensions.push(linter(jsDiagnostics, { delay: 500 }));
     }
@@ -131,7 +149,7 @@ export function CodeEditor({
       view.destroy();
       viewRef.current = null;
     };
-  }, [active, readOnly]);
+  }, [active, readOnly, resolved]);
 
   // Keep the document in sync when code changes from outside (explorer, restore, templates).
   React.useEffect(() => {
@@ -151,7 +169,7 @@ export function CodeEditor({
         <div
           role="tablist"
           aria-label="Code files"
-          className="flex shrink-0 items-center gap-1 border-b border-border bg-slate-900 px-2 py-1.5"
+          className="flex shrink-0 items-center gap-1 border-b border-border bg-card px-2 py-1"
         >
           {FILES.map((file) => (
             <button
@@ -161,17 +179,17 @@ export function CodeEditor({
               aria-selected={active === file}
               onClick={() => onActiveChange?.(file)}
               className={cn(
-                "focus-ring rounded-md px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors",
+                "focus-ring min-h-12 rounded-lg px-4 text-[13px] font-extrabold uppercase tracking-wide transition-colors",
                 active === file
-                  ? "bg-white/15 text-white"
-                  : "text-slate-400 hover:bg-white/10 hover:text-slate-200",
+                  ? "bg-secondary text-secondary-foreground shadow-[0_-2px_0_hsl(var(--accent-coral))_inset]"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
               {FILE_LABELS[file]}
             </button>
           ))}
           {readOnly ? (
-            <span className="ml-auto pr-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <span className="ml-auto pr-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">
               Read only
             </span>
           ) : null}

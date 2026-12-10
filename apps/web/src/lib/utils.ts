@@ -5,6 +5,14 @@ export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }
 
+/**
+ * Lesson and challenge bodies repeat their own `# Title`. The page already
+ * renders the title as its only h1, so drop the leading heading from the body.
+ */
+export function stripLeadingHeading(markdown: string): string {
+  return markdown.replace(/^\s*#\s+[^\n]*(?:\n+|$)/, "");
+}
+
 export function formatRelative(iso: string): string {
   const then = new Date(iso).getTime();
   if (!Number.isFinite(then)) return "just now";

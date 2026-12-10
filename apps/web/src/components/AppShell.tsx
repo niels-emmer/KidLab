@@ -1,109 +1,108 @@
-import type * as React from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { BookOpen, FlaskConical, Home, LogOut, Shield, Swords } from "lucide-react";
+import * as React from "react";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import {
+  ArrowLeft,
+  BookOpen,
+  ChevronRight,
+  FlaskConical,
+  FolderOpen,
+  Home,
+  LogOut,
+  Shield,
+  Sparkles,
+  Swords,
+  Wand2,
+} from "lucide-react";
 import { ThemeToggle } from "@/contexts/ThemeProvider";
 import { tierLabel, useProfile } from "@/contexts/ProfileProvider";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
-  { to: "/home", label: "Home", icon: Home },
-  { to: "/learn", label: "Learn", icon: BookOpen },
-  { to: "/challenges", label: "Challenges", icon: Swords },
-  { to: "/studio", label: "Studio", icon: FlaskConical },
-];
+  { to: "/learn", label: "Learn", icon: BookOpen, accent: "sky" },
+  { to: "/challenges", label: "Play", icon: Swords, accent: "bubblegum" },
+  { to: "/studio", label: "Make", icon: Wand2, accent: "grape" },
+] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { profile, clearProfile } = useProfile();
   const navigate = useNavigate();
+  const [stuffOpen, setStuffOpen] = React.useState(false);
+
+  function switchProfile() {
+    clearProfile();
+    setStuffOpen(false);
+    navigate("/");
+  }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-        <div className="container flex flex-wrap items-center gap-3 py-3">
+    <div className="sunny-shell flex min-h-screen flex-col">
+      <a
+        href="#main"
+        className="focus-ring sr-only z-50 rounded-xl bg-card px-4 py-3 font-bold focus:not-sr-only focus:absolute focus:left-4 focus:top-4"
+      >
+        Skip to content
+      </a>
+
+      <header className="sticky top-0 z-30 border-b border-border/80 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <div className="container flex items-center gap-3 py-3">
           <NavLink
             to={profile ? "/home" : "/"}
-            className="focus-ring flex items-center gap-2 rounded-lg text-lg font-black tracking-tight"
+            className="focus-ring flex items-center gap-2 rounded-xl text-lg font-extrabold tracking-tight"
           >
-            <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <span className="flex size-11 items-center justify-center rounded-2xl bg-accent-coral text-2xl shadow-[0_3px_0_hsl(var(--primary-strong))]">
               🧪
             </span>
             KidLab
           </NavLink>
 
-          <nav
-            aria-label="Main"
-            className="order-3 flex w-full items-center gap-1 overflow-x-auto sm:order-none sm:w-auto"
-          >
+          <nav aria-label="Main" className="ml-2 hidden items-center gap-1 md:flex">
             {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
                   cn(
-                    "focus-ring flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition-colors",
+                    "focus-ring flex min-h-12 items-center gap-2 whitespace-nowrap rounded-xl px-4 text-[16px] font-bold transition-colors",
                     isActive
-                      ? "bg-primary/12 text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                      ? "bg-card text-foreground shadow-e1"
+                      : "text-muted-foreground hover:bg-card hover:text-foreground",
                   )
                 }
               >
-                <item.icon className="size-4" />
+                <item.icon className="size-5" />
                 {item.label}
               </NavLink>
             ))}
-            <NavLink
-              to="/parent"
-              className={({ isActive }) =>
-                cn(
-                  "focus-ring flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition-colors",
-                  isActive
-                    ? "bg-primary/12 text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )
-              }
-            >
-              <Shield className="size-4" />
-              Parent
-            </NavLink>
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
-            <ThemeToggle />
+            <ThemeToggle className="hidden md:inline-flex" />
             {profile ? (
-              <div className="flex items-center gap-2 rounded-full border border-border bg-card py-1 pl-1 pr-2">
+              <button
+                type="button"
+                onClick={() => setStuffOpen(true)}
+                aria-haspopup="dialog"
+                className="focus-ring flex min-h-12 items-center gap-2 rounded-full border-2 border-border bg-card py-1 pl-1 pr-3 text-left transition-colors hover:border-accent-coral/50"
+              >
                 <span
-                  className="flex size-9 items-center justify-center rounded-full bg-secondary text-lg"
+                  className="flex size-9 items-center justify-center rounded-full bg-accent-grape-soft text-lg"
                   aria-hidden
                 >
                   {profile.avatar}
                 </span>
-                <div className="hidden leading-tight sm:block">
-                  <p className="max-w-[9rem] truncate text-sm font-bold">{profile.name}</p>
-                  <p className="text-[11px] font-semibold text-muted-foreground">
-                    {tierLabel(profile.tier)}
-                  </p>
-                </div>
-                <Badge variant={profile.tier === "explorer" ? "accent" : "default"} className="hidden md:inline-flex">
-                  {tierLabel(profile.tier)}
-                </Badge>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-9 rounded-full"
-                  aria-label="Switch profile"
-                  title="Switch profile"
-                  onClick={() => {
-                    clearProfile();
-                    navigate("/");
-                  }}
-                >
-                  <LogOut className="size-4" />
-                </Button>
-              </div>
+                <span className="hidden text-sm font-extrabold sm:block">{profile.name}</span>
+                <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                <span className="sr-only">Open my stuff</span>
+              </button>
             ) : (
-              <Button variant="outline" size="sm" onClick={() => navigate("/")}>
+              <Button variant="outline" onClick={() => navigate("/")}>
                 Choose profile
               </Button>
             )}
@@ -111,17 +110,156 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="flex-1">
-        <div className="container py-6 sm:py-8">{children}</div>
+      <main id="main" className="flex-1 pb-24 md:pb-0">
+        <div className="container py-6 sm:py-9">{children}</div>
       </main>
 
-      <footer className="border-t border-border py-5">
-        <div className="container flex flex-col items-center justify-between gap-2 text-xs text-muted-foreground sm:flex-row">
-          <p>KidLab runs on your family's home server. Nothing leaves the house.</p>
-          <p>Made for curious minds.</p>
+      <footer className="mt-auto border-t border-border/80 pb-24 pt-6 md:pb-6">
+        <div className="container flex flex-col items-center justify-between gap-2 text-sm text-muted-foreground sm:flex-row">
+          <p className="font-semibold">Your work stays on this home computer.</p>
+          <p>Made for curious minds 🌱</p>
         </div>
       </footer>
+
+      {/* Mobile bottom destinations */}
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur md:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <div className="grid grid-cols-3">
+          {NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) =>
+                cn(
+                  "focus-ring flex min-h-[62px] flex-col items-center justify-center gap-0.5 text-[12px] font-bold transition-colors",
+                  isActive
+                    ? "bg-accent-coral-soft text-[hsl(var(--primary-strong))]"
+                    : "text-muted-foreground hover:bg-secondary",
+                )
+              }
+            >
+              <item.icon className="size-6" />
+              {item.label}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
+
+      <Dialog open={stuffOpen} onOpenChange={setStuffOpen}>
+        <DialogContent className="left-auto right-0 top-0 flex h-[100dvh] max-h-[100dvh] w-full max-w-sm translate-x-0 translate-y-0 flex-col gap-0 rounded-none rounded-l-3xl p-0 sm:max-w-sm">
+          <div className="shrink-0 border-b border-border p-5 pr-16">
+            <DialogTitle className="flex items-center gap-3">
+              <span className="flex size-12 items-center justify-center rounded-full bg-accent-grape-soft text-2xl">
+                {profile?.avatar ?? "🧪"}
+              </span>
+              <span>
+                {profile?.name ?? "My stuff"}
+                {profile ? (
+                  <span className="mt-0.5 block text-sm font-semibold text-muted-foreground">
+                    {tierLabel(profile.tier)}
+                  </span>
+                ) : null}
+              </span>
+            </DialogTitle>
+            <DialogDescription className="mt-2">
+              Your projects, your progress, and the grown-ups door.
+            </DialogDescription>
+          </div>
+
+          <div className="scrollbar-thin flex-1 overflow-y-auto p-3">
+            <ul className="space-y-1">
+              <SheetLink to="/home" icon={<Home className="size-5" />} onNavigate={() => setStuffOpen(false)}>
+                Home
+              </SheetLink>
+              <SheetLink
+                to="/studio"
+                icon={<FolderOpen className="size-5" />}
+                onNavigate={() => setStuffOpen(false)}
+              >
+                My projects
+              </SheetLink>
+              <SheetLink
+                to="/learn"
+                icon={<Sparkles className="size-5" />}
+                onNavigate={() => setStuffOpen(false)}
+              >
+                My lessons
+              </SheetLink>
+            </ul>
+
+            <div className="my-3 h-px bg-border" />
+
+            <div className="px-3 py-2">
+              <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Theme</p>
+              <ThemeToggle className="mt-2 flex w-full justify-between" />
+            </div>
+
+            <div className="my-3 h-px bg-border" />
+
+            <ul className="space-y-1">
+              <SheetLink
+                to="/parent"
+                icon={<Shield className="size-5" />}
+                onNavigate={() => setStuffOpen(false)}
+              >
+                Grown-ups
+              </SheetLink>
+            </ul>
+
+            {profile ? (
+              <div className="mt-4 px-1">
+                <button
+                  type="button"
+                  onClick={switchProfile}
+                  className="focus-ring flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[16px] font-bold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  <LogOut className="size-5" />
+                  Switch profile
+                </button>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="shrink-0 border-t border-border p-4">
+            <p className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+              <FlaskConical className="size-4" />
+              Local only. No ads, no tracking.
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+function SheetLink({
+  to,
+  icon,
+  children,
+  onNavigate,
+}: {
+  to: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+  onNavigate: () => void;
+}) {
+  return (
+    <li>
+      <Link
+        to={to}
+        onClick={onNavigate}
+        className="focus-ring flex min-h-[64px] items-center gap-3 rounded-xl px-3 text-[17px] font-bold transition-colors hover:bg-secondary"
+      >
+        <span className="flex size-11 items-center justify-center rounded-xl bg-secondary text-primary">
+          {icon}
+        </span>
+        {children}
+        <ChevronRight className="ml-auto size-5 text-muted-foreground" />
+      </Link>
+    </li>
   );
 }
 
@@ -145,17 +283,58 @@ export function PageHeading({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {eyebrow ? (
-          <p className="text-xs font-bold uppercase tracking-widest text-primary">{eyebrow}</p>
+          <p className="inline-flex items-center gap-2 rounded-full border-2 border-accent-sunshine/50 bg-accent-sunshine-soft px-3 py-1 text-xs font-extrabold uppercase tracking-[0.12em] text-warning">
+            {eyebrow}
+          </p>
         ) : null}
-        <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">{title}</h1>
+        <h1 className="mt-3 text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">
+          {title}
+        </h1>
         {description ? (
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>
+          <p className="mt-2 max-w-2xl text-[18px] text-muted-foreground">{description}</p>
         ) : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
+  );
+}
+
+export function Breadcrumb({
+  items,
+}: {
+  items: { label: string; to?: string }[];
+}) {
+  return (
+    <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1 text-[15px] font-bold">
+      {items.map((item, index) => {
+        const last = index === items.length - 1;
+        return (
+          <React.Fragment key={`${item.label}-${index}`}>
+            {item.to && !last ? (
+              <Link
+                to={item.to}
+                className="focus-ring flex min-h-12 items-center gap-1.5 rounded-lg px-2 text-muted-foreground hover:bg-card hover:text-foreground"
+              >
+                {index === 0 ? <ArrowLeft className="size-4" /> : null}
+                {item.label}
+              </Link>
+            ) : (
+              <span
+                aria-current={last ? "page" : undefined}
+                className={cn("px-2", last ? "text-foreground" : "text-muted-foreground")}
+              >
+                {item.label}
+              </span>
+            )}
+            {!last ? (
+              <ChevronRight className="size-4 text-muted-foreground/60" aria-hidden />
+            ) : null}
+          </React.Fragment>
+        );
+      })}
+    </nav>
   );
 }

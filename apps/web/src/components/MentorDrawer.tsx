@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Bot, HelpCircle, Lightbulb, Loader2, MessageCircleQuestion, Sparkles } from "lucide-react";
+import { HelpCircle, Lightbulb, Loader2, MessageCircleQuestion, Sparkles } from "lucide-react";
+import { Byte } from "@/components/Byte";
 import {
   api,
   ApiError,
@@ -74,13 +75,13 @@ export function MentorDrawer({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="left-auto right-0 top-0 flex h-[100dvh] max-h-[100dvh] w-full max-w-md translate-x-0 translate-y-0 flex-col gap-0 rounded-none rounded-l-2xl p-0 sm:max-w-md">
-        <div className="shrink-0 border-b border-border p-5 pr-12">
-          <DialogTitle className="flex items-center gap-2">
-            <Bot className="size-5 text-primary" />
-            AI Mentor
+        <div className="shrink-0 border-b border-border p-5 pr-16">
+          <DialogTitle className="flex items-center gap-3">
+            <Byte className="size-12" />
+            Ask Byte
           </DialogTitle>
           <DialogDescription>
-            Stuck? Ask for a nudge. Your code stays on the home server.
+            Stuck? Ask for a nudge, not the answer. Your code stays on this home computer.
           </DialogDescription>
         </div>
 
@@ -93,13 +94,13 @@ export function MentorDrawer({
                 onClick={() => void ask(chip.mode)}
                 disabled={loading !== null}
                 className={cn(
-                  "focus-ring flex w-full items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-left text-sm font-semibold transition-colors",
-                  "hover:border-primary/50 hover:bg-primary/5 disabled:opacity-60",
+                  "focus-ring flex min-h-16 w-full items-center gap-3 rounded-2xl border-2 border-border bg-card px-4 py-3 text-left text-[17px] font-bold transition-colors",
+                  "hover:border-accent-coral/50 hover:bg-accent-coral-soft disabled:opacity-60",
                 )}
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
                   {loading === chip.mode ? (
-                    <Loader2 className="size-5 animate-spin" />
+                    <Loader2 className="size-6 animate-spin" />
                   ) : (
                     chip.icon
                   )}
@@ -125,7 +126,7 @@ export function MentorDrawer({
                   {response.usage.remaining} of {response.usage.limit} left today
                 </span>
               </div>
-              <div className="rounded-xl border border-border bg-card p-4">
+              <div className="rounded-2xl border-2 border-border bg-card p-4 text-[17px]">
                 <Markdown>{response.reply}</Markdown>
               </div>
             </div>
