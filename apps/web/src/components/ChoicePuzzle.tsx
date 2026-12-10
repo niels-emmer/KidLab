@@ -58,11 +58,11 @@ export function ChoicePuzzleView({ slug, puzzle, checkSignal, onResult }: Choice
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto p-1">
-      <div className="rounded-xl border border-border bg-card p-4">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">Look carefully</h2>
-        <p className="mt-2 text-base font-semibold text-foreground">{puzzle.prompt}</p>
+      <div className="rounded-3xl border-[3px] border-border bg-card p-5">
+        <h2 className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground">Look carefully</h2>
+        <p className="mt-2 text-[18px] font-bold text-foreground">{puzzle.prompt}</p>
         {puzzle.code ? (
-          <pre className="mt-3 overflow-x-auto rounded-lg border border-border bg-muted p-3 text-xs leading-relaxed">
+          <pre className="mt-3 overflow-x-auto rounded-2xl border border-border bg-muted p-4 font-mono text-[15px] leading-relaxed">
             <code>{puzzle.code}</code>
           </pre>
         ) : null}
@@ -79,16 +79,16 @@ export function ChoicePuzzleView({ slug, puzzle, checkSignal, onResult }: Choice
               aria-checked={selected}
               onClick={() => pick(option.id)}
               className={cn(
-                "focus-ring flex items-start gap-3 rounded-xl border p-3 text-left text-sm transition-colors",
+                "focus-ring flex min-h-16 items-start gap-3 rounded-2xl border-2 p-4 text-left text-[17px] transition-colors",
                 selected
-                  ? "border-primary bg-primary/10"
-                  : "border-border bg-card hover:border-primary/40 hover:bg-muted",
+                  ? "border-accent-coral bg-accent-coral-soft"
+                  : "border-border bg-card hover:border-accent-coral/40 hover:bg-secondary",
               )}
             >
               <span
                 className={cn(
-                  "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border text-[11px] font-bold",
-                  selected ? "border-primary bg-primary text-primary-foreground" : "border-border",
+                  "mt-0.5 grid size-8 shrink-0 place-items-center rounded-full border-2 text-sm font-extrabold",
+                  selected ? "border-accent-coral bg-accent-coral text-[#1B1206]" : "border-border",
                 )}
               >
                 {option.id}
@@ -110,11 +110,11 @@ export function ChoicePuzzleView({ slug, puzzle, checkSignal, onResult }: Choice
       {answered ? (
         <div
           className={cn(
-            "rounded-xl border p-4",
-            result.passed ? "border-success/40 bg-success/10" : "border-destructive/40 bg-destructive/5",
+            "rounded-3xl border-2 p-5",
+            result.passed ? "border-success/40 bg-success-soft" : "border-warning-fill/50 bg-accent-sunshine-soft",
           )}
         >
-          <div className="flex items-center gap-2 text-sm font-bold">
+          <div className="flex items-center gap-2 text-[17px] font-extrabold">
             {result.passed ? (
               <>
                 <CheckCircle2 className="size-4 text-success" />
@@ -122,13 +122,13 @@ export function ChoicePuzzleView({ slug, puzzle, checkSignal, onResult }: Choice
               </>
             ) : (
               <>
-                <XCircle className="size-4 text-destructive" />
-                <span className="text-destructive">Not this one.</span>
+                <XCircle className="size-5 text-warning" />
+                <span className="text-warning">Not this one.</span>
               </>
             )}
           </div>
-          <div className="mt-2 flex items-start gap-2 text-sm text-foreground">
-            <Lightbulb className="mt-0.5 size-4 shrink-0 text-warning" />
+          <div className="mt-2 flex items-start gap-2 text-[16px] text-foreground">
+            <Lightbulb className="mt-0.5 size-5 shrink-0 text-warning" />
             <p>{result.explain ?? puzzle.explain}</p>
           </div>
         </div>

@@ -51,6 +51,7 @@ export const projectVersionSchema = z.object({
 
 export const lessonBodySchema = z.object({
   slug: z.string().min(1).max(120),
+  kind: z.enum(['code', 'unplugged']).optional(),
   title: z.string().min(1).max(160),
   summary: z.string().max(400).optional().default(''),
   tier: lessonTierSchema.optional().default('both'),

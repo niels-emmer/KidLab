@@ -90,8 +90,8 @@ export function ThemeToggle({ className }: { className?: string }) {
           className={cn(
             "focus-ring touch-target flex items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors",
             preference === option.value
-              ? "bg-primary text-primary-foreground"
-              : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              ? "bg-secondary text-secondary-foreground shadow-e1"
+              : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground",
           )}
         >
           {option.icon}

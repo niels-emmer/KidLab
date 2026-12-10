@@ -440,6 +440,20 @@ export function getTemplate(id: string): StarterTemplate | undefined {
   return TEMPLATES.find((template) => template.id === id);
 }
 
+const PROJECT_KINDS: Record<string, string> = {
+  "blank-web-app": "Web app starter",
+  "canvas-arcade": "Arcade game",
+  "interactive-story": "Story",
+  "ai-prompt-tester": "Prompt tester",
+  "mini-chatbot": "Chatbot",
+};
+
+/** Human label for a project's template id — never show `lesson:*` to a child. */
+export function templateLabel(id: string): string {
+  if (id.startsWith("lesson:")) return "Lesson starter";
+  return PROJECT_KINDS[id] ?? "Starter project";
+}
+
 export interface ExplorerRules {
   jump: boolean;
   coins: boolean;

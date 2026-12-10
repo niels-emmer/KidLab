@@ -66,6 +66,7 @@ export async function lessonRoutes(app: FastifyInstance): Promise<void> {
       videoUrl: data.videoUrl ?? null,
       videoPath: data.videoPath ?? null,
       starter: data.starter ?? { title: 'Starter', files: { html: '', css: '', js: '' } },
+      kind: data.kind ?? 'code',
       createdAt: Date.now(),
     };
     db.insert(schema.lessons).values(row).run();

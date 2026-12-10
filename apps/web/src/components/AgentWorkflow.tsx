@@ -49,7 +49,7 @@ function StepHeader({
     <div className="flex items-center gap-2">
       <span
         className={cn(
-          "flex size-6 items-center justify-center rounded-full text-xs font-bold",
+          "flex size-8 items-center justify-center rounded-full text-sm font-bold",
           done ? "bg-success text-success-foreground" : "bg-primary/15 text-primary",
         )}
       >
@@ -255,19 +255,19 @@ export function AgentWorkflow({ profileId, files, consoleOutput, onApply }: Agen
                       isApproved ? "border-success/50" : "border-border",
                     )}
                   >
-                    <label className="flex cursor-pointer items-start gap-3">
+                    <label className="flex min-h-12 cursor-pointer items-start gap-3">
                       <input
                         type="checkbox"
                         checked={isApproved}
                         onChange={() => toggleApprove(diff.id)}
-                        className="mt-1 size-5 shrink-0 accent-[hsl(var(--primary))]"
+                        className="mt-0.5 size-6 shrink-0 accent-[hsl(var(--accent-coral))]"
                       />
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-2">
                           <Badge variant="secondary">{FILE_LABELS[diff.file]}</Badge>
                           <span className="text-sm font-semibold">{diff.summary}</span>
                         </span>
-                        <pre className="scrollbar-thin mt-2 max-h-52 overflow-auto rounded-lg bg-slate-950 p-3 font-mono text-[12px] leading-relaxed text-slate-200">
+                        <pre className="scrollbar-thin mt-2 max-h-60 overflow-auto rounded-xl border border-border bg-muted p-3 font-mono text-[15px] leading-relaxed text-foreground">
                           {diff.unifiedDiff}
                         </pre>
                       </span>

@@ -22,13 +22,13 @@ function humanize(key: string): string {
 
 function valueTone(value: PuzzleValue): string {
   const text = String(value).toLowerCase();
-  if (text === "outside" || text === "open" || text === "shining" || text === "yes" || text === "earned" || text === "jumping") {
-    return "border-success/40 bg-success/10 text-success";
+  if (["outside", "open", "shining", "yes", "earned", "jumping"].includes(text)) {
+    return "text-success";
   }
-  if (text === "inside" || text === "shut" || text === "no" || text === "none" || text === "cloudy") {
-    return "border-border bg-muted text-muted-foreground";
+  if (["inside", "shut", "no", "none", "cloudy"].includes(text)) {
+    return "text-muted-foreground";
   }
-  return "border-border bg-muted text-foreground";
+  return "text-foreground";
 }
 
 function stateOf(trace: PuzzleTrace | undefined, frame: number): PuzzleState {
@@ -58,9 +58,8 @@ export function RuleWorld({ slug, puzzle, checkSignal, onResult }: RuleWorldProp
 
   // Animate through the trace so "Try it" feels like a machine ticking.
   React.useEffect(() => {
-    if (!traces) return;
-    if (frame >= maxFrame) return;
-    const timer = window.setTimeout(() => setFrame((f) => f + 1), 650);
+    if (!traces || frame >= maxFrame) return;
+    const timer = window.setTimeout(() => setFrame((value) => value + 1), 650);
     return () => window.clearTimeout(timer);
   }, [traces, frame, maxFrame]);
 
@@ -72,13 +71,18 @@ export function RuleWorld({ slug, puzzle, checkSignal, onResult }: RuleWorldProp
     setFired(traces[0]?.ticks[Math.min(frame, maxFrame)]?.fired ?? []);
   }, [traces, frame, maxFrame]);
 
+  function resetRun() {
+    setTraces(null);
+    setFrame(0);
+    onResult(null);
+    setError(null);
+  }
+
   function toggle(ruleId: string) {
     setOrder((current) =>
       current.includes(ruleId) ? current.filter((id) => id !== ruleId) : [...current, ruleId],
     );
-    setTraces(null);
-    setFrame(0);
-    onResult(null);
+    resetRun();
   }
 
   function move(ruleId: string, direction: -1 | 1) {
@@ -91,9 +95,7 @@ export function RuleWorld({ slug, puzzle, checkSignal, onResult }: RuleWorldProp
       copy[next] = ruleId;
       return copy;
     });
-    setTraces(null);
-    setFrame(0);
-    onResult(null);
+    resetRun();
   }
 
   async function tryIt() {
@@ -114,9 +116,13 @@ export function RuleWorld({ slug, puzzle, checkSignal, onResult }: RuleWorldProp
     }
   }
 
-  // Parent asks for a check by bumping checkSignal.
+  // The parent asks for a check by bumping checkSignal.
   React.useEffect(() => {
     if (checkSignal === 0) return;
+    if (order.length === 0) {
+      setError("Pick at least one rule first.");
+      return;
+    }
     let cancelled = false;
     setChecking(true);
     setError(null);
@@ -125,16 +131,16 @@ export function RuleWorld({ slug, puzzle, checkSignal, onResult }: RuleWorldProp
       .then((response) => {
         if (cancelled) return;
         onResult(response);
-        // Show the final state of the submitted program, even if the learner
-        // never pressed Try it.
-        return api.simulateChallenge(slug, order, puzzle.ticks).then((sim) => {
+        return api.simulateChallenge(slug, order, puzzle.ticks).then((simulation) => {
           if (cancelled) return;
-          setTraces(sim.traces);
-          setFrame(Math.max(0, (sim.traces[0]?.ticks.length ?? 1) - 1));
+          setTraces(simulation.traces);
+          setFrame(Math.max(0, (simulation.traces[0]?.ticks.length ?? 1) - 1));
         });
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not check this puzzle.");
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Could not check this puzzle.");
+        }
       })
       .finally(() => {
         if (!cancelled) setChecking(false);
@@ -142,195 +148,214 @@ export function RuleWorld({ slug, puzzle, checkSignal, onResult }: RuleWorldProp
     return () => {
       cancelled = true;
     };
+    // The check only runs when the parent bumps the signal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkSignal]);
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto p-1">
-      <div className="rounded-xl border border-border bg-card p-4">
-        <p className="text-sm text-foreground">{puzzle.intro}</p>
-        <p className="mt-2 text-sm font-semibold text-primary">🎯 {puzzle.goal}</p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {puzzle.ticks} turn{puzzle.ticks === 1 ? "" : "s"} · conditions are checked at the start of every turn
-        </p>
-      </div>
-
-      <section aria-label="The world">
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">The world</h2>
-          <span className="text-xs text-muted-foreground">
-            turn {Math.min(frame, maxFrame)} of {maxFrame}
-          </span>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {puzzle.worlds.map((world) => {
-            const trace = traces?.find((t) => t.worldId === world.id);
-            const state = trace ? stateOf(trace, frame) : world.state;
-            const goalMet = trace?.goalMet;
-            return (
-              <div
-                key={world.id}
-                className={cn(
-                  "rounded-xl border p-3 transition-colors",
-                  goalMet === true
-                    ? "border-success/50 bg-success/5"
-                    : goalMet === false
-                      ? "border-destructive/40 bg-destructive/5"
-                      : "border-border bg-card",
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="truncate text-sm font-bold">{world.label}</h3>
-                  {goalMet === true ? (
-                    <Badge variant="success">
-                      <CheckCircle2 className="size-3" /> goal
-                    </Badge>
-                  ) : goalMet === false ? (
-                    <Badge variant="destructive">
-                      <XCircle className="size-3" /> not yet
-                    </Badge>
-                  ) : null}
-                </div>
-                <ul className="mt-2 space-y-2">
-                  {puzzle.things.map((thing) => {
-                    const props = state[thing.id] ?? {};
-                    return (
-                      <li key={thing.id} className="flex items-start gap-2">
-                        <span className="text-xl leading-none" aria-hidden>
-                          {thing.emoji}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-muted-foreground">{thing.label}</p>
-                          <div className="mt-1 flex flex-wrap gap-1">
-                            {Object.keys(props).length === 0 ? (
-                              <span className="text-xs text-muted-foreground">—</span>
-                            ) : (
-                              Object.keys(props).map((prop) => (
-                                <span
-                                  key={prop}
-                                  className={cn(
-                                    "rounded-md border px-1.5 py-0.5 text-xs font-medium",
-                                    valueTone(props[prop]),
-                                  )}
-                                >
-                                  {humanize(prop)}: {String(props[prop])}
-                                </span>
-                              ))
-                            )}
-                          </div>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <section aria-label="Your rules">
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">
-            Your rules <span className="font-normal normal-case">(in order)</span>
-          </h2>
-          {order.length > 0 ? (
-            <Button variant="ghost" size="sm" onClick={() => { setOrder([]); setTraces(null); onResult(null); }}>
-              <RotateCcw className="size-3.5" /> Clear
-            </Button>
-          ) : null}
+    <div className="flex min-h-0 flex-col gap-3 lg:h-full">
+      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto pr-1 max-lg:overflow-visible">
+        <div className="rounded-2xl border-2 border-border bg-card p-4">
+          <p className="hidden text-[15px] text-muted-foreground sm:block">{puzzle.intro}</p>
+          <p className="mt-1 text-[17px] font-extrabold text-primary">🎯 {puzzle.goal}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {puzzle.ticks} turn{puzzle.ticks === 1 ? "" : "s"} · rules check at the start of each turn
+          </p>
         </div>
 
-        {order.length > 0 ? (
-          <ol className="mb-3 space-y-1">
-            {order.map((id, index) => {
-              const rule = palette.find((r) => r.id === id);
-              const didFire = fired.includes(id);
+        <div className="mt-3 grid gap-3 lg:grid-cols-2">
+          <div className="space-y-3">
+        <section aria-label="The world">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground">
+              The world
+            </h2>
+            <span className="text-[13px] text-muted-foreground">
+              turn {Math.min(frame, maxFrame)} of {maxFrame}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {puzzle.worlds.map((world) => {
+              const trace = traces?.find((item) => item.worldId === world.id);
+              const state = trace ? stateOf(trace, frame) : world.state;
+              const goalMet = trace?.goalMet;
               return (
-                <li
-                  key={id}
+                <div
+                  key={world.id}
                   className={cn(
-                    "flex items-center gap-2 rounded-lg border px-2 py-1.5 text-sm",
-                    didFire ? "border-primary/50 bg-primary/10" : "border-border bg-muted",
+                    "rounded-2xl border-2 p-3 transition-colors",
+                    goalMet === true
+                      ? "border-success/50 bg-success-soft"
+                      : goalMet === false
+                        ? "border-warning-fill/50 bg-accent-sunshine-soft"
+                        : "border-border bg-card",
                   )}
                 >
-                  <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
-                    {index + 1}
-                  </span>
-                  <span className="min-w-0 flex-1">{rule?.text ?? id}</span>
-                  {didFire ? (
-                    <span className="shrink-0 text-[10px] font-bold uppercase text-primary">fired</span>
-                  ) : null}
-                  <span className="flex shrink-0 gap-0.5">
-                    <button
-                      type="button"
-                      aria-label="Move up"
-                      className="focus-ring rounded p-1 hover:bg-background"
-                      onClick={() => move(id, -1)}
-                      disabled={index === 0}
-                    >
-                      <ArrowUp className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Move down"
-                      className="focus-ring rounded p-1 hover:bg-background"
-                      onClick={() => move(id, 1)}
-                      disabled={index === order.length - 1}
-                    >
-                      <ArrowDown className="size-3.5" />
-                    </button>
-                  </span>
-                </li>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-[15px] font-extrabold leading-tight">{world.label}</h3>
+                    {goalMet === true ? (
+                      <Badge variant="success" className="shrink-0 px-2 py-0 text-xs">
+                        <CheckCircle2 className="size-4" />
+                        goal
+                      </Badge>
+                    ) : goalMet === false ? (
+                      <Badge variant="warning" className="shrink-0 px-2 py-0 text-xs">
+                        <XCircle className="size-4" />
+                        not yet
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <ul className="mt-2 space-y-1">
+                    {puzzle.things.map((thing) => {
+                      const props = state[thing.id] ?? {};
+                      const propNames = Object.keys(props);
+                      const values = propNames.map((prop) => String(props[prop])).join(" · ");
+                      const readableProps = propNames
+                        .map((prop) => `${humanize(prop)} ${String(props[prop])}`)
+                        .join(", ");
+                      return (
+                        <li
+                          key={thing.id}
+                          aria-label={`${thing.label}: ${readableProps || "nothing yet"}`}
+                          className="flex items-center gap-2 rounded-lg bg-muted/60 px-2 py-1.5"
+                        >
+                          <span className="text-2xl leading-none" aria-hidden>
+                            {thing.emoji}
+                          </span>
+                          <span className="min-w-0 flex-1 text-[13px] font-bold text-muted-foreground">
+                            {thing.label}
+                          </span>
+                          <span
+                            className={cn(
+                              "text-right text-[13px] font-bold",
+                              values ? valueTone(props[propNames[0]]) : "text-muted-foreground",
+                            )}
+                          >
+                            {values || "—"}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
               );
             })}
-          </ol>
-        ) : (
-          <p className="mb-3 rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground">
-            Tap a rule below to add it. The order matters.
-          </p>
-        )}
+          </div>
+        </section>
+          </div>
 
-        <div className="grid gap-2">
-          {palette.map((rule) => {
-            const selected = order.includes(rule.id);
-            return (
-              <button
-                key={rule.id}
-                type="button"
-                onClick={() => toggle(rule.id)}
-                aria-pressed={selected}
-                className={cn(
-                  "focus-ring rounded-xl border p-3 text-left text-sm transition-colors",
-                  selected
-                    ? "border-primary bg-primary/10 text-foreground"
-                    : "border-border bg-card hover:border-primary/40 hover:bg-muted",
-                )}
+          <div className="space-y-3">
+        <section aria-label="Your rules">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground">
+              Your rules <span className="font-normal normal-case">(in order)</span>
+            </h2>
+            {order.length > 0 ? (
+              <Button
+                variant="ghost"
+                className="min-h-12"
+                onClick={() => {
+                  setOrder([]);
+                  resetRun();
+                }}
               >
-                <span className="font-semibold">{rule.text}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+                <RotateCcw className="size-4" />
+                Clear
+              </Button>
+            ) : null}
+          </div>
 
-      {/* Stick the controls to the bottom so "Try it" is always reachable. */}
-      <div className="sticky bottom-0 -mx-1 mt-auto flex flex-wrap items-center gap-2 border-t border-border bg-background/95 px-1 py-2 backdrop-blur">
-        <Button onClick={() => void tryIt()} disabled={busy || checking || order.length === 0}>
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
-          Try it
-        </Button>
-        {traces ? (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setFrame(0);
-            }}
-          >
-            Replay
+          {order.length > 0 ? (
+            <ol className="mb-3 space-y-2">
+              {order.map((id, index) => {
+                const rule = palette.find((item) => item.id === id);
+                const didFire = fired.includes(id);
+                return (
+                  <li
+                    key={id}
+                    className={cn(
+                      "flex items-center gap-2 rounded-2xl border-2 p-2 text-[16px]",
+                      didFire ? "border-accent-coral/60 bg-accent-coral-soft" : "border-border bg-muted",
+                    )}
+                  >
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-coral text-sm font-extrabold text-[#1B1206]">
+                      {index + 1}
+                    </span>
+                    <span className="min-w-0 flex-1 leading-snug">{rule?.text ?? id}</span>
+                    {didFire ? (
+                      <span className="shrink-0 text-[10px] font-extrabold uppercase text-[hsl(var(--primary-strong))]">
+                        fired
+                      </span>
+                    ) : null}
+                    <span className="flex shrink-0 gap-1">
+                      <button
+                        type="button"
+                        aria-label="Move rule up"
+                        className="focus-ring flex size-12 items-center justify-center rounded-xl bg-card hover:bg-secondary disabled:opacity-30"
+                        onClick={() => move(id, -1)}
+                        disabled={index === 0}
+                      >
+                        <ArrowUp className="size-5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Move rule down"
+                        className="focus-ring flex size-12 items-center justify-center rounded-xl bg-card hover:bg-secondary disabled:opacity-30"
+                        onClick={() => move(id, 1)}
+                        disabled={index === order.length - 1}
+                      >
+                        <ArrowDown className="size-5" />
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p className="mb-3 rounded-2xl border-2 border-dashed border-border p-3 text-[15px] leading-snug text-muted-foreground">
+              Tap a rule to add it. Order matters.
+            </p>
+          )}
+
+          <div className="grid gap-2">
+            {palette.map((rule) => {
+              const selected = order.includes(rule.id);
+              return (
+                <button
+                  key={rule.id}
+                  type="button"
+                  onClick={() => toggle(rule.id)}
+                  aria-pressed={selected}
+                  className={cn(
+                    "focus-ring min-h-14 rounded-2xl border-2 p-3 text-left text-[15px] font-semibold transition-colors",
+                    selected
+                      ? "border-accent-coral bg-accent-coral-soft text-foreground"
+                      : "border-border bg-card hover:border-accent-coral/40 hover:bg-secondary",
+                  )}
+                >
+                  {rule.text}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+          </div>
+        </div>
+      </div>
+
+      <div className="shrink-0 border-t border-border pt-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={() => void tryIt()} disabled={busy || checking || order.length === 0}>
+            {busy ? <Loader2 className="size-5 animate-spin" /> : <Play className="size-5" />}
+            Try it
           </Button>
-        ) : null}
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          {traces ? (
+            <Button variant="outline" onClick={() => setFrame(0)}>
+              Replay
+            </Button>
+          ) : null}
+          {error ? <p className="text-sm font-semibold text-destructive">{error}</p> : null}
+        </div>
       </div>
     </div>
   );

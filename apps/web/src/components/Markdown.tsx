@@ -14,6 +14,8 @@ export function Markdown({
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
+          // The page owns the single h1; lesson/challenge Markdown starts at h2.
+          h1: ({ children: headingChildren }) => <h2>{headingChildren}</h2>,
           a: ({ children: linkChildren, ...props }) => (
             <a {...props} target="_blank" rel="noreferrer noopener">
               {linkChildren}

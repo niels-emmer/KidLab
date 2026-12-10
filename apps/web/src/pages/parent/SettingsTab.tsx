@@ -14,7 +14,7 @@ export function SettingsTab() {
   const [settings, setSettings] = React.useState<ParentSettings | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
-  const [limit, setLimit] = React.useState("20");
+  const [limit, setLimit] = React.useState("50");
   const [saving, setSaving] = React.useState(false);
 
   const load = React.useCallback(async () => {
