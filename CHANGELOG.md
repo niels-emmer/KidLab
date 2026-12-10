@@ -5,10 +5,18 @@ All notable changes to KidLab are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.3.0] - 2026-12-10
+
+Adds the HTML-is-boxes bridge, in-browser server settings, and a family overview.
 
 ### Added
 
+- **HTML-is-boxes bridge labs.** A new lesson plus four `htmllab` puzzles between
+  Stage 0 and the markup modules. Learners build a page by placing allowlisted
+  boxes (header/main/footer, headings, paragraphs, lists, images) and can style
+  them. The server validates and escapes the submitted tree, grades it
+  deterministically, and never sends a hidden solution; unsafe tags or unknown
+  fields are rejected with `400`.
 - **Online onboarding in Grown-ups → Settings.** The AI provider, key, model,
   SMTP server, public link, session lifetime, secure-cookie mode, reverse-proxy
   trust, sandbox limits, rate limits, and demo-seed flag can be set in the browser.
@@ -20,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **View as Explorer / View as Builder.** The Grown-ups menu can switch to the
   real kid UI through hidden preview profiles that never appear in profile
   lists, scoreboards, mentor logs, or stats.
+
+### Changed
+
+- **Refreshed README screenshots.** All six screenshots were recaptured in a
+  landscape 2880×1800 layout so the documentation matches the current UI.
 
 ## [1.2.0] - 2026-12-10
 
