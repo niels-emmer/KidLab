@@ -1,0 +1,302 @@
+import * as React from "react";
+import { Loader2, Pencil, Plus, Trash2, UserRound } from "lucide-react";
+import { api, type Profile, type Tier } from "@/lib/api";
+import { tierLabel, useProfile } from "@/contexts/ProfileProvider";
+import { useToast } from "@/components/ui/toast";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { EmptyState, ErrorState, LoadingState } from "@/components/States";
+import { errorMessage } from "@/lib/utils";
+
+const AVATARS = ["🦊", "🐼", "🦄", "🐙", "🦖", "🐱", "🚀", "🌟", "🐸", "🐝", "🦋", "🐢"];
+
+interface ProfileForm {
+  name: string;
+  avatar: string;
+  tier: Tier;
+  dailyAiLimit: string;
+}
+
+const EMPTY_FORM: ProfileForm = { name: "", avatar: "🦊", tier: "explorer", dailyAiLimit: "20" };
+
+export function ProfilesTab() {
+  const { toast } = useToast();
+  const { refresh } = useProfile();
+  const [profiles, setProfiles] = React.useState<Profile[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const [formOpen, setFormOpen] = React.useState(false);
+  const [editing, setEditing] = React.useState<Profile | null>(null);
+  const [form, setForm] = React.useState<ProfileForm>(EMPTY_FORM);
+  const [saving, setSaving] = React.useState(false);
+
+  const [deleteTarget, setDeleteTarget] = React.useState<Profile | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setProfiles(await api.listProfiles());
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  function openCreate() {
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setFormOpen(true);
+  }
+
+  function openEdit(profile: Profile) {
+    setEditing(profile);
+    setForm({
+      name: profile.name,
+      avatar: profile.avatar,
+      tier: profile.tier,
+      dailyAiLimit: String(profile.dailyAiLimit),
+    });
+    setFormOpen(true);
+  }
+
+  async function submit() {
+    if (!form.name.trim()) {
+      toast({ title: "Give the profile a name", variant: "warning" });
+      return;
+    }
+    setSaving(true);
+    try {
+      const limit = Number(form.dailyAiLimit);
+      const dailyAiLimit = Number.isFinite(limit) && limit >= 0 ? Math.round(limit) : undefined;
+      if (editing) {
+        const updated = await api.updateProfile(editing.id, {
+          name: form.name.trim(),
+          avatar: form.avatar,
+          tier: form.tier,
+          dailyAiLimit,
+        });
+        setProfiles((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+        toast({ title: "Profile updated", variant: "success" });
+      } else {
+        const created = await api.createProfile({
+          name: form.name.trim(),
+          avatar: form.avatar,
+          tier: form.tier,
+          dailyAiLimit,
+        });
+        setProfiles((prev) => [...prev, created]);
+        toast({ title: "Profile added", variant: "success" });
+      }
+      setFormOpen(false);
+      void refresh();
+    } catch (err) {
+      toast({ title: "Couldn't save the profile", description: errorMessage(err), variant: "error" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await api.deleteProfile(deleteTarget.id);
+      setProfiles((prev) => prev.filter((p) => p.id !== deleteTarget.id));
+      toast({ title: "Profile removed", variant: "success" });
+      setDeleteTarget(null);
+      void refresh();
+    } catch (err) {
+      toast({ title: "Couldn't remove the profile", description: errorMessage(err), variant: "error" });
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">
+          Add a learner, choose their tier, and set a daily AI help limit.
+        </p>
+        <Button onClick={openCreate}>
+          <Plus className="size-4" />
+          Add profile
+        </Button>
+      </div>
+
+      {loading ? (
+        <LoadingState label="Loading profiles…" />
+      ) : error ? (
+        <ErrorState message={error} onRetry={() => void load()} />
+      ) : profiles.length === 0 ? (
+        <EmptyState title="No profiles yet" message="Add the first learner to get started." />
+      ) : (
+        <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+          {profiles.map((profile) => (
+            <li key={profile.id} className="flex flex-wrap items-center gap-3 p-4">
+              <span className="flex size-12 items-center justify-center rounded-full bg-secondary text-2xl">
+                {profile.avatar}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-bold">{profile.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {profile.aiUsedToday} of {profile.dailyAiLimit} AI helps used today
+                </p>
+              </div>
+              <Badge variant={profile.tier === "explorer" ? "accent" : "default"}>
+                {tierLabel(profile.tier)}
+              </Badge>
+              <div className="flex items-center gap-1">
+                <Button variant="ghost" size="icon" aria-label={`Edit ${profile.name}`} onClick={() => openEdit(profile)}>
+                  <Pencil className="size-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Delete ${profile.name}`}
+                  className="text-muted-foreground hover:text-destructive"
+                  onClick={() => setDeleteTarget(profile)}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Dialog open={formOpen} onOpenChange={setFormOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UserRound className="size-5 text-primary" />
+              {editing ? "Edit profile" : "Add a profile"}
+            </DialogTitle>
+            <DialogDescription>
+              Profiles keep each learner's projects and AI usage separate.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="profile-name">Name</Label>
+              <Input
+                id="profile-name"
+                value={form.name}
+                onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
+                placeholder="e.g. Robin"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Avatar</Label>
+              <div className="flex flex-wrap gap-2">
+                {AVATARS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => setForm((prev) => ({ ...prev, avatar: emoji }))}
+                    aria-pressed={form.avatar === emoji}
+                    className={
+                      "focus-ring flex size-10 items-center justify-center rounded-lg border-2 text-xl " +
+                      (form.avatar === emoji ? "border-primary bg-primary/10" : "border-border")
+                    }
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="profile-tier">Tier</Label>
+                <Select
+                  value={form.tier}
+                  onValueChange={(value) => setForm((prev) => ({ ...prev, tier: value as Tier }))}
+                >
+                  <SelectTrigger id="profile-tier">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="explorer">Explorer</SelectItem>
+                    <SelectItem value="builder">Builder</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="profile-limit">Daily AI help limit</Label>
+                <Input
+                  id="profile-limit"
+                  type="number"
+                  min={0}
+                  value={form.dailyAiLimit}
+                  onChange={(event) =>
+                    setForm((prev) => ({ ...prev, dailyAiLimit: event.target.value }))
+                  }
+                />
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Cancel</Button>
+            </DialogClose>
+            <Button onClick={() => void submit()} disabled={saving}>
+              {saving ? <Loader2 className="size-4 animate-spin" /> : null}
+              {editing ? "Save changes" : "Add profile"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove {deleteTarget?.name}?</DialogTitle>
+            <DialogDescription>
+              Their projects and mentor history will be deleted from this server. This can't be
+              undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Keep profile</Button>
+            </DialogClose>
+            <Button variant="destructive" onClick={() => void confirmDelete()} disabled={deleting}>
+              {deleting ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+              Remove
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

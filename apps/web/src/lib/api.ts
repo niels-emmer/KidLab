@@ -1,0 +1,388 @@
+export type Tier = "explorer" | "builder";
+export type LessonTier = Tier | "both";
+
+export interface ProjectFiles {
+  html: string;
+  css: string;
+  js: string;
+}
+
+export interface Profile {
+  id: string;
+  name: string;
+  avatar: string;
+  tier: Tier;
+  dailyAiLimit: number;
+  createdAt: string;
+  aiUsedToday: number;
+}
+
+export interface ProjectSummary {
+  id: string;
+  title: string;
+  template: string;
+  updatedAt: string;
+}
+
+export interface Project {
+  id: string;
+  profileId: string;
+  title: string;
+  template: string;
+  files: ProjectFiles;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Version {
+  id: string;
+  label: string;
+  createdAt: string;
+}
+
+export interface DiagramNode {
+  id: string;
+  label: string;
+}
+
+export interface DiagramEdge {
+  from: string;
+  to: string;
+  label?: string;
+}
+
+export interface LessonDiagram {
+  title?: string;
+  steps?: string[];
+  nodes?: DiagramNode[];
+  edges?: DiagramEdge[];
+}
+
+export interface LessonStarter {
+  title: string;
+  files: ProjectFiles;
+}
+
+export interface Lesson {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  tier: LessonTier;
+  order: number;
+  contentMd: string;
+  diagram: LessonDiagram | null;
+  videoUrl: string | null;
+  videoPath: string | null;
+  starter: LessonStarter;
+}
+
+export interface ChallengeSummary {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  tier: LessonTier;
+  order: number;
+}
+
+export interface ChallengeCheckSpec {
+  id: string;
+  label: string;
+}
+
+export interface Challenge extends ChallengeSummary {
+  instructionsMd: string;
+  starterFiles: ProjectFiles;
+  hints: string[];
+  checks: ChallengeCheckSpec[];
+}
+
+export interface ChallengeCheckResult {
+  id: string;
+  label: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface ChallengeCheckResponse {
+  passed: boolean;
+  results: ChallengeCheckResult[];
+  earnedHint: string | null;
+}
+
+export interface MentorUsage {
+  used: number;
+  limit: number;
+  remaining: number;
+}
+
+export interface MentorResponse {
+  reply: string;
+  provider: "llm" | "offline";
+  usage: MentorUsage;
+  logId: string;
+}
+
+export type MentorMode = "explain" | "debug" | "hint" | "challenge";
+
+export interface MentorLog {
+  id: string;
+  profileId: string;
+  mode: MentorMode;
+  provider: "llm" | "offline";
+  code: ProjectFiles;
+  question: string;
+  reply: string;
+  createdAt: string;
+}
+
+export interface TemplateInfo {
+  id: string;
+  title: string;
+  description: string;
+  tier: LessonTier;
+}
+
+export interface AppConfig {
+  llmConfigured: boolean;
+  llmModel: string | null;
+  defaults: { dailyAiLimit: number };
+  templates: TemplateInfo[];
+  media: boolean;
+}
+
+export interface RunResult {
+  stdout: string;
+  stderr: string;
+  exitCode: number;
+  durationMs: number;
+  timedOut: boolean;
+}
+
+export interface HealthStatus {
+  status: string;
+  uptime: number;
+  version: string;
+}
+
+export interface AgentPlanStep {
+  id: string;
+  title: string;
+  detail: string;
+}
+
+export interface AgentDiff {
+  id: string;
+  file: keyof ProjectFiles;
+  summary: string;
+  unifiedDiff: string;
+  newContent: string;
+}
+
+export interface AgentTest {
+  id: string;
+  description: string;
+  passed: boolean;
+  detail: string;
+}
+
+export type AgentResponse =
+  | { stage: "plan"; plan: AgentPlanStep[]; questions: string[] }
+  | { stage: "diff"; diffs: AgentDiff[] }
+  | { stage: "test"; tests: AgentTest[]; passed: boolean };
+
+export interface ParentSettings {
+  pinEnabled: boolean;
+  llmConfigured: boolean;
+  llmModel: string | null;
+  dailyAiLimitDefault: number;
+}
+
+export class ApiError extends Error {
+  status: number;
+  body: unknown;
+
+  constructor(status: number, message: string, body?: unknown) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.body = body;
+  }
+}
+
+const API_BASE = "/api";
+const PIN_STORAGE_KEY = "kidlab.parent.pin";
+
+let parentPin: string | null = readStoredPin();
+
+function readStoredPin(): string | null {
+  try {
+    return sessionStorage.getItem(PIN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setParentPin(pin: string | null): void {
+  parentPin = pin;
+  try {
+    if (pin) sessionStorage.setItem(PIN_STORAGE_KEY, pin);
+    else sessionStorage.removeItem(PIN_STORAGE_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export function getParentPin(): string | null {
+  return parentPin ?? readStoredPin();
+}
+
+function extractError(data: unknown, status: number): string {
+  // Prefer friendly, kid-safe status messages over raw server strings.
+  if (status === 401) return "That PIN doesn't look right. Try again.";
+  if (status === 403) return "The KidLab server refused that request. Is the API running?";
+  if (status === 404) return "We couldn't find that.";
+  if (status === 429) return "You've reached today's limit.";
+  if (status >= 500) return "The KidLab server had a problem. Please try again.";
+
+  if (data && typeof data === "object") {
+    const record = data as Record<string, unknown>;
+    if (typeof record.error === "string" && record.error !== "forbidden") return record.error;
+    if (typeof record.message === "string") return record.message;
+  }
+  if (typeof data === "string" && data.trim() && data.trim().toLowerCase() !== "forbidden") {
+    return data;
+  }
+  return `Something went wrong (${status}).`;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError(0, "Can't reach the KidLab server. Is it running?");
+  }
+
+  const text = await res.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = text;
+    }
+  }
+
+  if (!res.ok) {
+    throw new ApiError(res.status, extractError(data, res.status), data);
+  }
+
+  return data as T;
+}
+
+export function parentFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const pin = getParentPin();
+  const headers = new Headers(init.headers);
+  if (pin) headers.set("X-Parent-Pin", pin);
+  return request<T>(path, { ...init, headers });
+}
+
+function jsonBody(body: unknown): RequestInit {
+  return { method: "POST", body: JSON.stringify(body) };
+}
+
+export const api = {
+  health: () => request<HealthStatus>("/health"),
+  config: () => request<AppConfig>("/config"),
+
+  listProfiles: () => request<Profile[]>("/profiles"),
+  createProfile: (body: {
+    name: string;
+    avatar: string;
+    tier: Tier;
+    dailyAiLimit?: number;
+  }) => request<Profile>("/profiles", jsonBody(body)),
+  updateProfile: (id: string, body: Partial<Pick<Profile, "name" | "avatar" | "tier" | "dailyAiLimit">>) =>
+    request<Profile>(`/profiles/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteProfile: (id: string) => request<{ ok: true }>(`/profiles/${id}`, { method: "DELETE" }),
+
+  listProjects: (profileId: string) => request<ProjectSummary[]>(`/profiles/${profileId}/projects`),
+  getProject: (id: string) => request<Project>(`/projects/${id}`),
+  createProject: (body: {
+    profileId: string;
+    title: string;
+    template: string;
+    files: ProjectFiles;
+  }) => request<Project>("/projects", jsonBody(body)),
+  updateProject: (id: string, body: { title?: string; files?: ProjectFiles }) =>
+    request<Project>(`/projects/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteProject: (id: string) => request<{ ok: true }>(`/projects/${id}`, { method: "DELETE" }),
+
+  listVersions: (id: string) => request<Version[]>(`/projects/${id}/versions`),
+  createVersion: (id: string, label?: string) =>
+    request<Version>(`/projects/${id}/versions`, jsonBody({ label })),
+  restoreVersion: (id: string, versionId: string) =>
+    request<Project>(`/projects/${id}/versions/${versionId}/restore`, { method: "POST" }),
+
+  listLessons: (tier?: LessonTier) =>
+    request<Lesson[]>(tier ? `/lessons?tier=${encodeURIComponent(tier)}` : "/lessons"),
+  getLesson: (slug: string) => request<Lesson>(`/lessons/${encodeURIComponent(slug)}`),
+  createLesson: (body: unknown) => parentFetch<Lesson>("/lessons", jsonBody(body)),
+  updateLesson: (id: string, body: unknown) =>
+    parentFetch<Lesson>(`/lessons/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteLesson: (id: string) => parentFetch<{ ok: true }>(`/lessons/${id}`, { method: "DELETE" }),
+
+  listChallenges: (tier?: LessonTier) =>
+    request<ChallengeSummary[]>(
+      tier ? `/challenges?tier=${encodeURIComponent(tier)}` : "/challenges",
+    ),
+  getChallenge: (slug: string) =>
+    request<Challenge>(`/challenges/${encodeURIComponent(slug)}`),
+  checkChallenge: (slug: string, files: ProjectFiles) =>
+    request<ChallengeCheckResponse>(`/challenges/${encodeURIComponent(slug)}/check`, {
+      // The contract names the body `{files}`; the behaviour notes say `{html,css,js}`.
+      // Send both shapes so either API reader is satisfied.
+      method: "POST",
+      body: JSON.stringify({ ...files, files }),
+    }),
+
+  run: (body: { language: string; code: string; stdin?: string }) =>
+    request<RunResult>("/run", jsonBody(body)),
+
+  mentor: (body: {
+    profileId: string;
+    mode: MentorMode;
+    message?: string;
+    code: ProjectFiles;
+    consoleOutput?: string;
+    lessonSlug?: string;
+  }) => request<MentorResponse>("/mentor", jsonBody(body)),
+  mentorLogs: (profileId?: string) =>
+    parentFetch<MentorLog[]>(
+      profileId ? `/mentor/logs?profileId=${encodeURIComponent(profileId)}` : "/mentor/logs",
+    ),
+
+  agent: (body: {
+    profileId: string;
+    stage: "plan" | "diff" | "test";
+    spec?: string;
+    code?: ProjectFiles;
+    approvedDiffIds?: string[];
+    consoleOutput?: string;
+  }) => request<AgentResponse>("/agent", jsonBody(body)),
+
+  parentLogin: (pin: string) => request<{ ok: boolean }>("/parent/login", jsonBody({ pin })),
+  parentSettings: () => parentFetch<ParentSettings>("/parent/settings"),
+  updateParentSettings: (body: { dailyAiLimitDefault?: number }) =>
+    parentFetch<{ ok: true }>("/parent/settings", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+};

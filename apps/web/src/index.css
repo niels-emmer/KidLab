@@ -1,0 +1,167 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 220 50% 98%;
+    --foreground: 224 44% 14%;
+    --card: 0 0% 100%;
+    --card-foreground: 224 44% 14%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 44% 14%;
+    --primary: 245 72% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 245 40% 94%;
+    --secondary-foreground: 245 50% 30%;
+    --muted: 220 30% 94%;
+    --muted-foreground: 220 12% 42%;
+    --accent: 168 70% 90%;
+    --accent-foreground: 172 60% 22%;
+    --destructive: 0 74% 56%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 60% 40%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 52%;
+    --warning-foreground: 30 60% 14%;
+    --border: 220 24% 88%;
+    --input: 220 24% 86%;
+    --ring: 245 72% 58%;
+    --radius: 1.1rem;
+  }
+
+  .dark {
+    --background: 228 30% 9%;
+    --foreground: 220 30% 96%;
+    --card: 228 26% 13%;
+    --card-foreground: 220 30% 96%;
+    --popover: 228 26% 13%;
+    --popover-foreground: 220 30% 96%;
+    --primary: 245 80% 70%;
+    --primary-foreground: 245 40% 12%;
+    --secondary: 228 22% 20%;
+    --secondary-foreground: 220 30% 92%;
+    --muted: 228 20% 18%;
+    --muted-foreground: 220 16% 68%;
+    --accent: 172 40% 24%;
+    --accent-foreground: 168 70% 86%;
+    --destructive: 0 65% 58%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 55% 48%;
+    --success-foreground: 150 40% 8%;
+    --warning: 38 90% 58%;
+    --warning-foreground: 30 60% 10%;
+    --border: 228 18% 24%;
+    --input: 228 18% 26%;
+    --ring: 245 80% 70%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-synthesis-weight: none;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background: hsl(var(--primary) / 0.25);
+  }
+}
+
+@layer utilities {
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .focus-ring {
+    @apply outline-none ring-offset-2 ring-offset-background focus-visible:ring-2 focus-visible:ring-ring;
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.35) transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted-foreground) / 0.3);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+}
+
+/* CodeMirror fills its container */
+.cm-editor {
+  height: 100%;
+}
+.cm-scroller {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  line-height: 1.55;
+}
+
+/* Markdown content */
+.prose-kidlab {
+  @apply text-[15px] leading-7 text-foreground;
+}
+.prose-kidlab h1 {
+  @apply mb-3 mt-2 text-3xl font-bold tracking-tight;
+}
+.prose-kidlab h2 {
+  @apply mb-2 mt-6 text-2xl font-bold tracking-tight;
+}
+.prose-kidlab h3 {
+  @apply mb-2 mt-5 text-xl font-semibold;
+}
+.prose-kidlab p {
+  @apply my-3;
+}
+.prose-kidlab ul {
+  @apply my-3 list-disc pl-6;
+}
+.prose-kidlab ol {
+  @apply my-3 list-decimal pl-6;
+}
+.prose-kidlab li {
+  @apply my-1;
+}
+.prose-kidlab a {
+  @apply font-medium text-primary underline underline-offset-2;
+}
+.prose-kidlab code {
+  @apply rounded-md bg-muted px-1.5 py-0.5 font-mono text-[13px];
+}
+.prose-kidlab pre {
+  @apply my-4 overflow-x-auto rounded-xl bg-slate-900 p-4 text-slate-100;
+}
+.prose-kidlab pre code {
+  @apply bg-transparent p-0 text-[13px] text-inherit;
+}
+.prose-kidlab blockquote {
+  @apply my-4 border-l-4 border-primary/40 pl-4 italic text-muted-foreground;
+}
+.prose-kidlab table {
+  @apply my-4 w-full border-collapse text-sm;
+}
+.prose-kidlab th,
+.prose-kidlab td {
+  @apply border border-border px-3 py-2 text-left;
+}
+.prose-kidlab hr {
+  @apply my-6 border-border;
+}
