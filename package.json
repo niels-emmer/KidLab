@@ -1,7 +1,7 @@
 {
   "name": "kidlab",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "KidLab — a self-hosted family coding & AI playground (convenience scripts, no workspaces)",
   "scripts": {
     "api:install": "npm --prefix apps/api install",
@@ -14,5 +14,6 @@
     "web:build": "npm --prefix apps/web run build",
     "docker:build": "docker build -f docker/Dockerfile -t kidlab:local .",
     "docker:up": "docker compose -f docker/docker-compose.yml up --build"
-  }
+  },
+  "license": "MIT"
 }

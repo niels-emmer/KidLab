@@ -1,0 +1,86 @@
+# Changelog
+
+All notable changes to KidLab are documented here.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.1.0] - 2026-12-10
+
+Multi-user accounts replace the single parent PIN, alongside the first public
+launch docs.
+
+### Added
+
+- **Multi-user accounts and roles.** One parent account plus any number of kid
+  accounts, each with a username and password. A single `parent` role reaches the
+  grown-ups area; kids carry the `user` role and cannot touch another profile.
+- **Password policy and feedback.** Salts and `scrypt` hashes, with a policy that
+  rejects short, common, personal (name/username/email), and trivial repeat or
+  sequence passwords, taught through live kid-level feedback in the UI.
+- **Server-side sessions.** httpOnly session cookies with a rolling 30-day
+  lifetime; logout ends one session, a password reset ends them all, and login
+  locks for 15 minutes after five failures per username + IP.
+- **Invite-only onboarding.** Single-use invite codes (7-day expiry) created in
+  the parent dashboard, optionally emailed over SMTP, redeemed at `/join/<code>`
+  to create a kid account and profile.
+- **Optional SMTP email** (`SMTP_*`, `APP_URL`) for invite delivery and
+  password-reset links; KidLab is fully functional with email disabled.
+- **Self-service password reset.** A one-hour, single-use reset link with a
+  generic response whether or not the account exists.
+- **Legacy PIN migration.** An install upgrading from 1.0.0 is detected
+  (`needsMigration`): the parent enters the old PIN once, sets a new parent
+  password, and hands each existing child a one-time claim code so they can pick a
+  username and password without losing their work.
+- **Server-side progress.** Lesson and challenge completion is stored per profile
+  in SQLite and served through `/api/progress`, replacing browser-local storage
+  (with a one-time `/api/progress/import` path).
+- **`TRUST_PROXY`** so per-IP login lockout and rate limits read `X-Forwarded-For`
+  correctly behind a reverse proxy.
+- **Public launch docs.** Restructured README with screenshots, plus `LICENSE`,
+  `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, this changelog, a CI
+  workflow, Dependabot, and issue/PR templates.
+
+### Removed
+
+- The parent PIN system (`PARENT_PIN`), the PIN-gated dashboard, and the
+  PIN→profile picker. Replaced by the parent account, sessions, and invites.
+
+## [1.0.0] - 2026-12-10
+
+First public release.
+
+### Added
+
+- **Two-stage curriculum** — 14 modules: eight unplugged logic modules (statements,
+  if/then, if/else, and·or·not, sequencing, events, loops, variables) followed by
+  six Stage 2 modules (first screen, first game, debugging, how AI learns, prompt
+  engineering, agentic build).
+- **Three challenge kinds** — multiple-choice, declarative rule-world puzzles
+  simulated over fixture worlds, and code challenges graded server-side.
+- **Studio** — five starter templates, HTML/CSS/JS CodeMirror editors, sandboxed
+  live preview, console, automatic and manual version history with restore.
+- **Mentor** — deterministic offline hints by default; optional OpenAI-compatible
+  LLM mode with hint-only first replies and per-profile daily AI caps.
+- **Agent workflow** — `plan` / `diff` / `test` stages for the agentic build lesson.
+- **First-run onboarding** — parent PIN, 1–4 child profiles, setup summary; demo
+  profiles (Alex and Sam) for a zero-friction demo.
+- **Parent dashboard** — PIN-protected profile CRUD, lesson authoring, mentor logs,
+  AI limits, PIN change, and default-PIN warning.
+- **Sandboxed runner** — JS and Python in a child process with a 3 s timeout, a
+  64 MB V8 cap, an empty environment, and a throwaway working directory.
+- **Local media** — MP4/webm/audio/images served from `DATA_DIR/media` with HTTP
+  Range support.
+- **Single-container deployment** — three-stage Dockerfile, Docker Compose file,
+  healthcheck, and non-root runtime user.
+
+### Security
+
+- Preview iframe uses `sandbox="allow-scripts"` only, with an opaque origin and a
+  `default-src 'none'` CSP.
+- Parent PIN stored as a salted `scrypt` hash; never written in plaintext.
+- LLM endpoint read from server environment only; 20 s timeout and capped output.
+- 2 MB request-body cap and per-route rate limits.
+- No telemetry, analytics, external fonts, or runtime CDN calls.

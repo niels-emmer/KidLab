@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            apps/api/package-lock.json
+            apps/web/package-lock.json
+
+      - name: Install API
+        run: npm --prefix apps/api ci
+
+      - name: Install web
+        run: npm --prefix apps/web ci
+
+      - name: Typecheck API
+        run: npm --prefix apps/api run typecheck
+
+      - name: Typecheck web
+        run: npm --prefix apps/web run typecheck
+
+      - name: Build API
+        run: npm --prefix apps/api run build
+
+      - name: Build web
+        run: npm --prefix apps/web run build
+
+      - name: Audit runtime dependencies
+        run: |
+          npm --prefix apps/api audit --omit=dev --audit-level=high
+          npm --prefix apps/web audit --omit=dev --audit-level=high
