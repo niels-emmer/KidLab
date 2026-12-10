@@ -81,199 +81,259 @@ export interface ChallengeSeed {
   puzzle?: Puzzle;
 }
 
-/* ------------------------------------------------------------------ */
-/* Lesson 1 — How Apps Actually Work                                   */
-/* ------------------------------------------------------------------ */
+const catWeatherFiles: StarterFiles = {
+  html: `<h1>Cat and the Weather</h1>
 
-const soundboardFiles: StarterFiles = {
-  html: `<!doctype html>
-<html>
-<head><meta charset="utf-8"><title>Soundboard</title></head>
-<body>
-  <main class="board">
-    <h1>🚀 Soundboard</h1>
-    <p class="hint">Tap a button to make a sound and change the color.</p>
-    <div class="buttons">
-      <button class="pad" data-note="261.63" data-color="#ff6b6b">Do</button>
-      <button class="pad" data-note="329.63" data-color="#4ecdc4">Mi</button>
-      <button class="pad" data-note="392.00" data-color="#ffd93d">Sol</button>
-    </div>
-  </main>
-</body>
-</html>`,
-  css: `body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #fff; }
-.board { max-width: 560px; margin: 40px auto; text-align: center; }
-.buttons { display: flex; gap: 16px; justify-content: center; margin-top: 24px; }
-.pad {
-  width: 120px; height: 120px; border: none; border-radius: 20px;
-  font-size: 22px; font-weight: 700; cursor: pointer;
-  background: #2a2a3a; color: #fff;
-  transition: transform .08s ease, background .2s ease;
+<p id="world">The cat is inside.</p>
+
+<button id="sunny">Sunny</button>
+<button id="cloudy">Cloudy</button>`,
+  css: `/* Nothing to learn here yet. This only makes the page readable. */
+body {
+  max-width: 34rem;
+  margin: 3rem auto;
+  padding: 0 1rem;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
 }
-.pad:active { transform: scale(.94); }`,
-  js: `// A single AudioContext is created once and reused for every sound.
-const audio = new (window.AudioContext || window.webkitAudioContext)();
+button {
+  margin-right: .5rem;
+  padding: .6rem 1.1rem;
+  border-radius: .6rem;
+  font-size: 1.1rem;
+}
+#world {
+  min-height: 2.2rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+}`,
+  js: `// The rule you already know, written in real JavaScript.
+const world = document.getElementById('world');
 
-function playBeep(frequency, color) {
-  const osc = audio.createOscillator();
-  const gain = audio.createGain();
-  osc.type = 'sine';
-  osc.frequency.value = frequency;
-  osc.connect(gain);
-  gain.connect(audio.destination);
-  gain.gain.setValueAtTime(0.2, audio.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.25);
-  osc.start();
-  osc.stop(audio.currentTime + 0.26);
-  document.body.style.background = color;
+function showWeather(weather) {
+  if (weather === 'sunny') {
+    world.textContent = 'The sun is shining. The cat goes outside.';
+  } else {
+    world.textContent = 'It is cloudy. The cat stays inside.';
+  }
 }
 
-document.querySelectorAll('.pad').forEach(function (pad) {
-  pad.addEventListener('click', function () {
-    const note = Number(pad.dataset.note);
-    const color = pad.dataset.color;
-    playBeep(note, color);
-  });
+// WHEN the sunny button is clicked -> show sunny weather
+document.getElementById('sunny').addEventListener('click', function () {
+  showWeather('sunny');
+});
+
+// WHEN the cloudy button is clicked -> show cloudy weather
+document.getElementById('cloudy').addEventListener('click', function () {
+  showWeather('cloudy');
 });`,
 };
+
+/* ------------------------------------------------------------------ */
+/* Lesson 9 — Your First Screen                                        */
+/* ------------------------------------------------------------------ */
 
 const lesson1: LessonSeed = {
   id: 'lsn_how_apps_work',
   slug: 'how-apps-work',
-  title: 'How Apps Actually Work',
-  summary: 'Three languages, one web page: HTML gives structure, CSS gives style, JavaScript gives behavior and state.',
+  title: 'Your First Screen',
+  summary: 'The rule you already know, written in real JavaScript — then the tags that put a button on a page.',
   tier: 'both',
   ord: 9,
-  contentMd: `# How Apps Actually Work
+  contentMd: `# Your First Screen
 
-Every app you have ever used is built from the same three ideas. A web app is
-just a small machine that **takes input, remembers state, and shows output**.
+You have written rules like this one:
 
-## 1. HTML = structure
+    WHEN the sun is shining    -> the cat goes outside
+    WHEN the sun is not shining -> the cat stays inside
 
-HTML is the *skeleton*. Each tag says what a thing *is*: a heading, a button, a
-picture. Buttons in our soundboard look like this:
+That is already a program. It is just written in English.
 
-\`\`\`html
-<button class="pad" data-note="261.63" data-color="#ff6b6b">Do</button>
-\`\`\`
+This module writes **exactly the same rule** in JavaScript, then puts two
+buttons on a page so you can press them and watch it happen.
 
-The \`data-note\` and \`data-color\` attributes are little labels we stick onto the
-button so JavaScript can read them later. Think of them as sticky notes.
+Nothing new happens here. Only the spelling changes.
 
-## 2. CSS = style
+## 1. The same rule, in JavaScript
 
-CSS decides how the skeleton *looks*. Selectors like \`.pad\` find elements and
-apply rules:
+    const world = document.getElementById('world');
 
-\`\`\`css
-.pad { width: 120px; border-radius: 20px; background: #2a2a3a; }
-\`\`\`
+    function showWeather(weather) {
+      if (weather === 'sunny') {
+        world.textContent = 'The sun is shining. The cat goes outside.';
+      } else {
+        world.textContent = 'It is cloudy. The cat stays inside.';
+      }
+    }
 
-Change a number, refresh the page, and the whole app looks different. CSS is
-the fastest way to feel powerful.
+Read the middle out loud:
 
-## 3. JavaScript = behavior and state
+- IF the weather is sunny
+- THEN the page says the cat goes outside
+- ELSE the page says the cat stays inside
 
-JavaScript is the *brain*. It listens for clicks, remembers values, and calls
-functions. Our whole soundboard hangs on one idea: **an event listener**.
+That is if / else. You met it as "Otherwise". This is the same idea wearing
+different clothes.
 
-\`\`\`js
-document.querySelectorAll('.pad').forEach(function (pad) {
-  pad.addEventListener('click', function () {
-    playBeep(Number(pad.dataset.note), pad.dataset.color);
-  });
-});
-\`\`\`
+## 2. What the punctuation is for
 
-Read that out loud: *find every pad, and when one is clicked, read its note and
-color, then beep.*
+The punctuation is not decoration and it is not there to be annoying. Every mark
+has one job:
 
-## The state idea
+- 'world' — the quotes mean *this is a name*. The computer should look it up,
+  not try to run it.
+- (weather) — the parentheses hold the **input** to a function.
+- { } — the braces hold the steps that belong together.
+- ; — the full stop at the end of a sentence.
+- === — "is exactly equal to". There are three equals signs so the computer
+  never confuses it with the single = that means "put this in the box".
 
-**State** is just information the app remembers while it runs. A score, a
-current color, whether the music is playing — those are state. In the soundboard
-the state is the *background color* and the *last note played*.
+If you can point at each mark and say what it does, you can read almost any
+small program.
 
-A useful habit: when something is wrong, ask **"where does the state live, and
-who changes it?"**
+## 3. A page is made of named pieces
+
+A web page is a list of pieces. Each piece is a **tag**:
+
+    <h1>Cat and the Weather</h1>
+    <p id="world">The cat is inside.</p>
+    <button id="sunny">Sunny</button>
+
+- h1 — a big heading.
+- p — a paragraph.
+- button — a button.
+
+An **id** is a name tag. id="world" means: this piece is called world, and
+document.getElementById('world') will find it. That is the only reason the id
+exists — so the JavaScript has something to grab hold of.
+
+Notice that tags cannot do logic. They only say what things *are*.
+
+## 4. When it is clicked
+
+One more idea and the page comes alive:
+
+    document.getElementById('sunny').addEventListener('click', function () {
+      showWeather('sunny');
+    });
+
+Read it: *find the thing called sunny; when it is clicked, run showWeather and
+tell it the weather is sunny.*
+
+That is the event rule from module 6: WHEN clicked THEN do something.
+
+## 5. What we are not doing yet
+
+CSS — the styling language — is not part of this module. It changes how things
+**look**. It never changes what they **do**.
+
+There is a little CSS in the starter's third tab so the page does not look like
+a 1990s spreadsheet. You can ignore all of it.
 
 ## Try This Now
 
-1. Click each pad and watch the background color change.
-2. In the CSS, change the \`.pad\` width from \`120px\` to \`90px\` and run it again.
-3. Add a fourth button in the HTML: copy a button, change the text to \`La\`, and
-   set \`data-note="440.00"\`.
+1. Press **Sunny**. Press **Cloudy**. Watch the sentence change.
+2. In the JavaScript, change the cloudy sentence to "It is grey. The cat stays
+   inside." and run it again.
+3. When that feels easy, take the **Add a Rain Button** challenge: a third
+   button, and a third case your rule has to handle.
 
-When you are ready, open the **Make It Yours** challenge.
+## Remember
+
+- Same rule, new spelling: if / else.
+- Tags say what a thing **is**. An id gives it a **name**.
+- addEventListener('click', ...) means WHEN clicked.
+- Every punctuation mark has a job. Point at it and say what it does.
 `,
   diagram: {
     kind: 'flow',
     nodes: [
-      { id: 'html', label: 'HTML\nstructure' },
-      { id: 'css', label: 'CSS\nstyle' },
-      { id: 'js', label: 'JS\nstate + events' },
+      { id: 'click', label: 'WHEN clicked' },
+      { id: 'rule', label: 'if / else' },
+      { id: 'screen', label: 'div#world\nsentence changes' },
     ],
     edges: [
-      { from: 'html', to: 'css' },
-      { from: 'html', to: 'js' },
+      { from: 'click', to: 'rule' },
+      { from: 'rule', to: 'screen' },
     ],
   },
   videoUrl: null,
   videoPath: null,
-  starter: { title: 'Soundboard Dashboard', files: soundboardFiles },
+  starter: { title: 'Cat and the Weather', files: catWeatherFiles },
 };
 
 const challenge1: ChallengeSeed = {
-  id: 'chg_make_it_yours',
-  slug: 'make-it-yours-soundboard',
-  title: 'Make It Yours: Soundboard',
-  summary: 'Add a fourth sound button tuned to high C, and give the page a brand-new color.',
+  id: 'chg_add_a_rain_button',
+  slug: 'add-a-rain-button',
+  title: 'Add a Rain Button',
+  summary: 'A third button, a third branch. Two branches are no longer enough.',
   tier: 'both',
   ord: 11,
-  instructionsMd: `# Make It Yours
+  instructionsMd: `# Add a Rain Button
 
-The starter soundboard has three pads: Do, Mi, and Sol.
+The page has two buttons: **Sunny** and **Cloudy**. Add a third one for rain.
 
 Your job:
 
-1. Add a **fourth pad** tuned to **high C** — set its \`data-note\` to \`523.25\`.
-2. Give that pad a new color: \`#9b5de5\`.
+1. Add a **button** in the HTML. Give it the id **rain** and the label "Rain".
+2. **Wire it up** in the JavaScript, the same way the other two are wired up.
+3. Add a **third branch**: when it is raining, the page should say it is raining
+   and the cat stays inside.
 
-You do not need to touch the JavaScript — the existing loop finds every \`.pad\`
-automatically, so your new button will just work.
-`,
-  starterFiles: soundboardFiles,
+Step 3 is the interesting one. Two branches cannot cover three weathers.
+
+When you are done, all three buttons should change the sentence on the page.`,
+  starterFiles: catWeatherFiles,
   hints: [
-    'Copy one <button class="pad" ...> line and paste it after the last one.',
-    'The note for high C is 523.25 Hz.',
-    'Set data-color="#9b5de5" on the new button.',
+    'Copy the cloudy button line in the HTML and change both the id and the label.',
+    'Copy the cloudy addEventListener block in the JavaScript and change cloudy to rain.',
+    'Inside showWeather you need something between the if and the else. It looks like: else if (weather === ...).',
+    'The rain sentence should contain the word raining.',
   ],
   checks: [
     {
-      id: 'fourth-note',
-      label: 'A pad is tuned to high C (523.25)',
+      id: 'rain-button',
+      label: 'There is a button named rain',
       type: 'regex',
       file: 'html',
-      pattern: 'data-note\\s*=\\s*["\']523\\.25["\']',
-      hint: 'Add data-note="523.25" to your new button.',
+      pattern: 'id\\s*=\\s*["\']rain["\']',
+      flags: 'i',
+      hint: 'Add id="rain" to your new button.',
     },
     {
-      id: 'new-color',
-      label: 'The new pad uses the color #9b5de5',
-      type: 'includes',
-      file: 'html',
-      value: '#9b5de5',
-      hint: 'Add data-color="#9b5de5" to the new button.',
+      id: 'rain-wired',
+      label: 'The rain button is wired up in JavaScript',
+      type: 'regex',
+      file: 'js',
+      pattern: 'getElementById\\s*\\(\\s*["\']rain["\']\\s*\\)',
+      flags: 'i',
+      hint: "Add document.getElementById('rain').addEventListener('click', ...) in the JavaScript.",
     },
     {
-      id: 'keeps-beeps',
-      label: 'The sound function is still defined',
+      id: 'rain-branch',
+      label: 'There is a third branch (else if)',
+      type: 'regex',
+      file: 'js',
+      pattern: 'else\\s+if',
+      hint: 'Add else if (weather === ...) between the if and the else.',
+    },
+    {
+      id: 'rain-text',
+      label: 'The raining sentence says it is raining',
+      type: 'regex',
+      file: 'js',
+      pattern: 'raining',
+      flags: 'i',
+      hint: 'Set world.textContent to a sentence containing the word raining.',
+    },
+    {
+      id: 'keeps-function',
+      label: 'showWeather still exists',
       type: 'custom',
       file: 'js',
       checker: 'defines-function',
-      value: 'playBeep',
-      hint: 'Do not delete playBeep().',
+      value: 'showWeather',
+      hint: 'Do not delete showWeather(). Add a branch inside it instead.',
     },
   ],
 };
