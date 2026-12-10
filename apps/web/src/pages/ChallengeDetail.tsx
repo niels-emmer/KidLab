@@ -17,7 +17,6 @@ import {
   type ChallengeCheckResponse,
   type ProjectFiles,
 } from "@/lib/api";
-import { markChallengeCompleted } from "@/lib/storage";
 import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -106,7 +105,6 @@ export function ChallengeDetailPage() {
       if (response.earnedHint) setEarnedHint(response.earnedHint);
       if (response.passed && !passed) {
         setPassed(true);
-        markChallengeCompleted(slug);
         toast({
           title: "Challenge complete! 🎉",
           description: "Brilliant work. Try another one?",

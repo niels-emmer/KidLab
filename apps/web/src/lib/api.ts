@@ -86,6 +86,7 @@ export interface ChallengeSummary {
   tier: LessonTier;
   order: number;
   kind?: ChallengeKind;
+  completed?: boolean;
 }
 
 export interface ChallengeCheckSpec {
@@ -244,14 +245,81 @@ export interface AppConfig {
   defaults: { dailyAiLimit: number };
   templates: TemplateInfo[];
   media: boolean;
-  /** True on a fresh database that has not run the first-run wizard yet. */
+  /** A fresh database: show the parent-account setup wizard. */
   needsSetup: boolean;
+  /** A legacy PIN install with no parent account: show the upgrade screen. */
+  needsMigration: boolean;
+  smtpConfigured: boolean;
+  appUrlConfigured: boolean;
 }
 
-export interface SetupChild {
+export interface AccountInfo {
+  id: string;
+  username: string;
+  email: string | null;
+  role: "kid" | "parent";
+}
+
+export interface AuthState {
+  account: AccountInfo | null;
+  profile: Profile | null;
+}
+
+export interface AdminProfile extends Profile {
+  hasAccount: boolean;
+  accountId: string | null;
+  username: string | null;
+  email: string | null;
+}
+
+export interface Invite {
+  id: string;
   name: string;
   avatar: string;
   tier: Tier;
+  email: string | null;
+  status: "pending" | "used" | "revoked" | "expired";
+  createdAt: string;
+  expiresAt: string;
+  usedAt: string | null;
+  profileId: string | null;
+}
+
+export interface CreatedInvite {
+  id: string;
+  code: string;
+  name: string;
+  avatar: string;
+  tier: Tier;
+  email: string | null;
+  expiresAt: string;
+  emailSent: boolean;
+}
+
+export interface InvitePreview {
+  name: string;
+  avatar: string;
+  tier: Tier;
+  emailHint: string | null;
+  expiresAt: string;
+  claim: boolean;
+}
+
+export interface PasswordRuleState {
+  id: string;
+  label: string;
+  hint: string;
+  passed: boolean;
+}
+
+export interface PasswordCheck {
+  ok: boolean;
+  issues: PasswordRuleState[];
+}
+
+export interface ProgressSummary {
+  challenges: string[];
+  lessons: string[];
 }
 
 export interface RunResult {
@@ -295,12 +363,11 @@ export type AgentResponse =
   | { stage: "test"; tests: AgentTest[]; passed: boolean };
 
 export interface ParentSettings {
-  pinEnabled: boolean;
-  /** True when the stored PIN still verifies as the demo default `1234`. */
-  pinIsDefault: boolean;
   llmConfigured: boolean;
   llmModel: string | null;
   dailyAiLimitDefault: number;
+  smtpConfigured: boolean;
+  appUrlConfigured: boolean;
 }
 
 export class ApiError extends Error {
@@ -316,42 +383,21 @@ export class ApiError extends Error {
 }
 
 const API_BASE = "/api";
-const PIN_STORAGE_KEY = "kidlab.parent.pin";
-
-let parentPin: string | null = readStoredPin();
-
-function readStoredPin(): string | null {
-  try {
-    return sessionStorage.getItem(PIN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setParentPin(pin: string | null): void {
-  parentPin = pin;
-  try {
-    if (pin) sessionStorage.setItem(PIN_STORAGE_KEY, pin);
-    else sessionStorage.removeItem(PIN_STORAGE_KEY);
-  } catch {
-    /* storage unavailable */
-  }
-}
-
-export function getParentPin(): string | null {
-  return parentPin ?? readStoredPin();
-}
 
 function extractError(data: unknown, status: number): string {
   // Prefer friendly, kid-safe status messages over raw server strings.
-  if (status === 401) return "That PIN doesn't look right. Try again.";
-  if (status === 403) return "The KidLab server refused that request. Is the API running?";
+  if (status === 401) return "That username or password didn't match. Try again.";
+  if (status === 403) return "You can only do that in your own space.";
   if (status === 404) return "We couldn't find that.";
-  if (status === 429) return "You've reached today's limit.";
+  if (status === 429) return "Too many tries. Wait a moment, then try again.";
   if (status >= 500) return "The KidLab server had a problem. Please try again.";
 
   if (data && typeof data === "object") {
     const record = data as Record<string, unknown>;
+    if (record.error && typeof record.error === "object") {
+      const err = record.error as Record<string, unknown>;
+      if (typeof err.message === "string" && err.message.trim()) return err.message;
+    }
     if (typeof record.error === "string" && record.error !== "forbidden") return record.error;
     if (typeof record.message === "string") return record.message;
   }
@@ -369,7 +415,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+    res = await fetch(`${API_BASE}${path}`, { credentials: "same-origin", ...init, headers });
   } catch {
     throw new ApiError(0, "Can't reach the KidLab server. Is it running?");
   }
@@ -391,11 +437,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
-export function parentFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const pin = getParentPin();
-  const headers = new Headers(init.headers);
-  if (pin) headers.set("X-Parent-Pin", pin);
-  return request<T>(path, { ...init, headers });
+/** Parent-only calls still go through the session cookie; kept for readability. */
+function parentFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return request<T>(path, init);
 }
 
 function jsonBody(body: unknown): RequestInit {
@@ -406,16 +450,46 @@ export const api = {
   health: () => request<HealthStatus>("/health"),
   config: () => request<AppConfig>("/config"),
 
-  listProfiles: () => request<Profile[]>("/profiles"),
+  // --- Auth ---------------------------------------------------------------
+  login: (username: string, password: string) =>
+    request<AuthState>("/auth/login", jsonBody({ username, password })),
+  logout: () => request<{ ok: true }>("/auth/logout", { method: "POST" }),
+  me: () => request<AuthState>("/auth/me"),
+  changePassword: (body: { currentPassword: string; newPassword: string }) =>
+    request<{ ok: true }>("/auth/password/change", jsonBody(body)),
+  checkPassword: (body: { password: string; username?: string; name?: string; email?: string }) =>
+    request<PasswordCheck>("/auth/password/check", jsonBody(body)),
+  requestReset: (username: string) =>
+    request<{ ok: true }>("/auth/password/reset-request", jsonBody({ username })),
+  resetPassword: (token: string, newPassword: string) =>
+    request<{ ok: true }>("/auth/password/reset", jsonBody({ token, newPassword })),
+
+  // --- First-run / migration ---------------------------------------------
+  setup: (parentPassword: string) =>
+    request<{ ok: true; account: AccountInfo | null }>("/setup", jsonBody({ parentPassword })),
+  migrate: (pin: string, parentPassword: string) =>
+    request<{
+      ok: true;
+      claims: Array<{ profileId: string; name: string; avatar: string; tier: Tier; code: string; expiresAt: string }>;
+    }>("/setup/migrate", jsonBody({ pin, parentPassword })),
+
+  // --- Profiles -----------------------------------------------------------
+  listProfiles: () => parentFetch<AdminProfile[]>("/profiles"),
   createProfile: (body: {
     name: string;
     avatar: string;
     tier: Tier;
     dailyAiLimit?: number;
-  }) => request<Profile>("/profiles", jsonBody(body)),
+  }) => parentFetch<AdminProfile>("/profiles", jsonBody(body)),
   updateProfile: (id: string, body: Partial<Pick<Profile, "name" | "avatar" | "tier" | "dailyAiLimit">>) =>
-    request<Profile>(`/profiles/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
-  deleteProfile: (id: string) => request<{ ok: true }>(`/profiles/${id}`, { method: "DELETE" }),
+    parentFetch<AdminProfile>(`/profiles/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteProfile: (id: string) => parentFetch<{ ok: true }>(`/profiles/${id}`, { method: "DELETE" }),
+  claimProfile: (id: string) =>
+    parentFetch<{ ok: true; code: string; expiresAt: string }>(`/parent/profiles/${id}/claim`, {
+      method: "POST",
+    }),
+  setKidPassword: (accountId: string, newPassword: string) =>
+    parentFetch<{ ok: true }>(`/parent/accounts/${accountId}/password`, jsonBody({ newPassword })),
 
   listProjects: (profileId: string) => request<ProjectSummary[]>(`/profiles/${profileId}/projects`),
   getProject: (id: string) => request<Project>(`/projects/${id}`),
@@ -466,6 +540,13 @@ export const api = {
       body: JSON.stringify({ ruleIds, ...(ticks ? { ticks } : {}) }),
     }),
 
+  // --- Progress -----------------------------------------------------------
+  getProgress: () => request<ProgressSummary>("/progress"),
+  markProgress: (kind: "challenge" | "lesson", slug: string) =>
+    request<{ ok: true }>("/progress", jsonBody({ kind, slug })),
+  importProgress: (body: { challenges?: string[]; lessons?: string[] }) =>
+    request<{ ok: true; imported: number }>("/progress/import", jsonBody(body)),
+
   run: (body: { language: string; code: string; stdin?: string }) =>
     request<RunResult>("/run", jsonBody(body)),
 
@@ -491,18 +572,20 @@ export const api = {
     consoleOutput?: string;
   }) => request<AgentResponse>("/agent", jsonBody(body)),
 
-  setup: (body: { parentPin: string; children: SetupChild[] }) =>
-    request<{ ok: true; profiles: Profile[] }>("/setup", jsonBody(body)),
+  // --- Invites ------------------------------------------------------------
+  listInvites: () => parentFetch<Invite[]>("/invites"),
+  createInvite: (body: { name: string; avatar: string; tier: Tier; email?: string }) =>
+    parentFetch<{ ok: true; invite: CreatedInvite }>("/invites", jsonBody(body)),
+  revokeInvite: (id: string) => parentFetch<{ ok: true }>(`/invites/${id}`, { method: "DELETE" }),
+  previewInvite: (code: string) =>
+    request<InvitePreview>(`/invites/${encodeURIComponent(code)}`),
+  acceptInvite: (code: string, username: string, password: string) =>
+    request<AuthState>(`/invites/${encodeURIComponent(code)}/accept`, jsonBody({ username, password })),
 
-  parentLogin: (pin: string) => request<{ ok: boolean }>("/parent/login", jsonBody({ pin })),
+  // --- Parent settings ----------------------------------------------------
   parentSettings: () => parentFetch<ParentSettings>("/parent/settings"),
   updateParentSettings: (body: { dailyAiLimitDefault?: number }) =>
     parentFetch<{ ok: true }>("/parent/settings", {
-      method: "PUT",
-      body: JSON.stringify(body),
-    }),
-  changeParentPin: (body: { currentPin: string; newPin: string }) =>
-    parentFetch<{ ok: true }>("/parent/pin", {
       method: "PUT",
       body: JSON.stringify(body),
     }),

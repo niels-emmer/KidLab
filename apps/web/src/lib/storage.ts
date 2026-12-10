@@ -51,6 +51,16 @@ export function markLessonOpened(slug: string): void {
 export const PROFILE_STORAGE_KEY = "kidlab.profileId";
 export const THEME_STORAGE_KEY = "kidlab.theme";
 
+/** Remove the pre-auth progress keys after importing them to the server. */
+export function clearLegacyProgress(): void {
+  try {
+    localStorage.removeItem(COMPLETED_KEY);
+    localStorage.removeItem(OPENED_LESSONS_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 export function readLocal(key: string): string | null {
   try {
     return localStorage.getItem(key);

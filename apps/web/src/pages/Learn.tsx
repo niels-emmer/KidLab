@@ -2,7 +2,6 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, CheckCircle2, PlayCircle, Sparkles } from "lucide-react";
 import { api, type Lesson, type LessonTier } from "@/lib/api";
-import { getOpenedLessons } from "@/lib/storage";
 import { PageHeading } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
@@ -45,7 +44,9 @@ export function LearnPage() {
     setLoading(true);
     setError(null);
     try {
-      setLessons(await api.listLessons());
+      const [nextLessons, progress] = await Promise.all([api.listLessons(), api.getProgress()]);
+      setLessons(nextLessons);
+      setOpened(progress.lessons);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load lessons.");
     } finally {
@@ -54,7 +55,6 @@ export function LearnPage() {
   }, []);
 
   React.useEffect(() => {
-    setOpened(getOpenedLessons());
     void load();
   }, [load]);
 

@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { FlaskConical, Loader2, PlayCircle, Sparkles } from "lucide-react";
 import { api, type Lesson } from "@/lib/api";
 import { useProfile } from "@/contexts/ProfileProvider";
-import { markLessonOpened } from "@/lib/storage";
 import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -103,7 +102,7 @@ export function LessonDetailPage() {
     try {
       const data = await api.getLesson(slug);
       setLesson(data);
-      markLessonOpened(data.slug);
+      void api.markProgress("lesson", data.slug).catch(() => undefined);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load this lesson.");
     } finally {

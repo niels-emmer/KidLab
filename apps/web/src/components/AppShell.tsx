@@ -31,14 +31,14 @@ const NAV_ITEMS = [
 ] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { profile, clearProfile } = useProfile();
+  const { profile, account, isParent, logout } = useProfile();
   const navigate = useNavigate();
   const [stuffOpen, setStuffOpen] = React.useState(false);
 
-  function switchProfile() {
-    clearProfile();
+  async function signOut() {
+    await logout();
     setStuffOpen(false);
-    navigate("/");
+    navigate("/", { replace: true });
   }
 
   return (
@@ -53,7 +53,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-border/80 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="container flex items-center gap-3 py-3">
           <NavLink
-            to={profile ? "/home" : "/"}
+            to={isParent ? "/parent" : profile ? "/home" : "/"}
             className="focus-ring flex items-center gap-2 rounded-xl text-lg font-extrabold tracking-tight"
           >
             <span className="flex size-11 items-center justify-center rounded-2xl bg-accent-coral text-2xl shadow-[0_3px_0_hsl(var(--primary-strong))]">
@@ -62,25 +62,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             KidLab
           </NavLink>
 
-          <nav aria-label="Main" className="ml-2 hidden items-center gap-1 md:flex">
-            {NAV_ITEMS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  cn(
-                    "focus-ring flex min-h-12 items-center gap-2 whitespace-nowrap rounded-xl px-4 text-[16px] font-bold transition-colors",
-                    isActive
-                      ? "bg-card text-foreground shadow-e1"
-                      : "text-muted-foreground hover:bg-card hover:text-foreground",
-                  )
-                }
-              >
-                <item.icon className="size-5" />
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
+          {!isParent ? (
+            <nav aria-label="Main" className="ml-2 hidden items-center gap-1 md:flex">
+              {NAV_ITEMS.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    cn(
+                      "focus-ring flex min-h-12 items-center gap-2 whitespace-nowrap rounded-xl px-4 text-[16px] font-bold transition-colors",
+                      isActive
+                        ? "bg-card text-foreground shadow-e1"
+                        : "text-muted-foreground hover:bg-card hover:text-foreground",
+                    )
+                  }
+                >
+                  <item.icon className="size-5" />
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
+          ) : null}
 
           <div className="ml-auto flex items-center gap-2">
             <ThemeToggle className="hidden md:inline-flex" />
@@ -101,9 +103,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
                 <span className="sr-only">Open my stuff</span>
               </button>
+            ) : account ? (
+              <>
+                <span className="flex min-h-12 items-center gap-2 rounded-full border-2 border-border bg-card px-3 text-sm font-extrabold">
+                  <Shield className="size-4 text-primary" />
+                  Grown-ups
+                </span>
+                <Button variant="outline" onClick={signOut}>
+                  <LogOut className="size-4" />
+                  Log out
+                </Button>
+              </>
             ) : (
               <Button variant="outline" onClick={() => navigate("/")}>
-                Choose profile
+                Log in
               </Button>
             )}
           </div>
@@ -121,39 +134,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </footer>
 
-      {/* Mobile bottom destinations */}
-      <nav
-        aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur md:hidden"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-      >
-        <div className="grid grid-cols-3">
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                cn(
-                  "focus-ring flex min-h-[62px] flex-col items-center justify-center gap-0.5 text-[12px] font-bold transition-colors",
-                  isActive
-                    ? "bg-accent-coral-soft text-[hsl(var(--primary-strong))]"
-                    : "text-muted-foreground hover:bg-secondary",
-                )
-              }
-            >
-              <item.icon className="size-6" />
-              {item.label}
-            </NavLink>
-          ))}
-        </div>
-      </nav>
+      {/* Mobile bottom destinations (kids only) */}
+      {!isParent ? (
+        <nav
+          aria-label="Main"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur md:hidden"
+          style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        >
+          <div className="grid grid-cols-3">
+            {NAV_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  cn(
+                    "focus-ring flex min-h-[62px] flex-col items-center justify-center gap-0.5 text-[12px] font-bold transition-colors",
+                    isActive
+                      ? "bg-accent-coral-soft text-[hsl(var(--primary-strong))]"
+                      : "text-muted-foreground hover:bg-secondary",
+                  )
+                }
+              >
+                <item.icon className="size-6" />
+                {item.label}
+              </NavLink>
+            ))}
+          </div>
+        </nav>
+      ) : null}
 
       <Dialog open={stuffOpen} onOpenChange={setStuffOpen}>
         <DialogContent className="left-auto right-0 top-0 flex h-[100dvh] max-h-[100dvh] w-full max-w-sm translate-x-0 translate-y-0 flex-col gap-0 rounded-none rounded-l-3xl p-0 sm:max-w-sm">
           <div className="shrink-0 border-b border-border p-5 pr-16">
             <DialogTitle className="flex items-center gap-3">
               <span className="flex size-12 items-center justify-center rounded-full bg-accent-grape-soft text-2xl">
-                {profile?.avatar ?? "🧪"}
+                {profile?.avatar ?? "🧑"}
               </span>
               <span>
                 {profile?.name ?? "My stuff"}
@@ -165,7 +180,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             </DialogTitle>
             <DialogDescription className="mt-2">
-              Your projects, your progress, and the grown-ups door.
+              Your projects, your progress, and your own login.
             </DialogDescription>
           </div>
 
@@ -199,28 +214,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <div className="my-3 h-px bg-border" />
 
-            <ul className="space-y-1">
-              <SheetLink
-                to="/parent"
-                icon={<Shield className="size-5" />}
-                onNavigate={() => setStuffOpen(false)}
+            <div className="mt-4 px-1">
+              <button
+                type="button"
+                onClick={signOut}
+                className="focus-ring flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[16px] font-bold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
               >
-                Grown-ups
-              </SheetLink>
-            </ul>
-
-            {profile ? (
-              <div className="mt-4 px-1">
-                <button
-                  type="button"
-                  onClick={switchProfile}
-                  className="focus-ring flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[16px] font-bold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                >
-                  <LogOut className="size-5" />
-                  Switch profile
-                </button>
-              </div>
-            ) : null}
+                <LogOut className="size-5" />
+                Log out
+              </button>
+            </div>
           </div>
 
           <div className="shrink-0 border-t border-border p-4">

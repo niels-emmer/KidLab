@@ -1,33 +1,30 @@
 import * as React from "react";
-import { Cpu, KeyRound, Loader2, Save, Server, ShieldCheck } from "lucide-react";
-import { api, ApiError, setParentPin, type ParentSettings } from "@/lib/api";
+import { Cpu, KeyRound, Loader2, Mail, Save, Server, ShieldCheck } from "lucide-react";
+import { api, type ParentSettings } from "@/lib/api";
+import { useProfile } from "@/contexts/ProfileProvider";
 import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ErrorState, LoadingState } from "@/components/States";
+import { PasswordLesson } from "@/components/PasswordLesson";
 import { errorMessage } from "@/lib/utils";
 
-const PIN_RE = /^[A-Za-z0-9]{4,20}$/;
-
-export function SettingsTab({
-  onPinChanged,
-}: {
-  onPinChanged?: (pinIsDefault: boolean) => void;
-}) {
+export function SettingsTab() {
   const { toast } = useToast();
+  const { account } = useProfile();
   const [settings, setSettings] = React.useState<ParentSettings | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [limit, setLimit] = React.useState("50");
   const [saving, setSaving] = React.useState(false);
 
-  const [currentPin, setCurrentPin] = React.useState("");
-  const [newPin, setNewPin] = React.useState("");
-  const [confirmNewPin, setConfirmNewPin] = React.useState("");
-  const [pinSaving, setPinSaving] = React.useState(false);
-  const [pinError, setPinError] = React.useState<string | null>(null);
+  const [currentPassword, setCurrentPassword] = React.useState("");
+  const [newPassword, setNewPassword] = React.useState("");
+  const [validPassword, setValidPassword] = React.useState(false);
+  const [savingPassword, setSavingPassword] = React.useState(false);
+  const [passwordError, setPasswordError] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -65,40 +62,24 @@ export function SettingsTab({
     }
   }
 
-  async function changePin() {
-    setPinError(null);
-    if (!currentPin) {
-      setPinError("Enter your current PIN.");
+  async function changePassword(event: React.FormEvent) {
+    event.preventDefault();
+    setPasswordError(null);
+    if (!currentPassword || !validPassword) {
+      setPasswordError("Enter your current password and choose a stronger new one.");
       return;
     }
-    if (!PIN_RE.test(newPin)) {
-      setPinError("The new PIN needs 4–20 letters or numbers.");
-      return;
-    }
-    if (newPin !== confirmNewPin) {
-      setPinError("The new PINs don't match.");
-      return;
-    }
-    setPinSaving(true);
+    setSavingPassword(true);
     try {
-      await api.changeParentPin({ currentPin, newPin });
-      // Keep this tab's cached PIN in step with the server, or every later
-      // parent request would use the old value.
-      setParentPin(newPin);
-      setSettings((prev) => (prev ? { ...prev, pinIsDefault: false } : prev));
-      onPinChanged?.(false);
-      setCurrentPin("");
-      setNewPin("");
-      setConfirmNewPin("");
-      toast({ title: "Parent PIN changed", variant: "success" });
+      await api.changePassword({ currentPassword, newPassword });
+      toast({ title: "Password changed", variant: "success" });
+      setCurrentPassword("");
+      setNewPassword("");
+      setValidPassword(false);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        setPinError("That current PIN is wrong.");
-      } else {
-        setPinError(errorMessage(err));
-      }
+      setPasswordError(err instanceof Error ? err.message : "Couldn't change the password.");
     } finally {
-      setPinSaving(false);
+      setSavingPassword(false);
     }
   }
 
@@ -108,64 +89,6 @@ export function SettingsTab({
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <section className="space-y-4 rounded-xl border border-border bg-card p-5">
-        <div className="flex items-center gap-2">
-          <KeyRound className="size-5 text-primary" />
-          <h3 className="font-bold">Change parent PIN</h3>
-          {settings.pinIsDefault ? <Badge variant="warning">Demo default</Badge> : null}
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {settings.pinIsDefault
-            ? "This is still the default 1234. Pick your own PIN before the kids guess it."
-            : "Update the PIN that unlocks the Grown-ups area."}
-        </p>
-
-        <div className="space-y-3">
-          <div className="space-y-2">
-            <Label htmlFor="current-pin">Current PIN</Label>
-            <Input
-              id="current-pin"
-              type="password"
-              autoComplete="current-password"
-              value={currentPin}
-              onChange={(event) => setCurrentPin(event.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="new-pin">New PIN</Label>
-            <Input
-              id="new-pin"
-              type="password"
-              autoComplete="new-password"
-              value={newPin}
-              onChange={(event) => setNewPin(event.target.value)}
-              placeholder="4–20 letters or numbers"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="confirm-new-pin">Type the new PIN again</Label>
-            <Input
-              id="confirm-new-pin"
-              type="password"
-              autoComplete="new-password"
-              value={confirmNewPin}
-              onChange={(event) => setConfirmNewPin(event.target.value)}
-            />
-          </div>
-        </div>
-
-        {pinError ? (
-          <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm font-semibold text-destructive">
-            {pinError}
-          </p>
-        ) : null}
-
-        <Button onClick={() => void changePin()} disabled={pinSaving}>
-          {pinSaving ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
-          Change PIN
-        </Button>
-      </section>
-
       <section className="space-y-4 rounded-xl border border-border bg-card p-5">
         <div className="flex items-center gap-2">
           <ShieldCheck className="size-5 text-primary" />
@@ -196,38 +119,86 @@ export function SettingsTab({
         <div className="rounded-lg bg-muted p-3 text-sm">
           <p className="flex items-center gap-2 font-semibold">
             <Cpu className="size-4" />
-            {settings.llmConfigured ? "LLM is configured" : "Using local hints only"}
+            {settings.llmConfigured ? (
+              <>
+                LLM connected <Badge variant="mint">on</Badge>
+              </>
+            ) : (
+              <>
+                Offline mentor <Badge variant="secondary">no LLM key</Badge>
+              </>
+            )}
           </p>
-          <p className="mt-1 text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             {settings.llmConfigured
-              ? `Model: ${settings.llmModel ?? "configured"}`
-              : "No cloud model is set up, so the mentor gives offline, rule-based hints."}
+              ? `Using ${settings.llmModel ?? "the configured model"}.`
+              : "Hints are rule-based and free. Add LLM_API_KEY and LLM_MODEL to enable a model."}
           </p>
         </div>
       </section>
 
-      <section className="space-y-3 rounded-xl border border-border bg-card p-5">
+      <section className="space-y-4 rounded-xl border border-border bg-card p-5">
         <div className="flex items-center gap-2">
-          <Server className="size-5 text-primary" />
-          <h3 className="font-bold">Your data stays home</h3>
+          <KeyRound className="size-5 text-primary" />
+          <h3 className="font-bold">Change your password</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-          Profiles, projects, lessons, and mentor logs are stored on this home server. Nothing is
-          sent to an external service unless a parent configures an LLM.
+          Signed in as <span className="font-mono font-bold">{account?.username ?? "parent"}</span>.
         </p>
-        <div className="flex flex-wrap gap-2 pt-1">
-          <Badge variant="secondary">Local database</Badge>
-          <Badge variant="secondary">No analytics</Badge>
-          <Badge variant={settings.pinEnabled ? "success" : "warning"}>
-            {settings.pinEnabled ? "Parent PIN on" : "Parent PIN off"}
-          </Badge>
+
+        <form onSubmit={changePassword} className="space-y-3">
+          <div className="space-y-2">
+            <Label htmlFor="current-password">Current password</Label>
+            <Input
+              id="current-password"
+              type="password"
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(event) => setCurrentPassword(event.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="new-password">New password</Label>
+            <Input
+              id="new-password"
+              type="password"
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+            />
+          </div>
+          <PasswordLesson
+            password={newPassword}
+            username={account?.username}
+            onValidChange={setValidPassword}
+          />
+          {passwordError ? (
+            <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm font-semibold text-destructive">
+              {passwordError}
+            </p>
+          ) : null}
+          <Button type="submit" disabled={savingPassword}>
+            {savingPassword ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
+            Change password
+          </Button>
+        </form>
+      </section>
+
+      <section className="space-y-3 rounded-xl border border-border bg-card p-5 lg:col-span-2">
+        <div className="flex items-center gap-2">
+          <Mail className="size-5 text-primary" />
+          <h3 className="font-bold">Email &amp; links</h3>
+          {settings.smtpConfigured ? <Badge variant="mint">SMTP on</Badge> : <Badge variant="secondary">SMTP off</Badge>}
         </div>
-        {!settings.pinEnabled ? (
-          <p className="rounded-lg bg-warning/10 p-3 text-sm text-foreground">
-            A parent PIN isn't set yet. Ask whoever set up KidLab on the server to add one, so the
-            Parent area is protected.
-          </p>
-        ) : null}
+        <p className="text-sm text-muted-foreground">
+          {settings.smtpConfigured
+            ? "Invite and password-reset emails are sent through your configured SMTP server."
+            : "Email is off. Invite codes still work in chat, and kids without email can have a password set here."}
+        </p>
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Server className="size-4" />
+          Public link base: {settings.appUrlConfigured ? "configured" : "not set (set APP_URL for email links)"}
+        </p>
       </section>
     </div>
   );

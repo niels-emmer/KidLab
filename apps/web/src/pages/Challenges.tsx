@@ -2,7 +2,6 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, CheckCircle2, Circle, Swords } from "lucide-react";
 import { api, type ChallengeSummary, type LessonTier } from "@/lib/api";
-import { getCompletedChallenges } from "@/lib/storage";
 import { PageHeading } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
@@ -22,8 +21,6 @@ export function ChallengesPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState<Filter>("all");
-  const [completed, setCompleted] = React.useState<string[]>([]);
-
   const load = React.useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -37,7 +34,6 @@ export function ChallengesPage() {
   }, []);
 
   React.useEffect(() => {
-    setCompleted(getCompletedChallenges());
     void load();
   }, [load]);
 
@@ -92,7 +88,7 @@ export function ChallengesPage() {
       ) : (
         <ul className="grid gap-5 md:grid-cols-2">
           {visible.map((challenge) => {
-            const done = completed.includes(challenge.slug);
+            const done = Boolean(challenge.completed);
             return (
               <li key={challenge.id}>
                 <Link

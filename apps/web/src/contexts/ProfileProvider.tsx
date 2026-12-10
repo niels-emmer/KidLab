@@ -1,16 +1,23 @@
 import * as React from "react";
-import { api, type Profile, type Tier } from "@/lib/api";
-import { PROFILE_STORAGE_KEY, readLocal, removeLocal, writeLocal } from "@/lib/storage";
+import { api, ApiError, type AccountInfo, type AuthState, type Profile, type Tier } from "@/lib/api";
+import { clearLegacyProgress, getCompletedChallenges, getOpenedLessons } from "@/lib/storage";
 
 interface ProfileContextValue {
   profiles: Profile[];
   profile: Profile | null;
   profileId: string | null;
+  account: AccountInfo | null;
+  role: "kid" | "parent" | null;
+  isParent: boolean;
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
+  /** Kept for compatibility: selection is now a login. */
   selectProfile: (id: string) => void;
+  /** Log out (the "switch user" action). */
   clearProfile: () => void;
+  login: (username: string, password: string) => Promise<AuthState>;
+  logout: () => Promise<void>;
   isExplorer: boolean;
   /** Larger controls and simpler copy for younger explorers. */
   big: boolean;
@@ -19,79 +26,111 @@ interface ProfileContextValue {
 
 const ProfileContext = React.createContext<ProfileContextValue | null>(null);
 
+/** Move any pre-auth localStorage progress onto the just-logged-in account. */
+async function importLegacyProgress(): Promise<void> {
+  const challenges = getCompletedChallenges();
+  const lessons = getOpenedLessons();
+  if (challenges.length === 0 && lessons.length === 0) return;
+  try {
+    await api.importProgress({ challenges, lessons });
+    clearLegacyProgress();
+  } catch {
+    /* try again next login; worst case the progress is local-only */
+  }
+}
+
 export function ProfileProvider({ children }: { children: React.ReactNode }) {
-  const [profiles, setProfiles] = React.useState<Profile[]>([]);
-  const [profileId, setProfileId] = React.useState<string | null>(() =>
-    readLocal(PROFILE_STORAGE_KEY),
-  );
+  const [profile, setProfile] = React.useState<Profile | null>(null);
+  const [account, setAccount] = React.useState<AccountInfo | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+
+  const applyAuth = React.useCallback((state: AuthState) => {
+    setAccount(state.account);
+    setProfile(state.profile);
+  }, []);
 
   const refresh = React.useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const list = await api.listProfiles();
-      setProfiles(list);
-      setProfileId((current) => {
-        if (current && !list.some((p) => p.id === current)) {
-          removeLocal(PROFILE_STORAGE_KEY);
-          return null;
-        }
-        return current;
-      });
+      const state = await api.me();
+      applyAuth(state);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load profiles.");
+      applyAuth({ account: null, profile: null });
+      // A 401 is simply "not logged in"; anything else is worth showing.
+      if (err instanceof ApiError && err.status !== 401) {
+        setError(err.message);
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyAuth]);
 
   React.useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  const selectProfile = React.useCallback((id: string) => {
-    setProfileId(id);
-    writeLocal(PROFILE_STORAGE_KEY, id);
+  const login = React.useCallback(
+    async (username: string, password: string) => {
+      const state = await api.login(username, password);
+      applyAuth(state);
+      if (state.profile) await importLegacyProgress();
+      return state;
+    },
+    [applyAuth],
+  );
+
+  const logout = React.useCallback(async () => {
+    try {
+      await api.logout();
+    } catch {
+      /* clearing local state below is enough */
+    }
+    applyAuth({ account: null, profile: null });
+  }, [applyAuth]);
+
+  const selectProfile = React.useCallback((_id: string) => {
+    // Selection is no longer a thing; log in instead.
   }, []);
 
   const clearProfile = React.useCallback(() => {
-    setProfileId(null);
-    removeLocal(PROFILE_STORAGE_KEY);
-  }, []);
+    void logout();
+  }, [logout]);
 
   const updateProfileLocal = React.useCallback((next: Profile) => {
-    setProfiles((prev) => prev.map((p) => (p.id === next.id ? next : p)));
+    setProfile((current) => (current && current.id === next.id ? next : current));
   }, []);
-
-  const profile = React.useMemo(
-    () => profiles.find((p) => p.id === profileId) ?? null,
-    [profiles, profileId],
-  );
 
   const value = React.useMemo<ProfileContextValue>(
     () => ({
-      profiles,
+      profiles: profile ? [profile] : [],
       profile,
       profileId: profile?.id ?? null,
+      account,
+      role: account?.role ?? null,
+      isParent: account?.role === "parent",
       loading,
       error,
       refresh,
       selectProfile,
       clearProfile,
+      login,
+      logout,
       isExplorer: profile?.tier === "explorer",
       big: profile?.tier === "explorer",
       updateProfileLocal,
     }),
     [
-      profiles,
       profile,
+      account,
       loading,
       error,
       refresh,
       selectProfile,
       clearProfile,
+      login,
+      logout,
       updateProfileLocal,
     ],
   );

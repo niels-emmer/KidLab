@@ -4,6 +4,8 @@ import { ShellLayout } from "@/components/AppShell";
 import { useProfile } from "@/contexts/ProfileProvider";
 import { LoadingState } from "@/components/States";
 import { LaunchPage } from "@/pages/Launch";
+import { JoinPage } from "@/pages/Join";
+import { ResetPage } from "@/pages/Reset";
 import { HomePage } from "@/pages/Home";
 import { LearnPage } from "@/pages/Learn";
 import { LessonDetailPage } from "@/pages/LessonDetail";
@@ -29,16 +31,24 @@ function Deferred({ children }: { children: React.ReactNode }) {
   );
 }
 
-function RequireProfile({ children }: { children: React.ReactNode }) {
-  const { profile, loading } = useProfile();
+/** Kid pages: a session with a learner profile, and not a parent account. */
+function RequireKid({ children }: { children: React.ReactNode }) {
+  const { account, profile, loading } = useProfile();
   const location = useLocation();
 
-  if (loading) {
-    return <LoadingState label="Getting things ready…" className="py-24" />;
-  }
-  if (!profile) {
-    return <Navigate to="/" replace state={{ from: location.pathname }} />;
-  }
+  if (loading) return <LoadingState label="Getting things ready…" className="py-24" />;
+  if (!account) return <Navigate to="/" replace state={{ from: location.pathname }} />;
+  if (account.role === "parent") return <Navigate to="/parent" replace />;
+  if (!profile) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
+/** The Grown-ups area is the parent account only. */
+function RequireParent({ children }: { children: React.ReactNode }) {
+  const { account, loading } = useProfile();
+  if (loading) return <LoadingState label="Checking your access…" className="py-24" />;
+  if (!account) return <Navigate to="/" replace />;
+  if (account.role !== "parent") return <Navigate to="/home" replace />;
   return <>{children}</>;
 }
 
@@ -46,44 +56,77 @@ export function App() {
   return (
     <Routes>
       <Route path="/" element={<LaunchPage />} />
+      <Route path="/join" element={<JoinPage />} />
+      <Route path="/join/:code" element={<JoinPage />} />
+      <Route path="/reset/:token" element={<ResetPage />} />
       <Route element={<ShellLayout />}>
         <Route
           path="/home"
           element={
-            <RequireProfile>
+            <RequireKid>
               <HomePage />
-            </RequireProfile>
+            </RequireKid>
           }
         />
-        <Route path="/learn" element={<LearnPage />} />
-        <Route path="/learn/:slug" element={<LessonDetailPage />} />
-        <Route path="/challenges" element={<ChallengesPage />} />
+        <Route
+          path="/learn"
+          element={
+            <RequireKid>
+              <LearnPage />
+            </RequireKid>
+          }
+        />
+        <Route
+          path="/learn/:slug"
+          element={
+            <RequireKid>
+              <LessonDetailPage />
+            </RequireKid>
+          }
+        />
+        <Route
+          path="/challenges"
+          element={
+            <RequireKid>
+              <ChallengesPage />
+            </RequireKid>
+          }
+        />
         <Route
           path="/challenges/:slug"
           element={
-            <Deferred>
-              <ChallengeDetailPage />
-            </Deferred>
+            <RequireKid>
+              <Deferred>
+                <ChallengeDetailPage />
+              </Deferred>
+            </RequireKid>
           }
         />
         <Route
           path="/studio"
           element={
-            <RequireProfile>
+            <RequireKid>
               <StudioPage />
-            </RequireProfile>
+            </RequireKid>
           }
         />
-        <Route path="/parent" element={<ParentPage />} />
+        <Route
+          path="/parent"
+          element={
+            <RequireParent>
+              <ParentPage />
+            </RequireParent>
+          }
+        />
       </Route>
       <Route
         path="/studio/:projectId"
         element={
-          <RequireProfile>
+          <RequireKid>
             <Deferred>
               <StudioEditorPage />
             </Deferred>
-          </RequireProfile>
+          </RequireKid>
         }
       />
       <Route path="*" element={<Navigate to="/" replace />} />

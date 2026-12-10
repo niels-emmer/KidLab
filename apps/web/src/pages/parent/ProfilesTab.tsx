@@ -1,6 +1,6 @@
 import * as React from "react";
-import { Loader2, Pencil, Plus, Trash2, UserRound } from "lucide-react";
-import { api, type Profile, type Tier } from "@/lib/api";
+import { KeyRound, Loader2, Pencil, Plus, Trash2, UserRound } from "lucide-react";
+import { api, type AdminProfile, type Tier } from "@/lib/api";
 import { tierLabel, useProfile } from "@/contexts/ProfileProvider";
 import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
@@ -40,17 +40,21 @@ const EMPTY_FORM: ProfileForm = { name: "", avatar: "🦊", tier: "explorer", da
 export function ProfilesTab() {
   const { toast } = useToast();
   const { refresh } = useProfile();
-  const [profiles, setProfiles] = React.useState<Profile[]>([]);
+  const [profiles, setProfiles] = React.useState<AdminProfile[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
   const [formOpen, setFormOpen] = React.useState(false);
-  const [editing, setEditing] = React.useState<Profile | null>(null);
+  const [editing, setEditing] = React.useState<AdminProfile | null>(null);
   const [form, setForm] = React.useState<ProfileForm>(EMPTY_FORM);
   const [saving, setSaving] = React.useState(false);
 
-  const [deleteTarget, setDeleteTarget] = React.useState<Profile | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<AdminProfile | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+
+  const [passwordTarget, setPasswordTarget] = React.useState<AdminProfile | null>(null);
+  const [newPassword, setNewPassword] = React.useState("");
+  const [savingPassword, setSavingPassword] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -74,7 +78,7 @@ export function ProfilesTab() {
     setFormOpen(true);
   }
 
-  function openEdit(profile: Profile) {
+  function openEdit(profile: AdminProfile) {
     setEditing(profile);
     setForm({
       name: profile.name,
@@ -138,6 +142,43 @@ export function ProfilesTab() {
     }
   }
 
+  async function claim(profile: AdminProfile) {
+    try {
+      const result = await api.claimProfile(profile.id);
+      try {
+        await navigator.clipboard.writeText(result.code);
+      } catch {
+        /* show it regardless */
+      }
+      toast({
+        title: `Claim code for ${profile.name}`,
+        description: `${result.code} (copied) — works once, expires ${new Date(result.expiresAt).toLocaleDateString()}.`,
+        variant: "success",
+      });
+    } catch (err) {
+      toast({ title: "Couldn't make a code", description: errorMessage(err), variant: "error" });
+    }
+  }
+
+  async function savePassword() {
+    if (!passwordTarget?.accountId) return;
+    if (!newPassword) {
+      toast({ title: "Choose a password", variant: "warning" });
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await api.setKidPassword(passwordTarget.accountId, newPassword);
+      toast({ title: `Password changed for ${passwordTarget.name}`, variant: "success" });
+      setPasswordTarget(null);
+      setNewPassword("");
+    } catch (err) {
+      toast({ title: "Couldn't change the password", description: errorMessage(err), variant: "error" });
+    } finally {
+      setSavingPassword(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -166,6 +207,12 @@ export function ProfilesTab() {
               <div className="min-w-0 flex-1">
                 <p className="font-bold">{profile.name}</p>
                 <p className="text-xs leading-snug text-muted-foreground">
+                  {profile.hasAccount ? (
+                    <>login: <span className="font-mono">{profile.username}</span></>
+                  ) : (
+                    "no login yet"
+                  )}
+                  {" · "}
                   {profile.aiUsedToday} of {profile.dailyAiLimit} AI helps used today
                 </p>
               </div>
@@ -174,6 +221,28 @@ export function ProfilesTab() {
                   {tierLabel(profile.tier)}
                 </Badge>
                 <div className="flex items-center gap-1">
+                  {profile.hasAccount ? (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Set a password for ${profile.name}`}
+                      onClick={() => {
+                        setPasswordTarget(profile);
+                        setNewPassword("");
+                      }}
+                    >
+                      <KeyRound className="size-4" />
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Get a claim code for ${profile.name}`}
+                      onClick={() => void claim(profile)}
+                    >
+                      <KeyRound className="size-4 text-primary" />
+                    </Button>
+                  )}
                   <Button variant="ghost" size="icon" aria-label={`Edit ${profile.name}`} onClick={() => openEdit(profile)}>
                     <Pencil className="size-4" />
                   </Button>
@@ -274,6 +343,38 @@ export function ProfilesTab() {
             <Button onClick={() => void submit()} disabled={saving}>
               {saving ? <Loader2 className="size-4 animate-spin" /> : null}
               {editing ? "Save changes" : "Add profile"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={passwordTarget !== null} onOpenChange={(open) => !open && setPasswordTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="size-5 text-primary" />
+              Set a password for {passwordTarget?.name}
+            </DialogTitle>
+            <DialogDescription>
+              Use this when a kid has no email or forgot their password. At least 8 characters,
+              not a common word.
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            type="password"
+            autoComplete="new-password"
+            value={newPassword}
+            onChange={(event) => setNewPassword(event.target.value)}
+            placeholder="New password"
+            aria-label="New password"
+          />
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Cancel</Button>
+            </DialogClose>
+            <Button onClick={() => void savePassword()} disabled={savingPassword}>
+              {savingPassword ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
+              Save password
             </Button>
           </DialogFooter>
         </DialogContent>
