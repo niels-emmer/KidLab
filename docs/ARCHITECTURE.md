@@ -44,14 +44,16 @@ apps/api/
   src/db/index.ts         initDb/getDb/getSqlite; WAL, foreign_keys, busy_timeout=5000.
   src/db/ddl.ts           Idempotent CREATE TABLE IF NOT EXISTS statements.
   src/db/schema.ts        Drizzle table definitions (source of truth for query shapes).
-  src/db/seed.ts          seedIfNeeded(): sentinel `seeded_v1`, ON CONFLICT DO NOTHING.
-  src/data/curriculum.ts  6 LessonSeed + 8 ChallengeSeed, all starter code inline.
+  src/db/seed.ts          seedIfNeeded(): sentinels v1/v2 + CONTENT_REVISION revisions.
+  src/data/curriculum.ts  Stage 2 seeds (modules 9-14), starter code inline.
+  src/data/logic-curriculum.ts  Stage 1 seeds (modules 1-8): unplugged + puzzles.
+  src/lib/ruleworld.ts    Rule-world/choice puzzle types, simulator, grading.
   src/routes/*.ts         health, config, profiles, projects, lessons, challenges,
                           run, mentor, agent, parent.
   src/lib/sandbox.ts      runCode(): JS harness + Python prelude, spawn/timeout.
   src/lib/mentor.ts       MENTOR_SYSTEM_PROMPT, offlineMentor() rules, callLlm().
   src/lib/agent.ts        planStage / diffStage (LCS unified diff) / testStage (vm).
-  src/lib/checks.ts       Deterministic challenge checks (includes/regex/jsEval/custom).
+  src/lib/checks.ts       File checks for `kind:'code'` (includes/regex/jsEval/custom).
   src/lib/media.ts        serveMedia(): traversal guard + HTTP Range (206/416).
   src/lib/pin.ts          scrypt hash / timingSafeEqual verify.
   src/lib/store.ts        settings helpers, dayKey, ai_usage counters.
@@ -85,13 +87,13 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | Table | Columns |
 | --- | --- |
 | `profiles` | `id` TEXT PK · `name` · `avatar` · `tier` CHECK(explorer,builder) · `daily_ai_limit` INT default 50 · `created_at` INT |
-| `lessons` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` CHECK(explorer,builder,both) · `ord` (idx) · `content_md` · `diagram` JSON null · `video_url` null · `video_path` null · `starter` JSON · `created_at` |
-| `challenges` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` · `ord` (idx) · `instructions_md` · `starter_files` JSON · `hints` JSON · `checks` JSON · `created_at` |
+| `lessons` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` CHECK(explorer,builder,both) · `ord` (idx) · `content_md` · `diagram` JSON null · `video_url` null · `video_path` null · `starter` JSON · `kind` CHECK(code,unplugged) default `code` · `created_at` |
+| `challenges` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` · `ord` (idx) · `instructions_md` · `starter_files` JSON · `hints` JSON · `checks` JSON · `kind` CHECK(code,ruleworld,choice) default `code` · `puzzle` JSON null · `created_at` |
 | `projects` | `id` PK · `profile_id` (idx) · `title` · `template` · `files` JSON · `created_at` · `updated_at` |
 | `project_versions` | `id` PK · `project_id` (idx) · `label` · `files` JSON · `created_at` |
 | `mentor_logs` | `id` PK · `profile_id` (idx) · `mode` · `provider` · `code` JSON · `question` null · `reply` · `created_at` |
 | `ai_usage` | `id` PK · `profile_id` · `day` TEXT `YYYY-MM-DD` · `count` INT — unique `(profile_id, day)` |
-| `settings` | `key` PK · `value` JSON — holds `parent_pin`, `daily_ai_limit_default`, `seeded_v1` |
+| `settings` | `key` PK · `value` JSON — holds `parent_pin`, `daily_ai_limit_default`, `seeded_v1`, `seeded_v2`, `content_revision` |
 
 `projects.files`, `project_versions.files`, `challenges.starter_files`, and
 `mentor_logs.code` all hold `{ html, css, js }`.
@@ -122,8 +124,9 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | PUT | `/api/lessons/:id` | Partial update | **Parent** |
 | DELETE | `/api/lessons/:id` | Delete | **Parent** |
 | GET | `/api/challenges` | `?tier=` filter | — |
-| GET | `/api/challenges/:slug` | Full challenge; `checks` reduced to `{id,label}` | — |
-| POST | `/api/challenges/:slug/check` | Body `{files}`; deterministic checks + `earnedHint` | — |
+| GET | `/api/challenges/:slug` | Full challenge; `checks` reduced to `{id,label}`; puzzle answer keys stripped | — |
+| POST | `/api/challenges/:slug/simulate` | Body `{ruleIds,ticks}`; rule-world trace, ungraded | — |
+| POST | `/api/challenges/:slug/check` | Body `{files, puzzle?}`; grades by `kind` + `earnedHint` | — |
 | POST | `/api/run` | Run JS/Python; rate limit `RATE_LIMIT_RUN_MAX`/min | — |
 | POST | `/api/mentor` | Hint; rate limit 30/min; daily cap only for LLM | — |
 | GET | `/api/mentor/logs` | `?profileId=`, newest first | **Parent** |
@@ -139,11 +142,17 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 
 1. `start()` → `initDb()`: create `DATA_DIR`, `DATA_DIR/media`, open
    `kidlab.sqlite`, set WAL / `foreign_keys` / `busy_timeout`, run `DDL`.
-2. `seedIfNeeded()`: if `settings.seeded_v1` exists, stop. Otherwise insert
-   2 profiles (`prof_alex` builder 🚀, `prof_sam` explorer 🐣), 6 lessons, 8
-   challenges, `parent_pin` (hash of `PARENT_PIN` or `1234`), `daily_ai_limit_default`
-   (50), then the sentinel — all inside one synchronous pass with
-   `ON CONFLICT DO NOTHING`.
+2. `seedIfNeeded()` runs in generations, all idempotent:
+   - **v1** (`seeded_v1`): 2 profiles (`prof_alex` builder 🚀, `prof_sam` explorer
+     🐣), the original modules, `parent_pin` (hash of `PARENT_PIN` or `1234`),
+     `daily_ai_limit_default` (50).
+   - **v2** (`seeded_v2`): inserts Stage 1 (modules 1-8) and re-slots every `ord`
+     so the pre-syntax modules come first.
+   - **content revisions** (`content_revision` < `CONTENT_REVISION`): inserts any
+     new rows, then overwrites the authored fields of slugs listed in
+     `REFRESHED_*_SLUGS`, then deletes `RETIRED_CHALLENGE_SLUGS`. Order matters:
+     insert before overwrite, or a row introduced by a revision never appears.
+   Total seed: **14 lessons, 18 challenges** (8 code, 7 rule world, 3 choice).
 3. `buildApp()`: helmet (CSP disabled here because the SPA sets its own iframe CSP),
    body parser that accepts empty JSON bodies as `{}`, CORS only when not production,
    rate-limit plugin registered but non-global, routes, `/media`, static SPA.

@@ -75,6 +75,7 @@ export interface Lesson {
   videoUrl: string | null;
   videoPath: string | null;
   starter: LessonStarter;
+  kind?: LessonKind;
 }
 
 export interface ChallengeSummary {
@@ -84,6 +85,7 @@ export interface ChallengeSummary {
   summary: string;
   tier: LessonTier;
   order: number;
+  kind?: ChallengeKind;
 }
 
 export interface ChallengeCheckSpec {
@@ -91,11 +93,101 @@ export interface ChallengeCheckSpec {
   label: string;
 }
 
+export type ChallengeKind = "code" | "ruleworld" | "choice";
+export type LessonKind = "code" | "unplugged";
+
+export type PuzzleValue = string | number;
+
+/** thingId -> property -> value */
+export type PuzzleState = Record<string, Record<string, PuzzleValue>>;
+
+export interface PuzzleThing {
+  id: string;
+  emoji: string;
+  label: string;
+}
+
+export interface PuzzleCondition {
+  thing: string;
+  prop: string;
+  op?: "is" | "isNot";
+  value: PuzzleValue;
+}
+
+export interface PuzzleEffect {
+  thing: string;
+  prop: string;
+  set?: PuzzleValue;
+  add?: number;
+}
+
+export interface PuzzleRule {
+  id: string;
+  text: string;
+  when?: PuzzleCondition[];
+  any?: PuzzleCondition[];
+  then: PuzzleEffect[];
+}
+
+export interface PuzzleWorld {
+  id: string;
+  label: string;
+  state: PuzzleState;
+  goalWhen?: PuzzleCondition[];
+}
+
+export interface RuleWorldPuzzle {
+  kind: "ruleworld";
+  intro: string;
+  goal: string;
+  things: PuzzleThing[];
+  worlds: PuzzleWorld[];
+  palette: PuzzleRule[];
+  ticks: number;
+  goalWhen?: PuzzleCondition[];
+}
+
+export interface ChoiceOption {
+  id: string;
+  text: string;
+}
+
+export interface ChoicePuzzle {
+  kind: "choice";
+  prompt: string;
+  code?: string;
+  language?: "javascript" | "python" | "text";
+  options: ChoiceOption[];
+  explain: string;
+}
+
+export type Puzzle = RuleWorldPuzzle | ChoicePuzzle;
+
+export interface PuzzleTick {
+  tick: number;
+  state: PuzzleState;
+  fired: string[];
+}
+
+export interface PuzzleTrace {
+  worldId: string;
+  label: string;
+  ticks: PuzzleTick[];
+  goalMet: boolean;
+}
+
+export interface SimulateResponse {
+  ok: boolean;
+  traces: PuzzleTrace[];
+}
+
 export interface Challenge extends ChallengeSummary {
+  kind: ChallengeKind;
   instructionsMd: string;
   starterFiles: ProjectFiles;
   hints: string[];
   checks: ChallengeCheckSpec[];
+  puzzle: Puzzle | null;
 }
 
 export interface ChallengeCheckResult {
@@ -109,6 +201,8 @@ export interface ChallengeCheckResponse {
   passed: boolean;
   results: ChallengeCheckResult[];
   earnedHint: string | null;
+  /** Present on choice challenges: the teaching note shown after answering. */
+  explain?: string | null;
 }
 
 export interface MentorUsage {
@@ -345,12 +439,21 @@ export const api = {
     ),
   getChallenge: (slug: string) =>
     request<Challenge>(`/challenges/${encodeURIComponent(slug)}`),
-  checkChallenge: (slug: string, files: ProjectFiles) =>
+  checkChallenge: (
+    slug: string,
+    files: ProjectFiles,
+    puzzle?: { ruleIds?: string[]; ticks?: number; choiceId?: string },
+  ) =>
     request<ChallengeCheckResponse>(`/challenges/${encodeURIComponent(slug)}/check`, {
       // The contract names the body `{files}`; the behaviour notes say `{html,css,js}`.
       // Send both shapes so either API reader is satisfied.
       method: "POST",
-      body: JSON.stringify({ ...files, files }),
+      body: JSON.stringify({ ...files, files, ...(puzzle ? { puzzle } : {}) }),
+    }),
+  simulateChallenge: (slug: string, ruleIds: string[], ticks?: number) =>
+    request<SimulateResponse>(`/challenges/${encodeURIComponent(slug)}/simulate`, {
+      method: "POST",
+      body: JSON.stringify({ ruleIds, ...(ticks ? { ticks } : {}) }),
     }),
 
   run: (body: { language: string; code: string; stdin?: string }) =>

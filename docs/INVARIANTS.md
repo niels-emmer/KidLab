@@ -72,12 +72,19 @@ column as the place to check first.
 ### INV-6 — Data lives under `DATA_DIR`, seed is idempotent
 
 - **Rule.** SQLite is `${DATA_DIR}/kidlab.sqlite`; media is `${DATA_DIR}/media`.
-  Schema bootstraps with `CREATE TABLE IF NOT EXISTS` DDL on every boot. Seed runs
-  once behind the sentinel `settings.seeded_v1` and every insert also uses
-  `ON CONFLICT DO NOTHING`.
-- **Why.** Re-running the container must never duplicate lessons or wipe profiles.
-- **Where.** `apps/api/src/env.ts` (`paths`), `apps/api/src/db/ddl.ts`,
-  `apps/api/src/db/seed.ts` (`SEED_SENTINEL`).
+  Schema bootstraps with `CREATE TABLE IF NOT EXISTS` DDL on every boot, plus
+  column migrations guarded by `PRAGMA table_info` (`COLUMN_MIGRATIONS`) so a
+  column can be added to an existing database. Seeding is idempotent and runs in
+  generations: structural inserts behind the sentinels `settings.seeded_v1` /
+  `seeded_v2`, and authored-text updates behind `settings.content_revision`.
+  Every insert also uses `ON CONFLICT DO NOTHING`.
+- **Why.** Re-running the container must never duplicate lessons, never wipe
+  profiles or projects, and never lose a learner's work. A content revision may
+  overwrite *seed* rows (that is the point of `REFRESHED_*_SLUGS`), but must not
+  touch `profiles`, `projects`, `project_versions`, `mentor_logs` or `ai_usage`.
+- **Where.** `apps/api/src/env.ts` (`paths`), `apps/api/src/db/ddl.ts`
+  (`DDL`, `COLUMN_MIGRATIONS`), `apps/api/src/db/seed.ts` (`seedIfNeeded`,
+  `CONTENT_REVISION`).
 
 ### INV-7 — Zero telemetry, zero external assets
 

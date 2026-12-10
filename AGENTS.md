@@ -2,9 +2,11 @@
 
 KidLab is a self-hosted family coding playground: one container serves a React 19
 SPA, a Fastify 5 JSON API, a SQLite database, and local media. Kids (Explorer tier
-≈6–8, Builder tier ≈9–11) work through a six-module curriculum, edit real
-HTML/CSS/JS in the browser, run JavaScript or Python in a sandbox, and ask a mentor
-for hints. There is no telemetry, no analytics, no CDN, and no outbound call unless
+≈6–8, Builder tier ≈9–11) work through a 14-module, two-stage curriculum: Stage 1
+(modules 1–8) is logic before syntax — statements, if/then, and·or·not, sequencing,
+events, loops, variables — unplugged and as declarative puzzles; Stage 2 moves into
+real HTML/CSS/JS, games, debugging and AI. They edit projects in the browser, run
+JavaScript or Python in a sandbox, and ask a mentor for hints. There is no telemetry, no analytics, no CDN, and no outbound call unless
 the operator configures an OpenAI-compatible LLM.
 
 Architecture map:

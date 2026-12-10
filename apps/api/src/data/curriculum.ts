@@ -1,9 +1,12 @@
 /**
  * Seed curriculum for KidLab.
  *
- * Six modules, each with:
+ * Stage 1 (ord 1-8) lives in ./logic-curriculum.ts: logic before syntax.
+ * Stage 2 (ord 9-14) is the original six projects/games/AI modules.
+ *
+ * Each module has:
  *  - rich markdown lesson content
- *  - a REAL, working starter project (html/css/js)
+ *  - a REAL, working starter project (html/css/js) — or a puzzle
  *  - at least one challenge with deterministic server-side checks
  *
  * The bug-hunt module intentionally ships three broken mini-apps whose checks
@@ -13,11 +16,17 @@
  * them so they survive the TS template literals below.
  */
 
+import { LOGIC_CHALLENGES, LOGIC_LESSONS } from './logic-curriculum';
+import type { Puzzle } from '../lib/ruleworld';
+
 export interface StarterFiles {
   html: string;
   css: string;
   js: string;
 }
+
+export type LessonKind = 'code' | 'unplugged';
+export type ChallengeKind = 'code' | 'ruleworld' | 'choice';
 
 export type CheckType = 'includes' | 'notIncludes' | 'regex' | 'jsEval' | 'custom';
 
@@ -51,6 +60,8 @@ export interface LessonSeed {
   videoUrl: string | null;
   videoPath: string | null;
   starter: { title: string; files: StarterFiles };
+  /** 'unplugged' hides the editor and starter project entirely. */
+  kind?: LessonKind;
 }
 
 export interface ChallengeSeed {
@@ -64,201 +75,265 @@ export interface ChallengeSeed {
   starterFiles: StarterFiles;
   hints: string[];
   checks: CheckSeed[];
+  /** Defaults to 'code' (the editor + preview flow). */
+  kind?: ChallengeKind;
+  /** Required for 'ruleworld' and 'choice'; ignored for 'code'. */
+  puzzle?: Puzzle;
 }
 
-/* ------------------------------------------------------------------ */
-/* Lesson 1 — How Apps Actually Work                                   */
-/* ------------------------------------------------------------------ */
+const catWeatherFiles: StarterFiles = {
+  html: `<h1>Cat and the Weather</h1>
 
-const soundboardFiles: StarterFiles = {
-  html: `<!doctype html>
-<html>
-<head><meta charset="utf-8"><title>Soundboard</title></head>
-<body>
-  <main class="board">
-    <h1>🚀 Soundboard</h1>
-    <p class="hint">Tap a button to make a sound and change the color.</p>
-    <div class="buttons">
-      <button class="pad" data-note="261.63" data-color="#ff6b6b">Do</button>
-      <button class="pad" data-note="329.63" data-color="#4ecdc4">Mi</button>
-      <button class="pad" data-note="392.00" data-color="#ffd93d">Sol</button>
-    </div>
-  </main>
-</body>
-</html>`,
-  css: `body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #fff; }
-.board { max-width: 560px; margin: 40px auto; text-align: center; }
-.buttons { display: flex; gap: 16px; justify-content: center; margin-top: 24px; }
-.pad {
-  width: 120px; height: 120px; border: none; border-radius: 20px;
-  font-size: 22px; font-weight: 700; cursor: pointer;
-  background: #2a2a3a; color: #fff;
-  transition: transform .08s ease, background .2s ease;
+<p id="world">The cat is inside.</p>
+
+<button id="sunny">Sunny</button>
+<button id="cloudy">Cloudy</button>`,
+  css: `/* Nothing to learn here yet. This only makes the page readable. */
+body {
+  max-width: 34rem;
+  margin: 3rem auto;
+  padding: 0 1rem;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
 }
-.pad:active { transform: scale(.94); }`,
-  js: `// A single AudioContext is created once and reused for every sound.
-const audio = new (window.AudioContext || window.webkitAudioContext)();
+button {
+  margin-right: .5rem;
+  padding: .6rem 1.1rem;
+  border-radius: .6rem;
+  font-size: 1.1rem;
+}
+#world {
+  min-height: 2.2rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+}`,
+  js: `// The rule you already know, written in real JavaScript.
+const world = document.getElementById('world');
 
-function playBeep(frequency, color) {
-  const osc = audio.createOscillator();
-  const gain = audio.createGain();
-  osc.type = 'sine';
-  osc.frequency.value = frequency;
-  osc.connect(gain);
-  gain.connect(audio.destination);
-  gain.gain.setValueAtTime(0.2, audio.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.25);
-  osc.start();
-  osc.stop(audio.currentTime + 0.26);
-  document.body.style.background = color;
+function showWeather(weather) {
+  if (weather === 'sunny') {
+    world.textContent = 'The sun is shining. The cat goes outside.';
+  } else {
+    world.textContent = 'It is cloudy. The cat stays inside.';
+  }
 }
 
-document.querySelectorAll('.pad').forEach(function (pad) {
-  pad.addEventListener('click', function () {
-    const note = Number(pad.dataset.note);
-    const color = pad.dataset.color;
-    playBeep(note, color);
-  });
+// WHEN the sunny button is clicked -> show sunny weather
+document.getElementById('sunny').addEventListener('click', function () {
+  showWeather('sunny');
+});
+
+// WHEN the cloudy button is clicked -> show cloudy weather
+document.getElementById('cloudy').addEventListener('click', function () {
+  showWeather('cloudy');
 });`,
 };
+
+/* ------------------------------------------------------------------ */
+/* Lesson 9 — Your First Screen                                        */
+/* ------------------------------------------------------------------ */
 
 const lesson1: LessonSeed = {
   id: 'lsn_how_apps_work',
   slug: 'how-apps-work',
-  title: 'How Apps Actually Work',
-  summary: 'Three languages, one web page: HTML gives structure, CSS gives style, JavaScript gives behavior and state.',
+  title: 'Your First Screen',
+  summary: 'The rule you already know, written in real JavaScript — then the tags that put a button on a page.',
   tier: 'both',
-  ord: 1,
-  contentMd: `# How Apps Actually Work
+  ord: 9,
+  contentMd: `# Your First Screen
 
-Every app you have ever used is built from the same three ideas. A web app is
-just a small machine that **takes input, remembers state, and shows output**.
+You have written rules like this one:
 
-## 1. HTML = structure
+    WHEN the sun is shining    -> the cat goes outside
+    WHEN the sun is not shining -> the cat stays inside
 
-HTML is the *skeleton*. Each tag says what a thing *is*: a heading, a button, a
-picture. Buttons in our soundboard look like this:
+That is already a program. It is just written in English.
 
-\`\`\`html
-<button class="pad" data-note="261.63" data-color="#ff6b6b">Do</button>
-\`\`\`
+This module writes **exactly the same rule** in JavaScript, then puts two
+buttons on a page so you can press them and watch it happen.
 
-The \`data-note\` and \`data-color\` attributes are little labels we stick onto the
-button so JavaScript can read them later. Think of them as sticky notes.
+Nothing new happens here. Only the spelling changes.
 
-## 2. CSS = style
+## 1. The same rule, in JavaScript
 
-CSS decides how the skeleton *looks*. Selectors like \`.pad\` find elements and
-apply rules:
+    const world = document.getElementById('world');
 
-\`\`\`css
-.pad { width: 120px; border-radius: 20px; background: #2a2a3a; }
-\`\`\`
+    function showWeather(weather) {
+      if (weather === 'sunny') {
+        world.textContent = 'The sun is shining. The cat goes outside.';
+      } else {
+        world.textContent = 'It is cloudy. The cat stays inside.';
+      }
+    }
 
-Change a number, refresh the page, and the whole app looks different. CSS is
-the fastest way to feel powerful.
+Read the middle out loud:
 
-## 3. JavaScript = behavior and state
+- IF the weather is sunny
+- THEN the page says the cat goes outside
+- ELSE the page says the cat stays inside
 
-JavaScript is the *brain*. It listens for clicks, remembers values, and calls
-functions. Our whole soundboard hangs on one idea: **an event listener**.
+That is if / else. You met it as "Otherwise". This is the same idea wearing
+different clothes.
 
-\`\`\`js
-document.querySelectorAll('.pad').forEach(function (pad) {
-  pad.addEventListener('click', function () {
-    playBeep(Number(pad.dataset.note), pad.dataset.color);
-  });
-});
-\`\`\`
+## 2. What the punctuation is for
 
-Read that out loud: *find every pad, and when one is clicked, read its note and
-color, then beep.*
+The punctuation is not decoration and it is not there to be annoying. Every mark
+has one job:
 
-## The state idea
+- 'world' — the quotes mean *this is a name*. The computer should look it up,
+  not try to run it.
+- (weather) — the parentheses hold the **input** to a function.
+- { } — the braces hold the steps that belong together.
+- ; — the full stop at the end of a sentence.
+- === — "is exactly equal to". There are three equals signs so the computer
+  never confuses it with the single = that means "put this in the box".
 
-**State** is just information the app remembers while it runs. A score, a
-current color, whether the music is playing — those are state. In the soundboard
-the state is the *background color* and the *last note played*.
+If you can point at each mark and say what it does, you can read almost any
+small program.
 
-A useful habit: when something is wrong, ask **"where does the state live, and
-who changes it?"**
+## 3. A page is made of named pieces
+
+A web page is a list of pieces. Each piece is a **tag**:
+
+    <h1>Cat and the Weather</h1>
+    <p id="world">The cat is inside.</p>
+    <button id="sunny">Sunny</button>
+
+- h1 — a big heading.
+- p — a paragraph.
+- button — a button.
+
+An **id** is a name tag. id="world" means: this piece is called world, and
+document.getElementById('world') will find it. That is the only reason the id
+exists — so the JavaScript has something to grab hold of.
+
+Notice that tags cannot do logic. They only say what things *are*.
+
+## 4. When it is clicked
+
+One more idea and the page comes alive:
+
+    document.getElementById('sunny').addEventListener('click', function () {
+      showWeather('sunny');
+    });
+
+Read it: *find the thing called sunny; when it is clicked, run showWeather and
+tell it the weather is sunny.*
+
+That is the event rule from module 6: WHEN clicked THEN do something.
+
+## 5. What we are not doing yet
+
+CSS — the styling language — is not part of this module. It changes how things
+**look**. It never changes what they **do**.
+
+There is a little CSS in the starter's third tab so the page does not look like
+a 1990s spreadsheet. You can ignore all of it.
 
 ## Try This Now
 
-1. Click each pad and watch the background color change.
-2. In the CSS, change the \`.pad\` width from \`120px\` to \`90px\` and run it again.
-3. Add a fourth button in the HTML: copy a button, change the text to \`La\`, and
-   set \`data-note="440.00"\`.
+1. Press **Sunny**. Press **Cloudy**. Watch the sentence change.
+2. In the JavaScript, change the cloudy sentence to "It is grey. The cat stays
+   inside." and run it again.
+3. When that feels easy, take the **Add a Rain Button** challenge: a third
+   button, and a third case your rule has to handle.
 
-When you are ready, open the **Make It Yours** challenge.
+## Remember
+
+- Same rule, new spelling: if / else.
+- Tags say what a thing **is**. An id gives it a **name**.
+- addEventListener('click', ...) means WHEN clicked.
+- Every punctuation mark has a job. Point at it and say what it does.
 `,
   diagram: {
     kind: 'flow',
     nodes: [
-      { id: 'html', label: 'HTML\nstructure' },
-      { id: 'css', label: 'CSS\nstyle' },
-      { id: 'js', label: 'JS\nstate + events' },
+      { id: 'click', label: 'WHEN clicked' },
+      { id: 'rule', label: 'if / else' },
+      { id: 'screen', label: 'div#world\nsentence changes' },
     ],
     edges: [
-      { from: 'html', to: 'css' },
-      { from: 'html', to: 'js' },
+      { from: 'click', to: 'rule' },
+      { from: 'rule', to: 'screen' },
     ],
   },
   videoUrl: null,
   videoPath: null,
-  starter: { title: 'Soundboard Dashboard', files: soundboardFiles },
+  starter: { title: 'Cat and the Weather', files: catWeatherFiles },
 };
 
 const challenge1: ChallengeSeed = {
-  id: 'chg_make_it_yours',
-  slug: 'make-it-yours-soundboard',
-  title: 'Make It Yours: Soundboard',
-  summary: 'Add a fourth sound button tuned to high C, and give the page a brand-new color.',
+  id: 'chg_add_a_rain_button',
+  slug: 'add-a-rain-button',
+  title: 'Add a Rain Button',
+  summary: 'A third button, a third branch. Two branches are no longer enough.',
   tier: 'both',
-  ord: 1,
-  instructionsMd: `# Make It Yours
+  ord: 11,
+  instructionsMd: `# Add a Rain Button
 
-The starter soundboard has three pads: Do, Mi, and Sol.
+The page has two buttons: **Sunny** and **Cloudy**. Add a third one for rain.
 
 Your job:
 
-1. Add a **fourth pad** tuned to **high C** — set its \`data-note\` to \`523.25\`.
-2. Give that pad a new color: \`#9b5de5\`.
+1. Add a **button** in the HTML. Give it the id **rain** and the label "Rain".
+2. **Wire it up** in the JavaScript, the same way the other two are wired up.
+3. Add a **third branch**: when it is raining, the page should say it is raining
+   and the cat stays inside.
 
-You do not need to touch the JavaScript — the existing loop finds every \`.pad\`
-automatically, so your new button will just work.
-`,
-  starterFiles: soundboardFiles,
+Step 3 is the interesting one. Two branches cannot cover three weathers.
+
+When you are done, all three buttons should change the sentence on the page.`,
+  starterFiles: catWeatherFiles,
   hints: [
-    'Copy one <button class="pad" ...> line and paste it after the last one.',
-    'The note for high C is 523.25 Hz.',
-    'Set data-color="#9b5de5" on the new button.',
+    'Copy the cloudy button line in the HTML and change both the id and the label.',
+    'Copy the cloudy addEventListener block in the JavaScript and change cloudy to rain.',
+    'Inside showWeather you need something between the if and the else. It looks like: else if (weather === ...).',
+    'The rain sentence should contain the word raining.',
   ],
   checks: [
     {
-      id: 'fourth-note',
-      label: 'A pad is tuned to high C (523.25)',
+      id: 'rain-button',
+      label: 'There is a button named rain',
       type: 'regex',
       file: 'html',
-      pattern: 'data-note\\s*=\\s*["\']523\\.25["\']',
-      hint: 'Add data-note="523.25" to your new button.',
+      pattern: 'id\\s*=\\s*["\']rain["\']',
+      flags: 'i',
+      hint: 'Add id="rain" to your new button.',
     },
     {
-      id: 'new-color',
-      label: 'The new pad uses the color #9b5de5',
-      type: 'includes',
-      file: 'html',
-      value: '#9b5de5',
-      hint: 'Add data-color="#9b5de5" to the new button.',
+      id: 'rain-wired',
+      label: 'The rain button is wired up in JavaScript',
+      type: 'regex',
+      file: 'js',
+      pattern: 'getElementById\\s*\\(\\s*["\']rain["\']\\s*\\)',
+      flags: 'i',
+      hint: "Add document.getElementById('rain').addEventListener('click', ...) in the JavaScript.",
     },
     {
-      id: 'keeps-beeps',
-      label: 'The sound function is still defined',
+      id: 'rain-branch',
+      label: 'There is a third branch (else if)',
+      type: 'regex',
+      file: 'js',
+      pattern: 'else\\s+if',
+      hint: 'Add else if (weather === ...) between the if and the else.',
+    },
+    {
+      id: 'rain-text',
+      label: 'The raining sentence says it is raining',
+      type: 'regex',
+      file: 'js',
+      pattern: 'raining',
+      flags: 'i',
+      hint: 'Set world.textContent to a sentence containing the word raining.',
+    },
+    {
+      id: 'keeps-function',
+      label: 'showWeather still exists',
       type: 'custom',
       file: 'js',
       checker: 'defines-function',
-      value: 'playBeep',
-      hint: 'Do not delete playBeep().',
+      value: 'showWeather',
+      hint: 'Do not delete showWeather(). Add a branch inside it instead.',
     },
   ],
 };
@@ -374,82 +449,128 @@ loop();`,
 const lesson2: LessonSeed = {
   id: 'lsn_game_loop',
   slug: 'game-loop-physics',
-  title: 'Game Loop & Physics',
-  summary: 'requestAnimationFrame, coordinates, velocity, and collision — the four ingredients of every game.',
+  title: 'Your First Game',
+  summary: 'Loop, variables, events and AND — everything you already know, running sixty times a second.',
   tier: 'both',
-  ord: 2,
-  contentMd: `# Game Loop & Physics
+  ord: 10,
+  contentMd: `# Your First Game
 
-A game is a loop that runs about 60 times every second. Each trip around the
-loop is called a **frame**.
+Everything in this module you already know. That is not a trick; it is the whole
+point. A game is four ideas from earlier modules, running about sixty times a
+second.
 
-## The loop
+## 1. A game is a loop
 
-\`\`\`js
-function loop() {
-  update();          // move everything
-  draw();            // paint everything
-  requestAnimationFrame(loop); // do it again next frame
-}
-loop();
-\`\`\`
+You met loops in module 7:
 
-\`requestAnimationFrame\` asks the browser to call us again just before the next
-screen refresh. That timing is what makes motion look smooth.
+    REPEAT 3 TIMES:
+        take a step
 
-## Coordinates
+A game is the same idea with no number at the end:
 
-The canvas is a grid. \`(0, 0)\` is the **top-left**. \`x\` grows to the right, and
-\`y\` grows **downward** (this surprises almost everyone the first time).
+    REPEAT FOREVER:
+        move everything
+        paint everything
 
-## Velocity
+In JavaScript, "forever" is written like this:
 
-Velocity is "how much position changes each frame":
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+    loop();
 
-\`\`\`js
-ball.x += ball.vx;
-ball.y += ball.vy;
-\`\`\`
+requestAnimationFrame asks the browser: call me again just before you paint the
+next picture. Roughly sixty times a second.
 
-Want the ball faster? Make \`vx\` and \`vy\` bigger. Want it to bounce? Flip the
-sign: \`vx *= -1\`.
+## 2. Positions are variables
 
-## Collision = overlap test
+In module 8 a variable was a labelled box. A position is just two boxes:
 
-Two rectangles overlap when they overlap on **both** axes. For the paddle we ask
-"is the ball low enough, and also inside the paddle's left/right edges?"
+    ball.x
+    ball.y
 
-\`\`\`js
-if (ball.y + ball.r > paddle.y &&
-    ball.x > paddle.x &&
-    ball.x < paddle.x + PADDLE_W) {
-  ball.vy = -Math.abs(ball.vy);
-}
-\`\`\`
+A canvas counts from its top-left corner. x grows to the right. y grows
+**downward**. That surprises almost everyone the first time: down is bigger.
+
+## 3. Velocity is "score = score + 1", for position
+
+In module 8 you wrote score = score + 1. That is a variable changing itself.
+Velocity is exactly the same move, for a position:
+
+    ball.x = ball.x + ball.vx;
+    ball.y = ball.y + ball.vy;
+
+vx means "how much x changes each frame". A bigger number is a faster ball.
+
+To bounce, flip the sign: vx = -vx. That is not a new idea either — it is
+"change one variable", which you have already done.
+
+## 4. Collision is an AND
+
+In module 4 you learned AND: both things have to be true.
+
+"Did the ball hit the paddle?" is an AND question. Is the ball low enough? AND is
+it between the paddle's left edge and its right edge?
+
+    if (ball.y > paddle.y &&
+        ball.x > paddle.x &&
+        ball.x < paddle.x + PADDLE_W) {
+      ball.vy = -Math.abs(ball.vy);
+    }
+
+Read it as a sentence, not as symbols: "if the ball is past the paddle's top,
+and also to the right of its left edge, and also left of its right edge — then
+bounce."
+
+Every && is just the word "and", written with two keys because one key was
+already taken.
+
+## 5. A key press is an event
+
+Module 6: WHEN something happens THEN do something. Holding an arrow key is the
+same shape; it just fires many times a second while the key is down.
+
+## Predict, then run
+
+Before you press Run, look at the starter and answer these out loud:
+
+1. Which way does the ball move first — up or down?
+2. The ball starts near the top. When it reaches a brick, what happens to vy?
+3. What happens if the paddle misses?
+
+Now run it and check your guesses. Being wrong is useful here: it tells you
+exactly which line to read again.
 
 ## Tuning is design
 
 The constants at the top of the starter are the *feel* of the game:
 
-- \`BALL_SPEED\` — how frantic it is
-- \`PADDLE_SPEED\` — how forgiving controls are
-- \`BRICK_ROWS\` / \`BRICK_COLS\` — how long a round lasts
+- BALL_SPEED — how frantic it is
+- PADDLE_SPEED — how forgiving the controls are
+- BRICK_ROWS and BRICK_COLS — how long a round lasts
+
+Change one, run it, look. That is most of a game designer's job.
 
 ## Try This Now
 
 1. Run the game. Move the paddle with the arrow keys.
-2. Change \`BALL_SPEED\` to \`2\` (calm) then \`7\` (chaos).
-3. Change \`BRICK_ROWS\` to \`2\` and clear the board faster.
+2. Change BALL_SPEED to 2 (calm), then to 7 (chaos).
+3. Change BRICK_ROWS to 2 and clear the board faster.
 
 Then take on **Count Your Bounces**.
+
+## Remember
+
+- A game is REPEAT FOREVER: update, draw, again.
+- A position and a velocity are variables.
+- A collision is an AND condition.
+- Run it, then read the line that surprised you.
 `,
   diagram: {
-    kind: 'loop',
-    nodes: [
-      { id: 'update', label: 'update()' },
-      { id: 'draw', label: 'draw()' },
-      { id: 'raf', label: 'requestAnimationFrame' },
-    ],
+    title: 'One frame',
+    steps: ['Move things (update)', 'Paint things (draw)', 'Ask for the next frame'],
   },
   videoUrl: null,
   videoPath: null,
@@ -462,24 +583,25 @@ const challenge2: ChallengeSeed = {
   title: 'Count Your Bounces',
   summary: 'Add a live score that goes up every time the ball smashes a brick.',
   tier: 'both',
-  ord: 2,
+  ord: 12,
   instructionsMd: `# Count Your Bounces
 
-Right now bricks disappear but nothing is counted. Add a **scoreboard**.
+Right now bricks disappear, but nothing is counted. Add a **scoreboard**.
 
-1. In the HTML, add an element with \`id="score"\` that starts at \`0\`.
-2. In the JavaScript, create a \`score\` variable.
-3. Add \`1\` to the score every time a brick is hit.
-4. Write the score into the scoreboard element.
+1. In the HTML, add an element with id="score" that starts at 0.
+2. In the JavaScript, create a score variable.
+3. Add 1 to the score every time a brick is hit.
+4. Write the score into the scoreboard element so the number actually changes on
+   the page.
 
-The checks look for the score element and the \`score +=\` update.
-`,
+Steps 2 and 3 are the variable you built in module 8. Step 4 is the id from
+module 9: the page needs a name tag, and the JavaScript needs to find it.`,
   starterFiles: breakoutFiles,
   hints: [
-    'In HTML add: <p>Score: <span id="score">0</span></p>',
-    'Create let score = 0; near the top of the JS.',
+    'In the HTML, add: <p>Score: <span id="score">0</span></p>',
+    'Create let score = 0; near the top of the JavaScript.',
     'Inside the brick collision block, add score += 1;',
-    'Then update document.getElementById("score").textContent = score;',
+    'Then update the element: document.getElementById("score").textContent = score;',
   ],
   checks: [
     {
@@ -491,14 +613,6 @@ The checks look for the score element and the \`score +=\` update.
       hint: 'Add an element with id="score".',
     },
     {
-      id: 'score-increment',
-      label: 'The score increases when a brick is hit',
-      type: 'regex',
-      file: 'js',
-      pattern: 'score\\s*\\+=\\s*1',
-      hint: 'Add score += 1; inside the brick collision block.',
-    },
-    {
       id: 'score-variable',
       label: 'A score variable exists',
       type: 'regex',
@@ -506,103 +620,156 @@ The checks look for the score element and the \`score +=\` update.
       pattern: '(let|const|var)\\s+score\\b',
       hint: 'Create a score variable near the top of the JS.',
     },
+    {
+      id: 'score-increment',
+      label: 'The score goes up when a brick is hit',
+      type: 'regex',
+      file: 'js',
+      pattern: 'score\\s*(\\+=\\s*1|=\\s*score\\s*\\+\\s*1)',
+      hint: 'Add score += 1; (or score = score + 1;) inside the brick collision block.',
+    },
+    {
+      id: 'score-shown',
+      label: 'The score is written onto the page',
+      type: 'regex',
+      file: 'js',
+      pattern: 'getElementById\\(\\s*["\']score["\']\\s*\\)',
+      hint: 'Update document.getElementById("score").textContent = score; so the number is visible.',
+    },
   ],
 };
 
 /* ------------------------------------------------------------------ */
-/* Lesson 3 — Logic, State & Debugging (3 broken apps)                 */
+/* Lesson 3 — Debugging: three kinds of wrong                            */
 /* ------------------------------------------------------------------ */
 
 const bugHuntDashboard: StarterFiles = {
-  html: `<!doctype html>
-<html>
-<head><meta charset="utf-8"><title>Bug Hunt</title></head>
-<body>
-  <main class="hub">
-    <h1>🐛 Bug Hunt</h1>
-    <p>Three tiny apps are broken. Open each challenge, read the clues, and fix it.</p>
-    <ol class="bugs">
-      <li><strong>Bug 1 — The Fair Judge:</strong> the win check is always true.</li>
-      <li><strong>Bug 2 — The Shy List:</strong> the list grows one item too far.</li>
-      <li><strong>Bug 3 — The Missing Element:</strong> the page throws a console error.</li>
-    </ol>
-    <p class="tip">Tip: open the browser console (F12) — real bugs tell you their address.</p>
-  </main>
-</body>
-</html>`,
-  css: `body { margin: 0; background: #1b1b2f; color: #eaeaff; font-family: system-ui, sans-serif; }
-.hub { max-width: 620px; margin: 48px auto; padding: 0 16px; }
-h1 { margin-bottom: 8px; }
-.bugs { line-height: 1.9; background: #26264a; border-radius: 14px; padding: 18px 30px; }
-.tip { opacity: .75; font-size: 14px; }`,
-  js: `// This dashboard is a menu. The real debugging happens in the challenges.
+  html: `<h1>🐛 Bug Hunt</h1>
+<p>Three tiny apps are broken on purpose. Open each challenge, read the clue, and fix it.</p>
+<ol>
+  <li><strong>The Fair Judge</strong> — the wrong operator</li>
+  <li><strong>The Greedy Branch</strong> — the wrong order</li>
+  <li><strong>The Missing Element</strong> — the wrong name</li>
+</ol>
+<p>Tip: the console tab shows errors. Real bugs tell you where they are.</p>`,
+  css: `body {
+  max-width: 34rem;
+  margin: 3rem auto;
+  padding: 0 1rem;
+  font-family: system-ui, sans-serif;
+  line-height: 1.6;
+}
+ol { line-height: 2; }`,
+  js: `// This dashboard is only a menu. The real debugging happens in the challenges.
 console.log('Pick a bug hunt challenge to begin.');`,
 };
 
 const lesson3: LessonSeed = {
   id: 'lsn_logic_debug',
   slug: 'logic-state-debugging',
-  title: 'Logic, State & Debugging',
-  summary: 'Conditionals, arrays, and the single skill that matters most: reading an error message calmly.',
+  title: 'Debugging: Three Kinds of Wrong',
+  summary: 'A bug is the gap between what you meant and what you wrote. Learn to spot the three shapes it takes.',
   tier: 'both',
-  ord: 3,
-  contentMd: `# Logic, State & Debugging
+  ord: 11,
+  contentMd: `# Debugging: Three Kinds of Wrong
 
-Bugs are not failures. They are the app telling you where your *mental model* and
-the *real code* disagree.
+A bug is not you being bad at this. A bug is the gap between what you **meant**
+and what you **wrote**. Debugging is the skill of closing that gap.
 
-## Conditionals
+You cannot see your own meaning. You can only see your code. So you compare the
+two, out loud.
 
-\`if\` asks a yes/no question. The most common bug is using \`=\` (assignment)
-where you meant \`===\` (comparison):
+## 1. Change one thing at a time
 
-\`\`\`js
-if (score = 10)  // BUG: assigns 10, always truthy
-if (score === 10) // correct: compares
-\`\`\`
+The most useful habit in this whole course:
 
-## Arrays and their edges
+> Change one thing. Run it. Look.
 
-Arrays are numbered from \`0\`. For three items the valid indexes are \`0,1,2\`.
-The classic off-by-one bug is looping \`i <= items.length\`, which reaches index 3
-and reads \`undefined\`:
+If you change three things and it works, you do not know which one fixed it. If
+you change three things and it breaks worse, you do not know which one broke it.
 
-\`\`\`js
-for (let i = 0; i < items.length; i++) { ... } // correct
-\`\`\`
+## 2. First match wins
 
-## Reading a console error
+You already know if / else if / else from module 9. Here is the rule that
+surprises almost everyone:
 
-A thrown error is a gift. Read it **top to bottom**:
+> The computer checks the branches **from the top down**, and the **first** one
+> that is true wins. It never looks at the rest.
 
-1. *What type* is it? (\`TypeError\`, \`ReferenceError\`)
-2. *What message?* e.g. "Cannot read properties of null (reading 'textContent')"
-3. *Where?* The file and line number.
+    if (score >= 1) {
+      rank = 'Beginner';
+    } else if (score >= 10) {
+      rank = 'Expert';
+    }
 
-That message means: something you expected to exist was \`null\`. Usually a typo
-in an id, or the script ran before the element existed.
+With a score of 12, ask yourself: is "the score is at least 1" true? Yes. So the
+first branch wins and the computer stops. "Expert" is never reached.
 
-## The debugging loop
+The fix is to put the **pickiest** condition first:
 
-1. Reproduce it every time.
+    if (score >= 10) {
+      rank = 'Expert';
+    } else if (score >= 1) {
+      rank = 'Beginner';
+    }
+
+The sign >= just means "at least". It is not a new idea, only a new symbol.
+
+## 3. Reading a console error
+
+A thrown error is a gift, not a punishment. It tells you three things:
+
+1. **What kind** — a ReferenceError, a TypeError.
+2. **What it says** — for example, "Cannot read properties of null (reading 'textContent')".
+3. **Where** — a file and a line number.
+
+That message means: you asked the page for an element and got **null** instead.
+Remember module 9: an id is a name tag. Null here almost always means the name
+in getElementById does not match the name in the HTML. One letter is enough to
+break it.
+
+## 4. Three kinds of wrong
+
+The three bug hunts are one of each:
+
+| Bug | Kind of wrong | What to compare |
+|---|---|---|
+| The Fair Judge | the wrong operator | = versus === |
+| The Greedy Branch | the wrong order | which branch comes first |
+| The Missing Element | the wrong name | the id in the JavaScript versus the id in the HTML |
+
+That covers most of the bugs you will ever meet. When something is broken, ask
+yourself which of those three it is. You will be right more often than you
+expect.
+
+## 5. The debugging loop
+
+1. Make it happen again.
 2. Say the expected and the actual out loud.
 3. Find the smallest line that could cause the gap.
-4. Change **one** thing.
-5. Re-run.
+4. Change one thing.
+5. Run it again.
 
 ## Try This Now
 
-Open each of the three **Bug Hunt** challenges. Each ships broken. Use the clues
-and the console to fix them. When all checks go green, you have debugged for real.
+Open each **Bug Hunt** challenge. Each one ships broken on purpose. Read the
+clue, run it, and fix it. When every check is green, you have debugged for real.
+
+## Remember
+
+- A bug is a gap between what you meant and what you wrote.
+- The first true branch wins, from the top down.
+- null from getElementById means the name did not match.
+- Change one thing at a time.
 `,
   diagram: {
-    kind: 'steps',
-    nodes: [
-      { id: 'repro', label: '1. Reproduce' },
-      { id: 'expect', label: '2. Expected vs actual' },
-      { id: 'narrow', label: '3. Narrow it down' },
-      { id: 'fix', label: '4. Fix one thing' },
-      { id: 'rerun', label: '5. Re-run' },
+    title: 'The debugging loop',
+    steps: [
+      'Reproduce it',
+      'Expected vs actual',
+      'Narrow it down',
+      'Change one thing',
+      'Run it again',
     ],
   },
   videoUrl: null,
@@ -614,36 +781,28 @@ const bug1: ChallengeSeed = {
   id: 'chg_bug_fair_judge',
   slug: 'bug-hunt-1-fair-judge',
   title: 'Bug 1 — The Fair Judge',
-  summary: 'The win check is always true. Find the assignment where a comparison belongs.',
+  summary: 'It always says you win. One character is in the wrong place.',
   tier: 'both',
-  ord: 3,
+  ord: 13,
   instructionsMd: `# Bug 1 — The Fair Judge
 
-This app is supposed to win only when \`score\` is exactly \`10\`.
+This app should say "You win!" only when the score is exactly **10**.
 
-But it always says "You win!" — even at score 3.
+But it says "You win!" even when the score is 3.
 
-**Your mission:** find the bug and fix it so the comparison actually compares.
+**Your mission:** find the bug and make the check actually check.
 
-Run it and check the result. Look closely at the \`if (...)\` line.
-`,
+Nothing is spelled wrong and nothing is in the wrong order. Look very closely at
+the line that starts with if.`,
   starterFiles: {
-    html: `<!doctype html>
-<html>
-<head><meta charset="utf-8"><title>Fair Judge</title></head>
-<body>
-  <main>
-    <h1>The Fair Judge</h1>
-    <p id="result">...</p>
-  </main>
-</body>
-</html>`,
-    css: `body { font-family: system-ui, sans-serif; text-align: center; margin-top: 60px; background:#101827; color:#e5e7eb; }
-#result { font-size: 28px; font-weight: 700; }`,
+    html: `<h1>The Fair Judge</h1>
+<p id="result">...</p>`,
+    css: `body { font-family: system-ui, sans-serif; text-align: center; margin-top: 4rem; }
+#result { font-size: 1.8rem; font-weight: 700; }`,
     js: `let score = 3;
 let message = '';
 
-// BUG: this assigns 10 instead of comparing.
+// BUG: this puts 10 into score instead of asking whether score is 10.
 if (score = 10) {
   message = 'You win!';
 } else {
@@ -653,8 +812,9 @@ if (score = 10) {
 document.getElementById('result').textContent = message;`,
   },
   hints: [
-    'In JavaScript, = assigns and === compares.',
-    'Change if (score = 10) to if (score === 10).',
+    'In JavaScript, one = means "put this in the box". Three === means "is it equal?".',
+    'Read if (score = 10) out loud: "if score becomes 10". That is not a question.',
+    'Change it to if (score === 10).',
   ],
   checks: [
     {
@@ -677,65 +837,65 @@ document.getElementById('result').textContent = message;`,
 };
 
 const bug2: ChallengeSeed = {
-  id: 'chg_bug_shy_list',
-  slug: 'bug-hunt-2-shy-list',
-  title: 'Bug 2 — The Shy List',
-  summary: 'The loop runs one step too far and prints a mystery fourth item.',
+  id: 'chg_bug_greedy_branch',
+  slug: 'bug-hunt-2-greedy-branch',
+  title: 'Bug 2 — The Greedy Branch',
+  summary: 'One branch swallows every score, so the Expert branch can never run.',
   tier: 'both',
-  ord: 4,
-  instructionsMd: `# Bug 2 — The Shy List
+  ord: 14,
+  instructionsMd: `# Bug 2 — The Greedy Branch
 
-The list should show exactly three fruits: apple, banana, cherry.
+The score is **12**. The page should say **Expert**.
 
-Instead it shows a fourth line that says "undefined".
+It says **Beginner**.
 
-**Your mission:** fix the loop so it stops at the last real item.
+**Your mission:** fix the branch order.
 
-Hint: arrays start at index 0. For three items the last index is 2.
-`,
+Nothing is misspelled. Every branch is correct on its own. The problem is
+**which one the computer reaches first**.
+
+Remember: the computer checks from the top down, and the first true branch wins.`,
   starterFiles: {
-    html: `<!doctype html>
-<html>
-<head><meta charset="utf-8"><title>Shy List</title></head>
-<body>
-  <main>
-    <h1>Fruit List</h1>
-    <ul id="list"></ul>
-  </main>
-</body>
-</html>`,
-    css: `body { font-family: system-ui, sans-serif; background:#0f172a; color:#e2e8f0; padding:40px; }
-ul { font-size:20px; line-height:1.8; }`,
-    js: `const items = ['apple', 'banana', 'cherry'];
-let list = '';
+    html: `<h1>Your Rank</h1>
+<p id="rank">...</p>`,
+    css: `body { font-family: system-ui, sans-serif; text-align: center; margin-top: 4rem; }
+#rank { font-size: 1.8rem; font-weight: 700; }`,
+    js: `let score = 12;
+let rank = '';
 
-// BUG: <= goes one past the last item.
-for (let i = 0; i <= items.length; i++) {
-  list += '<li>' + items[i] + '</li>';
+// BUG: the first branch is true for every score, so it always wins.
+if (score >= 1) {
+  rank = 'Beginner';
+} else if (score >= 10) {
+  rank = 'Expert';
+} else {
+  rank = 'Not started';
 }
 
-document.getElementById('list').innerHTML = list;`,
+document.getElementById('rank').textContent = rank;`,
   },
   hints: [
-    'items.length is 3, so i <= 3 reaches i = 3, which does not exist.',
-    'Change <= to <.',
+    'Which branch does the computer look at first?',
+    'Is "score >= 1" true when the score is 12?',
+    'Put the pickiest condition first: check >= 10 before >= 1.',
   ],
   checks: [
     {
-      id: 'uses-less-than',
-      label: 'The loop stops before the end',
-      type: 'regex',
-      file: 'js',
-      pattern: 'i\\s*<\\s*items\\.length',
-      hint: 'Use i < items.length in the for loop.',
+      id: 'picky-first',
+      label: 'The >= 10 branch is checked before the >= 1 branch',
+      type: 'jsEval',
+      code: `const expert = js.search(/score\\s*>=\\s*10/);
+const beginner = js.search(/score\\s*>=\\s*1(?!\\d)/);
+return expert !== -1 && beginner !== -1 && expert < beginner;`,
+      hint: 'Move the whole if (score >= 10) block above the if (score >= 1) block.',
     },
     {
-      id: 'no-less-equal',
-      label: 'The <= off-by-one is gone',
-      type: 'notIncludes',
+      id: 'expert-kept',
+      label: 'The Expert branch still exists',
+      type: 'includes',
       file: 'js',
-      value: 'i <= items.length',
-      hint: 'Remove the <= comparison.',
+      value: 'Expert',
+      hint: 'Do not delete the Expert branch — move it.',
     },
   ],
 };
@@ -744,40 +904,33 @@ const bug3: ChallengeSeed = {
   id: 'chg_bug_missing_element',
   slug: 'bug-hunt-3-missing-element',
   title: 'Bug 3 — The Missing Element',
-  summary: 'A typo in an id makes getElementById return null and the app throws.',
+  summary: 'A one-letter typo in an id makes getElementById return null.',
   tier: 'both',
-  ord: 5,
+  ord: 15,
   instructionsMd: `# Bug 3 — The Missing Element
 
-Open the console. You will see something like:
+Open the console tab. You will see something like:
 
 > TypeError: Cannot read properties of null (reading 'textContent')
 
-That means \`getElementById(...)\` returned \`null\` — the id it looked for does not
-exist in the HTML.
+That means getElementById gave you **null**: the name it looked for does not
+exist on the page.
 
-**Your mission:** find the typo and make the JavaScript match the element in the
-page.
-`,
+**Your mission:** find the typo and make the JavaScript agree with the HTML.
+
+Remember module 9: an id is a name tag. The two names have to match exactly.`,
   starterFiles: {
-    html: `<!doctype html>
-<html>
-<head><meta charset="utf-8"><title>Missing Element</title></head>
-<body>
-  <main>
-    <h1 id="output">...</h1>
-  </main>
-</body>
-</html>`,
-    css: `body { font-family: system-ui, sans-serif; text-align:center; margin-top:60px; background:#111827; color:#f9fafb; }
-h1 { color:#7ee787; }`,
-    js: `// BUG: the id here does not match the element in the HTML.
+    html: `<h1 id="output">...</h1>`,
+    css: `body { font-family: system-ui, sans-serif; text-align: center; margin-top: 4rem; }
+h1 { color: #15803d; }`,
+    js: `// BUG: this name does not match the id on the page.
 const output = document.getElementById('outpt');
 output.textContent = 'Hello, debugger!';`,
   },
   hints: [
-    'Compare the id in the HTML with the string inside getElementById().',
+    'Compare the id in the HTML with the string inside getElementById.',
     'The HTML id is "output".',
+    'One letter is missing. Add it.',
   ],
   checks: [
     {
@@ -869,7 +1022,7 @@ const lesson4: LessonSeed = {
   title: 'How AI Models Learn & Predict',
   summary: 'Patterns, training examples, and why a model can sound confident while being completely wrong.',
   tier: 'both',
-  ord: 4,
+  ord: 12,
   contentMd: `# How AI Models Learn & Predict
 
 An AI model is a **pattern machine**. It does not "know" facts the way you do.
@@ -944,7 +1097,7 @@ const challenge4: ChallengeSeed = {
   title: 'Teach It Doubt',
   summary: 'Make the model admit when an input is outside its training examples.',
   tier: 'both',
-  ord: 6,
+  ord: 16,
   instructionsMd: `# Teach It Doubt
 
 The model is always 100% confident. That is a hallucination waiting to happen.
@@ -1053,7 +1206,7 @@ const lesson5: LessonSeed = {
   title: 'Prompt Engineering & Guardrails',
   summary: 'Vague vs precise specs, system instructions, and constraints that keep an AI on the rails.',
   tier: 'both',
-  ord: 5,
+  ord: 13,
   contentMd: `# Prompt Engineering & Guardrails
 
 A prompt is a **specification**. The clearer the spec, the less the model has to
@@ -1122,7 +1275,7 @@ const challenge5: ChallengeSeed = {
   title: 'Rewrite the Prompt',
   summary: 'Turn "make a game" into a precise spec with a role, constraints, and an output format.',
   tier: 'both',
-  ord: 7,
+  ord: 17,
   instructionsMd: `# Rewrite the Prompt
 
 The starter prompt is vague: \`make a game\`.
@@ -1281,7 +1434,7 @@ const lesson6: LessonSeed = {
   title: 'Your First Agentic Build',
   summary: 'Spec → Plan → Diff → Test: how to work with an AI agent like a senior engineer, not a vending machine.',
   tier: 'both',
-  ord: 6,
+  ord: 14,
   contentMd: `# Your First Agentic Build
 
 An **agent** is an AI that does more than chat: it plans, edits files, and runs
@@ -1359,7 +1512,7 @@ const challenge6: ChallengeSeed = {
   title: 'Power-Ups & Scoreboard',
   summary: 'Add a scoreboard and a power-up star that doubles points for a few seconds.',
   tier: 'builder',
-  ord: 8,
+  ord: 18,
   instructionsMd: `# Power-Ups & Scoreboard
 
 Ship the spec from the lesson against the Star Catcher game.
@@ -1423,6 +1576,7 @@ and power-up wiring. Then run the game and play it for real.
 /* ------------------------------------------------------------------ */
 
 export const LESSON_SEEDS: LessonSeed[] = [
+  ...LOGIC_LESSONS,
   lesson1,
   lesson2,
   lesson3,
@@ -1432,6 +1586,7 @@ export const LESSON_SEEDS: LessonSeed[] = [
 ];
 
 export const CHALLENGE_SEEDS: ChallengeSeed[] = [
+  ...LOGIC_CHALLENGES,
   challenge1,
   challenge2,
   bug1,

@@ -18,6 +18,7 @@ function toLesson(l: typeof schema.lessons.$inferSelect) {
     videoUrl: l.videoUrl ?? null,
     videoPath: l.videoPath ?? null,
     starter: l.starter,
+    kind: l.kind ?? 'code',
   };
 }
 

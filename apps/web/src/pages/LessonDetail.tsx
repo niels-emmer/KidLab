@@ -155,6 +155,7 @@ export function LessonDetailPage() {
   if (!lesson) return null;
 
   const hasVideo = Boolean(lesson.videoPath || lesson.videoUrl);
+  const isUnplugged = lesson.kind === "unplugged";
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -176,23 +177,26 @@ export function LessonDetailPage() {
                 Video
               </Badge>
             ) : null}
+            {isUnplugged ? <Badge variant="accent">Unplugged</Badge> : null}
           </div>
           <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">{lesson.title}</h1>
           <p className="mt-2 max-w-2xl text-muted-foreground">{lesson.summary}</p>
         </div>
-        <Button
-          size="lg"
-          onClick={() => void tryThisNow()}
-          disabled={creating}
-          className="shrink-0"
-        >
-          {creating ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <FlaskConical className="size-4" />
-          )}
-          Try This Now
-        </Button>
+        {isUnplugged ? null : (
+          <Button
+            size="lg"
+            onClick={() => void tryThisNow()}
+            disabled={creating}
+            className="shrink-0"
+          >
+            {creating ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <FlaskConical className="size-4" />
+            )}
+            Try This Now
+          </Button>
+        )}
       </header>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.5fr_1fr]">
@@ -220,14 +224,26 @@ export function LessonDetailPage() {
           ) : null}
 
           <section className="rounded-xl border border-primary/30 bg-primary/5 p-5">
-            <h2 className="text-base font-bold">Ready to build?</h2>
+            <h2 className="text-base font-bold">
+              {isUnplugged ? "Do this one together" : "Ready to build?"}
+            </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Start from this lesson's code in the Studio, then make it your own.
+              {isUnplugged
+                ? "This module is unplugged on purpose — no screen needed. Grab a grown-up and work through the cards, then take the matching challenge."
+                : "Start from this lesson's code in the Studio, then make it your own."}
             </p>
-            <Button className="mt-3 w-full" onClick={() => void tryThisNow()} disabled={creating}>
-              {creating ? <Loader2 className="size-4 animate-spin" /> : <FlaskConical className="size-4" />}
-              Try This Now
-            </Button>
+            {isUnplugged ? (
+              <Link to="/challenges" className="mt-3 block">
+                <Button className="w-full" variant="outline">
+                  Go to the challenges
+                </Button>
+              </Link>
+            ) : (
+              <Button className="mt-3 w-full" onClick={() => void tryThisNow()} disabled={creating}>
+                {creating ? <Loader2 className="size-4 animate-spin" /> : <FlaskConical className="size-4" />}
+                Try This Now
+              </Button>
+            )}
           </section>
         </aside>
       </div>

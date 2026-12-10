@@ -3,14 +3,22 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { env, paths } from '../env';
-import { DDL } from './ddl';
+import { DDL, COLUMN_MIGRATIONS } from './ddl';
 import * as schema from './schema';
 
 let sqlite: Database.Database | null = null;
 let dbInstance: BetterSQLite3Database<typeof schema> | null = null;
 
-export function initDb(): BetterSQLite3Database<typeof schema> {
-  if (dbInstance) return dbInstance;
+function applyColumnMigrations(database: Database.Database): void {
+  for (const migration of COLUMN_MIGRATIONS) {
+    const columns = database.prepare(`PRAGMA table_info(${migration.table})`).all() as Array<{ name: string }>;
+    if (!columns.some((c) => c.name === migration.column)) {
+      database.exec(migration.ddl);
+    }
+  }
+}
+
+export function initDb(): BetterSQLite3Database<typeof schema> {  if (dbInstance) return dbInstance;
 
   fs.mkdirSync(path.dirname(paths.sqlite), { recursive: true });
   fs.mkdirSync(paths.media, { recursive: true });
@@ -20,6 +28,7 @@ export function initDb(): BetterSQLite3Database<typeof schema> {
   sqlite.pragma('foreign_keys = ON');
   sqlite.pragma('busy_timeout = 5000');
   sqlite.exec(DDL);
+  applyColumnMigrations(sqlite);
 
   dbInstance = drizzle(sqlite, { schema });
   return dbInstance;

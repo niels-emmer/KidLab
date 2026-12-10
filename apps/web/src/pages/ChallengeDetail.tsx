@@ -24,9 +24,13 @@ import { Markdown } from "@/components/Markdown";
 import { CodeEditor, type EditorFile } from "@/components/CodeEditor";
 import { SandboxPreview, type ConsoleEntry } from "@/components/SandboxPreview";
 import { EditorWorkspace, type WorkspacePane } from "@/components/EditorWorkspace";
+import { RuleWorld } from "@/components/RuleWorld";
+import { ChoicePuzzleView } from "@/components/ChoicePuzzle";
 import { ErrorState, LoadingState } from "@/components/States";
 import { tierBadgeTone, tierName } from "@/pages/Learn";
 import { cn } from "@/lib/utils";
+
+const EMPTY_FILES: ProjectFiles = { html: "", css: "", js: "" };
 
 export function ChallengeDetailPage() {
   const { slug = "" } = useParams();
@@ -36,17 +40,19 @@ export function ChallengeDetailPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
-  const [files, setFiles] = React.useState<ProjectFiles>({ html: "", css: "", js: "" });
+  const [files, setFiles] = React.useState<ProjectFiles>(EMPTY_FILES);
   const [active, setActive] = React.useState<EditorFile>("html");
   const [pane, setPane] = React.useState<WorkspacePane>("code");
   const [consoleLines, setConsoleLines] = React.useState<ConsoleEntry[]>([]);
-  const [previewFiles, setPreviewFiles] = React.useState<ProjectFiles>(files);
+  const [previewFiles, setPreviewFiles] = React.useState<ProjectFiles>(EMPTY_FILES);
 
   const [checking, setChecking] = React.useState(false);
   const [result, setResult] = React.useState<ChallengeCheckResponse | null>(null);
   const [passed, setPassed] = React.useState(false);
   const [revealed, setRevealed] = React.useState(0);
   const [earnedHint, setEarnedHint] = React.useState<string | null>(null);
+  /** Bumped to ask an embedded puzzle component to run its own check. */
+  const [checkSignal, setCheckSignal] = React.useState(0);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -62,6 +68,7 @@ export function ChallengeDetailPage() {
       setPassed(false);
       setRevealed(0);
       setEarnedHint(null);
+      setCheckSignal(0);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load this challenge.");
     } finally {
@@ -85,16 +92,20 @@ export function ChallengeDetailPage() {
     setFiles((prev) => ({ ...prev, [file]: value }));
   }
 
-  async function check() {
-    if (!challenge) return;
-    setChecking(true);
-    try {
-      const response = await api.checkChallenge(challenge.slug, files);
+  /** Shared success/failure handling for every challenge kind. */
+  const applyResult = React.useCallback(
+    (response: ChallengeCheckResponse | null) => {
+      // A puzzle component clears the panel when the learner changes their answer.
+      if (!response) {
+        setResult(null);
+        setEarnedHint(null);
+        return;
+      }
       setResult(response);
       if (response.earnedHint) setEarnedHint(response.earnedHint);
       if (response.passed && !passed) {
         setPassed(true);
-        markChallengeCompleted(challenge.slug);
+        markChallengeCompleted(slug);
         toast({
           title: "Challenge complete! 🎉",
           description: "Brilliant work. Try another one?",
@@ -103,6 +114,21 @@ export function ChallengeDetailPage() {
       } else if (!response.passed) {
         toast({ title: "Not quite yet", description: "Check the results and try again.", variant: "warning" });
       }
+    },
+    [passed, slug, toast],
+  );
+
+  async function check() {
+    if (!challenge) return;
+    // Puzzle challenges grade themselves (they own the selection state).
+    if (challenge.kind === "ruleworld" || challenge.kind === "choice") {
+      setCheckSignal((n) => n + 1);
+      return;
+    }
+    setChecking(true);
+    try {
+      const response = await api.checkChallenge(challenge.slug, files);
+      applyResult(response);
     } catch (err) {
       const message =
         err instanceof ApiError && err.status === 429
@@ -127,6 +153,7 @@ export function ChallengeDetailPage() {
 
   const hints = challenge.hints ?? [];
   const canReveal = revealed < hints.length;
+  const isPuzzle = challenge.kind === "ruleworld" || challenge.kind === "choice";
 
   return (
     <div className="flex min-h-[70vh] flex-col">
@@ -151,10 +178,12 @@ export function ChallengeDetailPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => void load()}>
-            <RefreshCw className="size-4" />
-            Reset code
-          </Button>
+          {!isPuzzle ? (
+            <Button variant="outline" onClick={() => void load()}>
+              <RefreshCw className="size-4" />
+              Reset code
+            </Button>
+          ) : null}
           <Button onClick={() => void check()} disabled={checking}>
             {checking ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
             Check
@@ -259,24 +288,45 @@ export function ChallengeDetailPage() {
         </aside>
 
         <div className="min-h-[60vh] min-w-0">
-          <EditorWorkspace
-            pane={pane}
-            onPaneChange={setPane}
-            consoleEntries={consoleLines}
-            onClearConsole={() => setConsoleLines([])}
-            editor={
-              <CodeEditor files={files} active={active} onActiveChange={setActive} onChange={updateFile} />
-            }
-            preview={
-              <SandboxPreview
-                files={previewFiles}
-                title="Challenge preview"
-                onRun={() => setConsoleLines([])}
-                onConsole={(entry) => setConsoleLines((prev) => [...prev.slice(-199), entry])}
-              />
-            }
-            className="h-[68vh]"
-          />
+          {isPuzzle ? (
+            <div className="h-[68vh] rounded-xl border border-border bg-background p-3">
+              {challenge.kind === "ruleworld" && challenge.puzzle?.kind === "ruleworld" ? (
+                <RuleWorld
+                  slug={challenge.slug}
+                  puzzle={challenge.puzzle}
+                  checkSignal={checkSignal}
+                  onResult={applyResult}
+                />
+              ) : null}
+              {challenge.kind === "choice" && challenge.puzzle?.kind === "choice" ? (
+                <ChoicePuzzleView
+                  slug={challenge.slug}
+                  puzzle={challenge.puzzle}
+                  checkSignal={checkSignal}
+                  onResult={applyResult}
+                />
+              ) : null}
+            </div>
+          ) : (
+            <EditorWorkspace
+              pane={pane}
+              onPaneChange={setPane}
+              consoleEntries={consoleLines}
+              onClearConsole={() => setConsoleLines([])}
+              editor={
+                <CodeEditor files={files} active={active} onActiveChange={setActive} onChange={updateFile} />
+              }
+              preview={
+                <SandboxPreview
+                  files={previewFiles}
+                  title="Challenge preview"
+                  onRun={() => setConsoleLines([])}
+                  onConsole={(entry) => setConsoleLines((prev) => [...prev.slice(-199), entry])}
+                />
+              }
+              className="h-[68vh]"
+            />
+          )}
         </div>
       </div>
     </div>
