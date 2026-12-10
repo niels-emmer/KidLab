@@ -1,0 +1,592 @@
+import type { LessonTier, ProjectFiles } from "@/lib/api";
+
+export interface StarterTemplate {
+  id: string;
+  title: string;
+  description: string;
+  tier: LessonTier;
+  emoji: string;
+  files: ProjectFiles;
+}
+
+export const blankWebApp: ProjectFiles = {
+  html: `<main class="app">
+  <h1>Hello, KidLab! 👋</h1>
+  <p>This is your blank canvas. Change the words, the colours, and the code.</p>
+  <button id="cheer">Give me a cheer</button>
+  <p id="message" class="message" aria-live="polite"></p>
+</main>`,
+  css: `* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #eef2ff; }
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 32px;
+  text-align: center;
+}
+h1 { font-size: clamp(28px, 6vw, 44px); margin: 0; color: #312e81; }
+p { color: #4338ca; max-width: 34ch; margin: 0; }
+button {
+  font-size: 18px;
+  padding: 14px 26px;
+  border: 0;
+  border-radius: 999px;
+  background: #4f46e5;
+  color: white;
+  cursor: pointer;
+}
+button:hover { background: #4338ca; }
+.message { font-size: 22px; font-weight: 700; min-height: 32px; color: #be185d; }`,
+  js: `const cheers = ["You've got this! 🚀", "Keep going! ⭐", "Amazing work! 🎉", "So creative! 🎨"];
+let next = 0;
+const message = document.getElementById("message");
+document.getElementById("cheer").addEventListener("click", function () {
+  message.textContent = cheers[next % cheers.length];
+  next = next + 1;
+});
+console.log("Blank app is ready.");`,
+};
+
+export const canvasArcade: ProjectFiles = {
+  html: `<canvas id="game" width="360" height="360"></canvas>
+<p class="hud">Score: <span id="score">0</span> — move with the arrow keys</p>`,
+  css: `* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #0f172a;
+  font-family: system-ui, sans-serif;
+}
+canvas { border-radius: 16px; box-shadow: 0 20px 60px -20px #38bdf8; }
+.hud { color: #e2e8f0; font-weight: 700; margin: 0; }`,
+  js: `const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const scoreEl = document.getElementById("score");
+const player = { x: 170, y: 170, size: 24, speed: 3 };
+const coin = { x: 60, y: 60, size: 16 };
+let score = 0;
+const keys = {};
+
+document.addEventListener("keydown", function (e) { keys[e.key] = true; });
+document.addEventListener("keyup", function (e) { keys[e.key] = false; });
+
+function resetCoin() {
+  coin.x = Math.random() * (canvas.width - coin.size);
+  coin.y = Math.random() * (canvas.height - coin.size);
+}
+
+function overlaps() {
+  return (
+    player.x < coin.x + coin.size &&
+    player.x + player.size > coin.x &&
+    player.y < coin.y + coin.size &&
+    player.y + player.size > coin.y
+  );
+}
+
+function update() {
+  if (keys["ArrowLeft"] || keys["a"]) player.x -= player.speed;
+  if (keys["ArrowRight"] || keys["d"]) player.x += player.speed;
+  if (keys["ArrowUp"] || keys["w"]) player.y -= player.speed;
+  if (keys["ArrowDown"] || keys["s"]) player.y += player.speed;
+  player.x = Math.max(0, Math.min(canvas.width - player.size, player.x));
+  player.y = Math.max(0, Math.min(canvas.height - player.size, player.y));
+  if (overlaps()) {
+    score = score + 1;
+    scoreEl.textContent = String(score);
+    console.log("Coin collected. Score:", score);
+    resetCoin();
+  }
+}
+
+function draw() {
+  ctx.fillStyle = "#111c33";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#fbbf24";
+  ctx.beginPath();
+  ctx.arc(coin.x + coin.size / 2, coin.y + coin.size / 2, coin.size / 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillRect(player.x, player.y, player.size, player.size);
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+console.log("Arcade game started.");`,
+};
+
+export const interactiveStory: ProjectFiles = {
+  html: `<main class="story">
+  <h1 id="title">The Moon Door</h1>
+  <p id="text"></p>
+  <div id="choices" class="choices"></div>
+</main>`,
+  css: `* { box-sizing: border-box; }
+body { margin: 0; font-family: Georgia, serif; background: #1e1b4b; color: #e0e7ff; }
+.story {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 32px;
+}
+h1 { font-size: clamp(26px, 6vw, 40px); margin: 0; color: #c7d2fe; }
+p { font-size: 20px; line-height: 1.6; min-height: 64px; margin: 0; }
+.choices { display: flex; flex-direction: column; gap: 12px; }
+button {
+  font-size: 18px;
+  padding: 16px 20px;
+  border: 2px solid #818cf8;
+  border-radius: 14px;
+  background: transparent;
+  color: #e0e7ff;
+  cursor: pointer;
+  text-align: left;
+}
+button:hover { background: #312e81; }`,
+  js: `const story = {
+  start: {
+    text: "You find a door glowing on the moon. What do you do?",
+    choices: [
+      { label: "Open it", next: "open" },
+      { label: "Knock", next: "knock" }
+    ]
+  },
+  open: {
+    text: "It opens into a garden of stars. You step through!",
+    choices: [{ label: "Explore the garden", next: "garden" }]
+  },
+  knock: {
+    text: "A sleepy robot answers. 'Password?' it asks.",
+    choices: [
+      { label: "Say 'please'", next: "please" },
+      { label: "Run away", next: "run" }
+    ]
+  },
+  garden: {
+    text: "The garden gives you a jar of starlight. You win! ✨",
+    choices: [{ label: "Play again", next: "start" }]
+  },
+  please: {
+    text: "The robot smiles and lets you in. You win! 🤖",
+    choices: [{ label: "Play again", next: "start" }]
+  },
+  run: {
+    text: "You trip on a crater. The moon laughs. Try again!",
+    choices: [{ label: "Restart", next: "start" }]
+  }
+};
+
+const textEl = document.getElementById("text");
+const choicesEl = document.getElementById("choices");
+
+function show(key) {
+  const scene = story[key];
+  textEl.textContent = scene.text;
+  choicesEl.innerHTML = "";
+  for (const choice of scene.choices) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = choice.label;
+    button.addEventListener("click", function () { show(choice.next); });
+    choicesEl.appendChild(button);
+  }
+  console.log("Scene:", key);
+}
+
+show("start");`,
+};
+
+export const promptLogicTester: ProjectFiles = {
+  html: `<main class="tester">
+  <h1>Prompt &amp; Logic Tester</h1>
+  <p class="hint">Type a prompt. The "model" uses simple rules — watch how the words you choose change the reply.</p>
+  <textarea id="prompt" rows="3" placeholder="Ask for a story, a joke, or a poem..."></textarea>
+  <button id="send">Send prompt</button>
+  <section class="reply">
+    <h2>Model reply</h2>
+    <p id="output" aria-live="polite">Waiting for your prompt...</p>
+  </section>
+</main>`,
+  css: `* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #ecfeff; color: #164e63; }
+.tester {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+h1 { margin: 0; font-size: clamp(24px, 5vw, 34px); }
+.hint { margin: 0; color: #0e7490; }
+textarea {
+  width: 100%;
+  font: inherit;
+  padding: 14px;
+  border: 2px solid #a5f3fc;
+  border-radius: 14px;
+  resize: vertical;
+  background: white;
+}
+button {
+  align-self: flex-start;
+  font-size: 17px;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 999px;
+  background: #0891b2;
+  color: white;
+  cursor: pointer;
+}
+button:hover { background: #0e7490; }
+.reply {
+  background: white;
+  border-radius: 16px;
+  padding: 18px;
+  border: 2px solid #cffafe;
+}
+.reply h2 { margin: 0 0 8px; font-size: 16px; color: #0e7490; }
+.reply p { margin: 0; line-height: 1.6; }`,
+  js: `const rules = [
+  { match: /story/i, reply: "Once upon a time, a brave kid built a robot that loved pancakes. They shared breakfast with the whole town." },
+  { match: /joke/i, reply: "Why did the computer go to the doctor? It had a virus! 🤒" },
+  { match: /poem/i, reply: "Stars are little windows, glowing in the night, whispering to dreamers, till the morning light." },
+  { match: /help/i, reply: "Try asking for a story, a joke, or a poem. Then change the words and see what happens." }
+];
+
+const input = document.getElementById("prompt");
+const output = document.getElementById("output");
+
+document.getElementById("send").addEventListener("click", function () {
+  const prompt = input.value.trim();
+  if (!prompt) {
+    output.textContent = "Type a prompt first, then press Send.";
+    return;
+  }
+  let answer = "I do not know that one yet. Try adding the word story, joke, or poem.";
+  for (const rule of rules) {
+    if (rule.match.test(prompt)) {
+      answer = rule.reply;
+      break;
+    }
+  }
+  output.textContent = answer;
+  console.log("Prompt:", prompt);
+  console.log("Reply:", answer);
+});`,
+};
+
+export const miniChatbot: ProjectFiles = {
+  html: `<main class="chat">
+  <header>
+    <span class="bot">🤖</span>
+    <div>
+      <h1>Bitty Bot</h1>
+      <p>Your rule-based chat buddy</p>
+    </div>
+  </header>
+  <div id="messages" class="messages" aria-live="polite">
+    <div class="msg bot">Hi! I am Bitty Bot. Ask me about space, pizza, or how I work.</div>
+  </div>
+  <form id="form" class="composer">
+    <input id="input" autocomplete="off" placeholder="Say something..." aria-label="Your message" />
+    <button type="submit">Send</button>
+  </form>
+</main>`,
+  css: `* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #fdf4ff; color: #581c87; }
+.chat {
+  max-width: 520px;
+  margin: 0 auto;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  gap: 14px;
+}
+header { display: flex; align-items: center; gap: 12px; }
+.bot { font-size: 40px; }
+header h1 { margin: 0; font-size: 22px; }
+header p { margin: 0; color: #a21caf; font-size: 13px; }
+.messages {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+.msg { padding: 12px 16px; border-radius: 16px; max-width: 80%; line-height: 1.5; }
+.msg.bot { background: #f3e8ff; align-self: flex-start; }
+.msg.user { background: #a21caf; color: white; align-self: flex-end; }
+.composer { display: flex; gap: 8px; }
+.composer input {
+  flex: 1;
+  font: inherit;
+  padding: 14px;
+  border: 2px solid #f0abfc;
+  border-radius: 14px;
+  background: white;
+}
+.composer button {
+  font-size: 16px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 14px;
+  background: #a21caf;
+  color: white;
+  cursor: pointer;
+}`,
+  js: `const replies = [
+  { match: /space|moon|star/i, reply: "Space is huge! The Moon is about 384,400 km away. 🌙" },
+  { match: /pizza/i, reply: "Pizza is my favourite data. 🍕 Have you tried pineapple?" },
+  { match: /how|work|robot/i, reply: "I follow simple rules: I look for keywords and pick a reply. No internet needed!" },
+  { match: /hello|hi|hey/i, reply: "Hello, friend! What should we talk about?" }
+];
+
+const messages = document.getElementById("messages");
+const form = document.getElementById("form");
+const input = document.getElementById("input");
+
+function addMessage(text, who) {
+  const el = document.createElement("div");
+  el.className = "msg " + who;
+  el.textContent = text;
+  messages.appendChild(el);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function replyTo(text) {
+  for (const rule of replies) {
+    if (rule.match.test(text)) return rule.reply;
+  }
+  return "Cool! Tell me more, or ask about space, pizza, or how I work.";
+}
+
+form.addEventListener("submit", function (event) {
+  event.preventDefault();
+  const text = input.value.trim();
+  if (!text) return;
+  addMessage(text, "user");
+  const answer = replyTo(text);
+  addMessage(answer, "bot");
+  console.log("User:", text);
+  console.log("Bitty Bot:", answer);
+  input.value = "";
+});`,
+};
+
+export const TEMPLATES: StarterTemplate[] = [
+  {
+    id: "blank-web-app",
+    title: "Blank Web App",
+    description: "Start from a clean page with a heading, a button, and a friendly welcome.",
+    tier: "explorer",
+    emoji: "🧩",
+    files: blankWebApp,
+  },
+  {
+    id: "canvas-arcade",
+    title: "2D Canvas Arcade Game",
+    description: "Move a square around a canvas and collect glowing coins.",
+    tier: "builder",
+    emoji: "🕹️",
+    files: canvasArcade,
+  },
+  {
+    id: "interactive-story",
+    title: "Interactive Story",
+    description: "Build a choose-your-path adventure with branching buttons.",
+    tier: "explorer",
+    emoji: "📖",
+    files: interactiveStory,
+  },
+  {
+    id: "prompt-logic-tester",
+    title: "AI Prompt & Logic Tester",
+    description: "Type prompts and watch simple keyword rules shape the reply.",
+    tier: "builder",
+    emoji: "🧠",
+    files: promptLogicTester,
+  },
+  {
+    id: "mini-chatbot",
+    title: "Mini Chatbot Simulator",
+    description: "Make a chatty bot that answers with friendly rule-based replies.",
+    tier: "builder",
+    emoji: "💬",
+    files: miniChatbot,
+  },
+];
+
+export function getTemplate(id: string): StarterTemplate | undefined {
+  return TEMPLATES.find((template) => template.id === id);
+}
+
+export interface ExplorerRules {
+  jump: boolean;
+  coins: boolean;
+  walls: boolean;
+}
+
+export interface ExplorerOptions {
+  background: string;
+  character: string;
+  speed: number;
+  gravity: number;
+  size: number;
+  rules: ExplorerRules;
+}
+
+export const defaultExplorerOptions: ExplorerOptions = {
+  background: "#1e293b",
+  character: "🐸",
+  speed: 5,
+  gravity: 6,
+  size: 40,
+  rules: { jump: true, coins: true, walls: false },
+};
+
+export const EXPLORER_BACKGROUNDS = [
+  { label: "Deep space", value: "#1e293b" },
+  { label: "Ocean", value: "#0c4a6e" },
+  { label: "Forest", value: "#14532d" },
+  { label: "Sunset", value: "#7c2d12" },
+  { label: "Candy", value: "#831843" },
+];
+
+export const EXPLORER_CHARACTERS = ["🐸", "🚀", "🐱", "🦄", "🤖", "🐢"];
+
+export function explorerTemplate(options: ExplorerOptions): ProjectFiles {
+  const { background, character, speed, gravity, size, rules } = options;
+  const moveSpeed = (speed / 2).toFixed(1);
+  const grav = ((gravity / 10) * 0.6).toFixed(2);
+
+  const html = `<canvas id="stage" width="480" height="320"></canvas>
+<p class="tip">Use the arrow keys${rules.jump ? " · press Space to jump" : ""}</p>`;
+
+  const css = `* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: ${background};
+  font-family: system-ui, sans-serif;
+}
+canvas { border-radius: 18px; background: rgba(255, 255, 255, 0.06); }
+.tip { color: rgba(255, 255, 255, 0.8); margin: 0; font-weight: 600; }`;
+
+  const js = `const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+const player = { x: 220, y: 240, vy: 0, w: ${size}, h: ${size} };
+const speed = ${moveSpeed};
+const gravity = ${grav};
+const groundY = canvas.height - 40;
+let onGround = true;
+let score = 0;
+const coins = [];
+const keys = {};
+
+function spawnCoin() {
+  coins.push({
+    x: 30 + Math.random() * (canvas.width - 60),
+    y: 40 + Math.random() * (groundY - 120)
+  });
+}
+${rules.coins ? "for (let i = 0; i < 4; i = i + 1) { spawnCoin(); }" : ""}
+
+window.addEventListener("keydown", function (e) {
+  keys[e.key] = true;
+${rules.jump
+      ? `  if (e.key === " " || e.key === "ArrowUp") {
+    if (onGround) {
+      player.vy = -Math.sqrt(2 * gravity * 150);
+      onGround = false;
+    }
+    e.preventDefault();
+  }`
+      : ""}
+});
+window.addEventListener("keyup", function (e) { keys[e.key] = false; });
+
+function update() {
+  if (keys["ArrowLeft"] || keys["a"]) player.x -= speed;
+  if (keys["ArrowRight"] || keys["d"]) player.x += speed;
+  player.vy += gravity;
+  player.y += player.vy;
+  if (player.y + player.h >= groundY) {
+    player.y = groundY - player.h;
+    player.vy = 0;
+    onGround = true;
+  }
+  if (${rules.walls}) {
+    player.x = Math.max(0, Math.min(canvas.width - player.w, player.x));
+  } else {
+    if (player.x < -player.w) player.x = canvas.width;
+    if (player.x > canvas.width) player.x = -player.w;
+  }
+${rules.coins
+      ? `  for (let i = coins.length - 1; i >= 0; i = i - 1) {
+    const c = coins[i];
+    const nearX = Math.abs(player.x + player.w / 2 - c.x) < player.w / 2 + 10;
+    const nearY = Math.abs(player.y + player.h / 2 - c.y) < player.h / 2 + 10;
+    if (nearX && nearY) {
+      coins.splice(i, 1);
+      score = score + 1;
+      spawnCoin();
+    }
+  }`
+      : ""}
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+  ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = player.w + "px serif";
+  ctx.fillText(${JSON.stringify(character)}, player.x + player.w / 2, player.y + player.h / 2);
+${rules.coins
+      ? `  ctx.font = "20px serif";
+  for (const c of coins) {
+    ctx.fillText("🪙", c.x, c.y);
+  }`
+      : ""}
+  ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+  ctx.textAlign = "left";
+  ctx.font = "bold 18px system-ui, sans-serif";
+  ctx.fillText("Score: " + score, 16, 28);
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+console.log("Explorer game started with", ${JSON.stringify(character)}, "!");`;
+
+  return { html, css, js };
+}
