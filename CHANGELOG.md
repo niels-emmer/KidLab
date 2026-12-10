@@ -5,6 +5,19 @@ All notable changes to KidLab are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Documentation audit fixes.** Root `SECURITY.md` now describes the account,
+  session, invite and reset model instead of the removed PIN. Added
+  `docs/DEPLOY.md` and `docker/docker-compose.homeserver.yml` for the real
+  home-server topology (`proxy-net`, no published port, `kidlab-data` volume,
+  Nginx Proxy Manager target). Refreshed the README (demo-seed default, `kid`
+  role, runtime-vs-env settings, LLM base-URL contract, API table), `AGENTS.md`
+  curriculum, `docs/PLAN.md` module numbers, `docs/UI-SPEC.md` launch/parent
+  sections, and the `.env.example` files. No application code changed.
+
 ## [1.3.0] - 2026-12-10
 
 Adds the HTML-is-boxes bridge, in-browser server settings, and a family overview.
@@ -60,7 +73,7 @@ launch docs.
 
 - **Multi-user accounts and roles.** One parent account plus any number of kid
   accounts, each with a username and password. A single `parent` role reaches the
-  grown-ups area; kids carry the `user` role and cannot touch another profile.
+  grown-ups area; kids carry the `kid` role and cannot touch another profile.
 - **Password policy and feedback.** Salts and `scrypt` hashes, with a policy that
   rejects short, common, personal (name/username/email), and trivial repeat or
   sequence passwords, taught through live kid-level feedback in the UI.

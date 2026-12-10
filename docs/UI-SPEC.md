@@ -57,14 +57,15 @@ Jobs per screen:
 
 ## 3. Current-state audit
 
-Verified against the code at `7e6ecc4`. "Today" values are real classes/props, not
-impressions. The palette is calm and competent — the problem is *scale and framing*,
-not taste.
+Verified against the code at `c920453` (v1.3.0). "Today" values are real
+classes/props, not impressions. The palette is calm and competent — the problem is
+*scale and framing*, not taste.
 
 ### 3.1 Global shell — `apps/web/src/components/AppShell.tsx`
 
-- Five nav items (`Home`, `Learn`, `Challenges`, `Studio`, `Parent`) for a child; the
-  article's "avoid unnecessary complexity" (P6) argues for three child destinations.
+- Four child destinations (`Learn`, `Play`, `Make`, `Trophies`) plus a **My stuff**
+  sheet and the account chip; the article's "avoid unnecessary complexity" (P6)
+  argues for three child destinations, with Trophies kept as a returning place.
 - Nav links are `px-3 py-2 text-sm` ≈ 36 px tall — below the 48 px Explorer target (P2).
 - Tier is shown twice (sub-label and badge) and truncated at `max-w-[9rem]`.
 - Footer copy is adult-facing ("runs on your family's home server").
@@ -72,11 +73,15 @@ not taste.
 
 ### 3.2 `/` Launch — `apps/web/src/pages/Launch.tsx`
 
-- Profile tiles are genuinely good: `size-20` avatar, `p-6`, full-card button.
-- Heading "Pick your explorer" and the tier badge are the only differentiation; a
-  non-reader gets no cue about which is "the easy one".
-- Parent link is a small text link in the header (`px-3 py-2`).
-- No explanation of what happens after choosing (P4 transparency).
+- `/` is the front door, not a profile picker. It renders one of three screens from
+  the server's onboarding state (`GET /api/config`): `LoginScreen` (a username +
+  password form for kids and grown-ups, with a "Forgot your password?" path),
+  `SetupWizard` (first run: create the one parent account), or `MigrationScreen`
+  (a legacy PIN install upgrading to accounts).
+- `/join` and `/join/:code` are the invite landing pages; `/reset/:token` is the
+  password-reset form. All three are public and outside the app shell.
+- The sign-in card is `max-w-md`, inputs `h-14 text-lg`, with Byte, a "Welcome
+  back" badge, and a read-aloud button. There is no profile tile and no PIN gate.
 
 ### 3.3 `/home` — `apps/web/src/pages/Home.tsx`
 
@@ -108,15 +113,17 @@ not taste.
 
 ### 3.6 `/challenges` — `apps/web/src/pages/Challenges.tsx`
 
-- Completion is read from `localStorage` only (`lib/storage.ts`) and shown as a
-  `text-xs` "Done" label; it is invisible on another device.
+- Completion comes from the server (`GET /api/challenges` includes `completed` for
+  the session profile) and is shown as a `text-xs` "Done" label.
 - `line-clamp-3 text-sm` summaries again.
 - "Start challenge" / "Play again" is `text-sm font-bold text-primary` inside the card.
 
 ### 3.7 `/challenges/:slug` — `apps/web/src/pages/ChallengeDetail.tsx`
 
-- Fixed `h-[68vh]` workspace and a `320px` mission sidebar: on a 768 px tablet the
-  editor gets ~400 px.
+- Code challenges use a fixed `h-[68vh]` editor + preview workspace and a `320px`
+  mission sidebar: on a 768 px tablet the editor gets ~400 px. The six no-typing
+  kinds replace the editor with a dedicated player: `RuleWorld`, `ChoicePuzzle`,
+  `TurtlePuzzle`, `BuilderPuzzle`, `SequencePuzzle`, `HtmlBoxPuzzle`.
 - "Check" is a default button (`h-11`, 44 px); the primary action of the screen is
   visually equal to "Reset code".
 - Check results are `text-sm` list rows; the pass/fail icon is colour + shape (good),
@@ -149,13 +156,31 @@ not taste.
 
 ### 3.10 `/parent` — `apps/web/src/pages/Parent.tsx`
 
-- PIN form is clear and honest. Tabs are `grid-cols-2` on mobile for four tabs → 2×2,
-  but `TabsList` is `h-11` with `py-1.5` triggers ≈ 36 px.
+- The grown-ups area opens only for the parent session (`RequireParent`,
+  `account.role === "parent"`). There is no PIN gate and no PIN form.
+- `PageHeading` "Manage KidLab" + the family stats card, then six tabs: Kids, Stats,
+  Invites, Lessons, Mentor logs, Settings. Tabs wrap (`h-auto flex-wrap`) on mobile
+  and the triggers are ≈ 36 px, below the 44 px floor.
+- Settings uses dialogs (`SettingsDialogs.tsx`) for the AI provider, email/SMTP and
+  server settings; secrets show as "set"/"not set", never as values.
 - Settings copy is adult and accurate; the limit input placeholder says `20` while the
   real default is `50` (`SettingsTab.tsx` `useState("20")`,
   `ProfilesTab.tsx` `dailyAiLimit: "20"`) — a copy inconsistency, not a security issue.
+- The header menu offers **View as Explorer** / **View as Builder**, which starts a
+  hidden preview profile for the real kid UI (`/api/parent/preview`).
 
-### 3.11 Cross-cutting findings
+### 3.11 `/scoreboard` — `apps/web/src/pages/Scoreboard.tsx`
+
+- "Trophies": a window switch (This week / This month / All time), a champion banner
+  "Last week's champion", a "Family board" with ranks/avatars/points, a per-day story
+  timeline, and a "Badge shelf" with earned/locked badges and a next-badge hint.
+- Read-aloud buttons are present on the timeline and badge shelf; the champion crown
+  is decorative and labelled.
+- Loads three endpoints in parallel (`/api/scoreboard`, `/timeline`, `/badges`); a
+  parent account gets `403 profile_required`, and a kid sees only their own row when
+  the parent turns the leaderboard off.
+
+### 3.12 Cross-cutting findings
 
 | Finding | Evidence | Impact |
 | --- | --- | --- |
@@ -329,9 +354,9 @@ the OS setting is unchanged.
 
 ### 5.1 Destinations
 
-Four primary destinations for a child. (Trophies was added after this spec was
-written; it is a destination because the family board is a place a kid returns to,
-not a settings page. Keep it last so Learn/Play/Make stay the first choice.)
+Four primary destinations for a child. Trophies is a destination because the family
+board is a place a kid returns to, not a settings page. Keep it last so
+Learn/Play/Make stay the first choice.
 
 | Order | Label | Route | Accent | Icon |
 | --- | --- | --- | --- | --- |
@@ -342,9 +367,9 @@ not a settings page. Keep it last so Learn/Play/Make stay the first choice.)
 
 `Home` becomes the *landing state* of a persistent **My stuff** surface rather than a
 fourth tab. **My stuff** is a header affordance (avatar + name) opening a sheet with:
-continue-last-project, my projects, my badges, switch profile, and Parent (behind the
-lock icon). This satisfies "three primary destinations" while keeping everything
-reachable.
+continue-last-project, my projects, my badges, log out, and — for a parent — the
+Grown-ups area and **View as Explorer/Builder**. This satisfies "three primary
+destinations" while keeping everything reachable.
 
 Header (desktop): logo · Learn · Play · Make · spacer · theme · My stuff chip.
 Header (≤768): logo · three icon+label tabs in a bottom bar instead of the top nav
@@ -363,13 +388,15 @@ Make   ›  My Rocket Game
 A crumb is a link; the last crumb is plain text with `aria-current="page"`. No
 three-level breadcrumbs — the studio is a leaf.
 
-### 5.3 Profile switcher
+### 5.3 Account menu
 
 - Persistent chip in the header: avatar, first name, tier dot.
-- Opens a sheet listing profiles as large rows (≥64 px) with avatar + name + tier and
-  a "Grown-ups" row that navigates to `/parent`.
-- Switching keeps the current route when possible; if the route needs a project the
-  new profile does not own, land on `/home` with a one-line explanation.
+- Opens a sheet with large rows (≥64 px): My badges, Log out, and — for the parent
+  account — Grown-ups (`/parent`) and View as Explorer / View as Builder.
+- There is no profile switching without signing in: each kid has their own account.
+  Logging out returns to `/`.
+- While previewing, the header shows a clear **Exit preview** row and returns to
+  `/parent`.
 - The tier dot is **not** the only signal: the row shows the word "Explorer"/"Builder".
 
 ### 5.4 Split-pane behaviour
@@ -568,29 +595,44 @@ with the new defaults without data migration. Never gate a feature by tier (INV-
 
 Each page has **one goal**. Wireframes are descriptive, mobile-first.
 
-### 8.1 `/` Launch — goal: *choose who is playing*
+### 8.1 `/` Launch — goal: *get the right person signed in*
+
+The front door is a login, not a profile picker. One form serves kids and
+grown-ups; the server decides what is shown.
 
 ```
 ┌──────────────────────────────────────────┐
-│ 🧪 KidLab                    [theme] [🔒]│
+│ 🧪 KidLab                       [theme]  │
 │                                          │
-│        Who's playing today?              │
-│                                          │
-│  ┌────────────┐  ┌────────────┐          │
-│  │   🚀       │  │   🐣       │          │
-│  │   Alex     │  │   Sam      │          │
-│  │  Builder   │  │  Explorer  │          │
-│  │ [ Let's go ]│  │ [ Let's go ]│         │
-│  └────────────┘  └────────────┘          │
-│                                          │
+│                (Byte)                    │
+│           [ Welcome back ]               │
+│            Log in to KidLab              │
+│   Everyone logs in here — kids and grown-ups.  🔊│
+│  ┌────────────────────────────────────┐  │
+│  │ Username                           │  │
+│  │ [ e.g. robin                     ] │  │
+│  │ Password                           │  │
+│  │ [ Your password                  ] │  │
+│  │ [            Log in            ]   │  │
+│  │ Forgot your password?              │  │
+│  └────────────────────────────────────┘  │
+│  New here? Ask a grown-up for an invite. │
 │  Your work stays on this home computer.  │
 └──────────────────────────────────────────┘
 ```
 
-- Tiles ≥ 220 px tall, avatar 96 px, tier word + a one-line hint ("Builder: types
-  code" / "Explorer: taps and picks"). This is the P4 transparency fix.
-- Parent lock icon top-right, 48 px target, `aria-label="Grown-ups"`.
-- Selecting a tile goes to `/home`; no intermediate modal.
+- Keep the `max-w-md` card, 56 px inputs and 17 px helper text; they are already
+  readable. Add the read-aloud control next to the heading, not buried.
+- **Three states replace three old screens.** `needsSetup` → the setup wizard
+  ("Make the grown-ups account", parent password + confirmation + live policy
+  lesson). `needsMigration` → the legacy upgrade screen (old PIN once, then a
+  parent password). Otherwise → login.
+- **`/join/:code`** previews the invite (name/avatar/tier) and asks for a username
+  and password; `/join` lets a kid type the code. **`/reset/:token`** asks for a
+  new password. Both stay outside the app shell and use the same card.
+- The "Forgot your password?" path always shows the same "check your email"
+  message whether or not the account exists (P4 honesty without enumeration).
+- No profile tiles, no PIN lock icon, no "who's playing?" heading.
 
 ### 8.2 `/home` — goal: *start the next thing*
 
@@ -617,8 +659,8 @@ Hi Alex!  [avatar]
 - 2 columns at ≥768, 1 at 360; card: accent tile 56 px, title 20–24 px, one-line
   summary, tier chip, progress check.
 - Replace "Bonuses" with **"All levels"** / "For everyone".
-- Add a per-lesson progress dot from local storage (opened/finished); a parent can
-  later move this server-side without changing the UI.
+- Add a per-lesson progress check from `/api/progress` (server-side, follows the
+  account across devices).
 - Add a read-aloud button per card in Explorer (reads title + summary).
 
 ### 8.4 `/learn/:slug` — goal: *understand, then try it*
@@ -635,8 +677,8 @@ Hi Alex!  [avatar]
 ### 8.5 `/challenges` — goal: *pick a puzzle*
 
 - Card grid like Learn, accent bubblegum, with a big pass/fail stamp.
-- Show "Done" from local storage **and** label it "on this device" in a tooltip so
-  cross-device absence is honest.
+- Show "Done" from `/api/challenges` (`completed`) — server-side, so it follows the
+  profile across devices.
 - Filter chips instead of a Select: `All · Explorer · Builder`, 48 px pills.
 
 ### 8.6 `/challenges/:slug` — goal: *make the checks pass*
@@ -655,6 +697,11 @@ Hi Alex!  [avatar]
 ```
 
 - Mission becomes a numbered 3-step checklist, not prose; each step ≤ 10 words.
+- **One player per kind.** `code` keeps the editor + preview; `ruleworld`,
+  `choice`, `turtle`, `builder`, `sequence` and `htmllab` swap the editor pane for
+  their dedicated player (rule chips, choice cards, command blocks, drag objects,
+  order rows, page boxes) and still show the same mission, hints and checks.
+  Players keep 48 px targets and never require typing.
 - Sticky bottom "Check my code" (56–64 px) on mobile; secondary "Reset" moves into an
   overflow menu (it is destructive).
 - Check results: per-check row with icon + label + one-line "how to fix", 16–18 px.
@@ -716,12 +763,56 @@ Hi Alex!  [avatar]
 
 ### 8.11 `/parent` — goal: *configure safely*
 
-- PIN gate unchanged (clear, honest). Add a "show PIN" toggle (44 px) to reduce typos.
-- Tabs become a left rail at ≥1024 and a 2×2 grid of 56 px tabs on mobile.
-- Profiles: avatar grid 64 px, tier as two big radio cards with a one-line description.
+- No PIN gate: the route is already parent-session-only. Drop the "show PIN" toggle;
+  there is nothing to reveal. A parent who is not signed in lands on `/`.
+- Header: "Manage KidLab" + the family stats card (accounts, learners, AI usage,
+  points, leaderboard highlights), then six tabs: Kids · Stats · Invites · Lessons ·
+  Mentor logs · Settings.
+- Tabs become a left rail at ≥1024 and a 3×2 grid of 56 px tabs on mobile.
+- Kids: avatar grid 64 px, tier as two big radio cards with a one-line description,
+  a "new claim code" action and a "set password" fallback.
+- Stats: numbers as cards, per-learner table; never show another family (there is
+  only one).
+- Invites: create (name/avatar/tier/email optional), copy code, revoke; show
+  used/expired/revoked as chips.
 - Settings: fix the `20` vs `50` placeholder mismatch; show the real default from
   `/api/config`; add Reduce motion / Sound / Read-aloud default toggles.
+- Settings **dialogs** (`SettingsDialogs.tsx`) hold the AI provider (base URL, model,
+  key), email/SMTP and other server settings; keep the secret fields as
+  "set / not set" with a replace action, never a value.
+- Header menu: **View as Explorer** / **View as Builder** starts a hidden preview
+  profile (`POST /api/parent/preview`) and a visible "Exit preview" affordance; the
+  preview never appears in profile lists, stats, logs or the board.
 - Logs: show provider and mode as chips, answer text 16 px, filter by profile.
+
+### 8.12 `/scoreboard` — goal: *see how the week is going*
+
+```
+Trophies                         [ This week | This month | All time ]
+┌──────────────────────────────────────────────────────────┐
+│ 👑 Last week's champion: Alex — 120 points                │
+└──────────────────────────────────────────────────────────┘
+┌──────────────────────────────┬───────────────────────────┐
+│ Family board                 │ Your story                │
+│ 1 🚀 Alex        120         │ Mon  ●●● 45 pts           │
+│ 2 🐣 Sam          80         │ Tue  ● 20 pts             │
+│                              │ …  [ show more ]          │
+└──────────────────────────────┴───────────────────────────┘
+┌──────────────────────────────────────────────────────────┐
+│ Badge shelf   ●●●●●○○○  5 of 8   Next: 82 of 100         │
+└──────────────────────────────────────────────────────────┘
+```
+
+- Window switch is three 48 px pills, not a Select; "All time" is explicit.
+- Champion banner is one line + crown; it never claims a live lead — it is the last
+  closed week.
+- Ranks share ties (1, 2, 2, 4); the requesting kid's row is highlighted.
+- Badges are derived: show earned in colour and locked in outline with the next-badge
+  hint; no "lost" state and no countdown.
+- Parent sees no board (`403 profile_required`); when the parent disables the
+  leaderboard, a kid sees only their own row and the copy says the family board is
+  off.
+- Read-aloud on the timeline and badge shelf.
 
 ---
 
@@ -778,8 +869,8 @@ Phases are cumulative; each ends with a shippable state. All work is inside
 
 ### Phase 3 — Shell & navigation (1 PR)
 
-- `components/AppShell.tsx`: 3 destinations, My-stuff sheet, bottom bar ≤768,
-  breadcrumb component, profile switcher.
+- `components/AppShell.tsx`: 4 destinations (Trophies last), My-stuff sheet, bottom
+  bar ≤768, breadcrumb component, account menu.
 - `pages/Launch.tsx`, `pages/Home.tsx`: §8.1–8.2.
 
 ### Phase 4 — Content pages (1–2 PRs)
@@ -800,6 +891,7 @@ Phases are cumulative; each ends with a shippable state. All work is inside
 ### Phase 6 — Parent & polish (1 PR)
 
 - `pages/Parent.tsx`, `pages/parent/*`: §8.11, accessibility toggles, copy fixes
+- `pages/Scoreboard.tsx`: §8.12, window pills, tie ranks, badge shelf
   (20 → real default).
 - Final pass: contrast, focus order, 200 % zoom, reduced motion, both themes, empty
   states, error copy.
@@ -876,13 +968,13 @@ Non-negotiable. A design that violates one is rejected regardless of aesthetics.
 
 | Page | Before (today) | After | Why |
 | --- | --- | --- | --- |
-| `/` | Tiles + tier badge; no explanation; small Parent link | Larger tiles with tier *word + hint*, 48 px Parent lock, transparency line | P4, P10 |
+| `/` | Login form + setup wizard; 56 px inputs; forgot-password path | Same three states, read-aloud by the heading, honest generic reset message | P4, P10 |
 | `/home` | 3 equal cards, 14 px copy, red-at-limit bar, static tip | Resume-first, 3 big tiles, neutral budget ring, no tip block | P6, P9 |
 | `/learn` | 3-col grid, 14 px summaries, "Bonuses", Select filter | 2-col, 20–24 px titles, "All levels", 48 px filter pills, progress dot | P3, P5, P7 |
 | `/learn/:slug` | 15 px prose, 13 px code, two identical primaries | 18–20 px prose, one primary, read-aloud, sticky mobile CTA | P2, P7 |
-| `/challenges` | localStorage-only "Done", 14 px | Bigger cards, honest "on this device" note, filter pills | P4, P5 |
+| `/challenges` | Server-side "Done" label, 14 px | Bigger cards, explicit filter pills, same server progress | P4, P5 |
 | `/challenges/:slug` | 320 px aside, 44 px Check, prose mission | Checklist mission, sticky 56–64 px Check, fix hints per check | P2, P3 |
 | `/studio` | Raw template ids, 36 px delete beside Open | Human labels, delete in overflow menu, Continue section | P4, P6 |
 | `/studio/:id` | Dense 36 px header, 13.5 px editor, 12.5 px console | Tier-default mode, 48 px header controls, 16–18 px editor, console drawer | P2, P7, P12 |
-| `/parent` | 36 px tabs, placeholder 20 vs default 50 | 56 px tabs, real default, a11y toggles (motion/sound/reading) | P4, P5 |
-| `/scoreboard` | — (new) | Weekly/monthly/all-time hero ring, podium, family rows, per-day story, badge shelf, champion banner; Explorer sees bigger cards and fewer rows | P3, P5, P9 |
+| `/parent` | No PIN gate, 36 px tabs, placeholder 20 vs default 50 | 56 px tabs, real default, settings dialogs, view-as entry, a11y toggles | P4, P5 |
+| `/scoreboard` | Family board, champion banner, timeline, badge shelf; dense rows | Window pills, tie ranks, highlighted own row, read-aloud, explicit next badge | P3, P5, P9 |

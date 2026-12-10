@@ -23,6 +23,7 @@ and emits a glossary. Only a *successful* LLM reply counts against the daily cap
 - Deterministic hints are testable and free; LLM hints are capped per profile per day
   (`daily_ai_limit`, default 50) and rate limited (30/min).
 - Two answer qualities exist; the UI labels the provider (`AI mentor` vs `Local hints`).
-- Operator controls egress entirely through env; a misconfigured LLM degrades to
+- Operator controls egress through `.env` or the parent-only `runtime_config`
+  (INV-19); a misconfigured LLM degrades to
   offline rather than erroring, which can hide a bad key — `/api/config.llmConfigured`
   exposes the state.

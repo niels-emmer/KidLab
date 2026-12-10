@@ -20,28 +20,67 @@ bounty; this is a family project maintained on a best-effort basis.
 The latest `main` and the most recent tagged release receive fixes. Older
 releases are not maintained.
 
+## Authentication model
+
+KidLab is account-based, not PIN-based:
+
+- **Accounts and roles.** `accounts.role` is `kid` or `parent`. Exactly one
+  `parent` account owns the grown-ups area; each kid account is linked to one
+  learner profile. Access control is server-side (`requireParentSession`,
+  `requireProfileAccess`).
+- **Passwords.** Salted `scrypt` hashes; the plaintext is never stored or logged.
+  The policy rejects short, common, personal and trivial-sequence passwords.
+- **Sessions.** Login sets a random `kidlab_session` cookie. It is `HttpOnly`,
+  `SameSite=Lax`, `Path=/`, `Secure` when HTTPS is configured, and rolls for 30
+  days by default. Only a SHA-256 hash of the token is stored. Logout ends one
+  session; a password reset ends them all.
+- **Onboarding.** A fresh install creates the parent account in the first-run
+  wizard. Kids join through a single-use invite code (7-day expiry), optionally
+  emailed over SMTP; the parent can also create a passwordless profile and issue
+  a claim code.
+- **Password reset.** A one-hour, single-use token, requested at most 3 times per
+  account per hour, with the same generic response whether or not the account
+  exists.
+- **Login limits.** 20 attempts/min/IP; five failures lock that username+IP pair
+  for 15 minutes (`login_attempts`), so a restart does not clear it.
+- **Proxy awareness.** `TRUST_PROXY` (hop count or `true`) makes per-IP limits and
+  the lockout use `X-Forwarded-For`. Leave it off when clients reach the app
+  directly.
+
+**Legacy installs.** Releases before 1.1.0 used a single parent PIN
+(`PARENT_PIN`, `X-Parent-Pin`) and a PIN-gated dashboard. That model is gone.
+`lib/pin.ts` remains only to verify the old PIN **once** during migration: an
+upgrade detects `needsMigration`, the parent proves control of the old PIN and
+sets a parent password, and each existing child receives a one-time claim code.
+It is not an active authentication path.
+
 ## Threat model at a glance
 
 | Asset | Exposure | Protection |
 | --- | --- | --- |
 | Child's code (HTML/CSS/JS) | Runs in a preview iframe and, for challenges, in `POST /api/run` | Iframe `sandbox="allow-scripts"` with an opaque origin and a `default-src 'none'` CSP; server runs a child process with a 3 s timeout, a 64 MB V8 cap, an empty environment, and a throwaway working directory |
-| Parent area | Browser and `X-Parent-Pin` header | PIN stored as a salted `scrypt` hash; no session token; PIN never written in plaintext |
+| Parent area | `kidlab_session` cookie with a `parent` role | httpOnly, `SameSite=Lax`, hashed session tokens, scrypt passwords; every parent route checks the role server-side |
 | Profile, project, lesson and mentor data | Local SQLite file in `DATA_DIR` | Filesystem permissions of the host; no cloud sync, telemetry, or analytics |
-| Optional LLM calls | Outbound HTTPS to an operator-chosen endpoint | Endpoint comes from server environment only; 20 s timeout; `max_tokens` capped; never configurable by a child request |
+| Optional LLM calls | Outbound HTTPS to an operator-chosen endpoint | Endpoint comes from server environment or parent-only runtime settings; 20 s timeout; `max_tokens` capped; never configurable by a child request |
+| Optional email | Outbound SMTP to an operator-chosen server | Credentials from environment or parent-only runtime settings; only invite and reset messages |
 | Local media | Served at `/media/*` | Confined to `DATA_DIR/media`; path traversal rejected; no directory listing |
 | HTTP API | `/api/*` | 2 MB body cap, per-route rate limits, Zod validation at the boundary |
 
 ## Controls that are real
 
 - **No telemetry, analytics, external fonts, or CDNs.** KidLab makes no outbound
-  request unless an operator configures an LLM endpoint.
-- **Parent authentication.** Parent routes require `X-Parent-Pin`. The PIN is read
-  once on first boot and stored only as a salted `scrypt` hash; a production
-  install still using the development default logs a warning on every boot.
+  request unless an operator configures an LLM endpoint or SMTP.
+- **Account authentication.** Parent routes require a session whose account role
+  is `parent`. Sessions are httpOnly cookies; tokens are stored hashed; a
+  password reset invalidates every session.
+- **Invite-only kid onboarding.** A join needs a live single-use invite code or a
+  parent-issued claim code. Unused invites expire after 7 days and can be revoked.
 - **Answer keys stay server-side.** Rule-world and choice answer keys are stripped
   before a challenge payload is sent to the browser.
 - **Sandbox isolation.** `/api/run` uses `child_process.spawn` (never `sh -c`),
   with no inherited environment, no shell, no Docker socket, and a hard timeout.
+- **Write-only secrets.** The settings API reports whether an LLM key or SMTP
+  password is set and where it came from, never the value.
 - **Single-container deployment.** The runtime image runs as the non-root `node`
   user and only mounts the data directory.
 
@@ -50,9 +89,10 @@ releases are not maintained.
 1. **The sandbox is a teaching tool, not a security boundary.** A determined
    program may escape via language-runtime features, native modules, or engine
    bugs. Do not run KidLab for untrusted internet users.
-2. **The parent PIN is the only authentication.** It is a 4–6 digit family PIN,
-   not an account system. Anyone with network access to the app can attempt it;
-   the UI is not designed to resist a determined online attacker.
+2. **The parent account is the admin boundary.** Anyone who can reach the login
+   page can attempt a password; login is rate-limited to 20/min/IP and locks a
+   username+IP pair for 15 minutes after five failures. A weak parent password is
+   still the weakest link — choose a strong one and use HTTPS.
 3. **The LLM endpoint is an operator decision.** `LLM_BASE_URL` may point at any
    host the container can reach, including internal services. That is trusted
    operator configuration, not a child-controlled value.
@@ -69,11 +109,16 @@ releases are not maintained.
   internet.
 - Never mount `/var/run/docker.sock` into the container or grant it extra
   privileges.
-- Set a real `PARENT_PIN` (or save the generated one) before letting kids use a
-  production install.
+- Create the parent account through the first-run wizard and choose a strong
+  password. There is no PIN and no default PIN to replace.
+- Terminate TLS in a reverse proxy, set `APP_URL=https://…` (and/or
+  `COOKIE_SECURE=true`), and set `TRUST_PROXY` to the proxy hop count. The
+  home-server topology is documented in [docs/DEPLOY.md](docs/DEPLOY.md).
 - Keep the host, Docker, Node, and dependencies patched. `npm audit` is run in CI;
   review its output before exposing the app beyond your network.
-- Back up `DATA_DIR` (the SQLite database and media) if the data matters.
+- Back up `DATA_DIR` (the SQLite database and media) if the data matters. On the
+  home server that is the `kidlab-data` volume; use the WAL-safe backup in
+  [docs/DEPLOY.md](docs/DEPLOY.md).
 
 The detailed threat model, per-threat mitigations, and residual risks live in
 [docs/SECURITY.md](docs/SECURITY.md).

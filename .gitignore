@@ -20,6 +20,7 @@ data/
 # env
 .env
 .env.local
+.env.production
 .env.*.local
 
 # logs

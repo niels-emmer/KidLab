@@ -25,7 +25,8 @@ column as the place to check first.
 - **Rule.** Every non-public route requires a valid `kidlab_session` cookie resolved
   through the `sessions` table (`resolveSession`). Parent-only routes
   (`GET /api/profiles`, profile writes, invites, kid-password set, mentor logs,
-  lesson writes, parent settings) require `account.role === 'parent'`. A kid request
+  lesson writes, parent settings, family stats, view-as preview) require
+  `account.role === 'parent'`. A kid request
   may only act on its own linked `profile_id`; a body/param `profileId` that differs
   is `403`. Public allowlist: `GET /api/health`, `GET /api/config`, lesson and
   challenge reads, challenge simulate, auth login/logout/password reset, invite

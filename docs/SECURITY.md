@@ -188,6 +188,10 @@ the service.
 ## Reporting
 
 This is a family project, not a commercial product. If you find a vulnerability,
-open a private issue or contact the maintainer directly rather than publishing it.
-Include the route, a minimal reproduction, and whether it requires a login or the
-parent role. Do not test against someone else's deployment.
+use GitHub's private vulnerability reporting
+(<https://github.com/niels-emmer/KidLab/security/advisories/new>) rather than
+publishing it. Include the route, a minimal reproduction, and whether it requires
+a login or the parent role. Do not test against someone else's deployment.
+
+Production topology, proxy trust and backup steps are in
+[docs/DEPLOY.md](DEPLOY.md).

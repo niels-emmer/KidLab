@@ -38,8 +38,13 @@ Seeding runs on every boot and is idempotent, in two mechanisms:
 
 **Sentinels** guard *structural* seeding, which only ever inserts:
 
-- `seeded_v1` — profiles, PIN, the original six modules.
-- `seeded_v2` — Stage 1 and the re-slotted ordering.
+- `seeded_v1` — demo profiles, the original Stage 2 modules, defaults (the legacy
+  `parent_pin` row is migration-only and is not written on a new install).
+- `seeded_v2` — the eight Stage 1 logic modules and the re-slotted ordering.
+
+`seeded_v2` added the eight logic modules and `CONTENT_REVISION` 4 moved them
+ahead of markup; revision 5 inserted the HTML-is-boxes bridge. The current seed is
+19 lessons / 34 challenges.
 
 **`CONTENT_REVISION`** guards *authored text*, which has to overwrite rows that
 already exist. Inserting a row that is already present is a no-op, so without

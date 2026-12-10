@@ -4,14 +4,15 @@
 
 ## Context
 
-The curriculum (14 lessons, 18 challenges) is authored content: Markdown,
+The curriculum (19 lessons, 34 challenges) is authored content: Markdown,
 starter code, diagrams, hints, and automated checks. Parents can add and edit lessons.
 Options were: read Markdown from disk at request time, or seed rows into the database.
 
 ## Decision
 
-Define the curriculum as typed seeds in `apps/api/src/data/` (`curriculum.ts` and
-`logic-curriculum.ts`) and insert
+Define the curriculum as typed seeds in `apps/api/src/data/` — the Stage 0
+`precode-curriculum.ts`, the `htmllab-curriculum.ts` bridge, the Stage 1
+`logic-curriculum.ts`, and the Stage 2 `curriculum.ts` — and insert
 them into `lessons` / `challenges` on first boot, guarded by the `settings.seeded_v1`
 sentinel and `ON CONFLICT DO NOTHING`. Parents edit rows through `POST/PUT/DELETE
 /api/lessons`; challenges are read-only from the API (no write route).

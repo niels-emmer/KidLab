@@ -2,12 +2,15 @@
 
 KidLab is a self-hosted family coding playground: one container serves a React 19
 SPA, a Fastify 5 JSON API, a SQLite database, and local media. Kids (Explorer tier
-≈6–8, Builder tier ≈9–11) work through a 14-module, two-stage curriculum: Stage 1
-(modules 1–8) is logic before syntax — statements, if/then, and·or·not, sequencing,
-events, loops, variables — unplugged and as declarative puzzles; Stage 2 moves into
-real HTML/CSS/JS, games, debugging and AI. They edit projects in the browser, run
-JavaScript or Python in a sandbox, and ask a mentor for hints. There is no telemetry, no analytics, no CDN, and no outbound call unless
-the operator configures an OpenAI-compatible LLM.
+≈6–8, Builder tier ≈9–11) work through a **19-module, three-stage** curriculum:
+**Stage 0** (modules 1–4) is pre-code — unplugged lessons plus no-typing turtle,
+rule-builder and sequence puzzles; **HTML Is Boxes** (module 5) bridges into
+markup; **Stage 1** (modules 6–13) is logic before syntax — statements, if/then,
+if/else, and·or·not, sequencing, events, loops, variables; **Stage 2** (modules
+14–19) moves into real HTML/CSS/JS, games, debugging and AI. They edit projects
+in the browser, run JavaScript or Python in a sandbox, and ask a mentor for hints.
+There is no telemetry, no analytics, no CDN, and no outbound call unless
+the operator configures an OpenAI-compatible LLM or SMTP.
 
 Architecture map:
 
@@ -20,8 +23,9 @@ data/        Runtime only: ${DATA_DIR}/kidlab.sqlite + ${DATA_DIR}/media. Not in
 
 Read before changing code: `docs/ARCHITECTURE.md` (module map, schema, routes),
 `docs/INVARIANTS.md` (numbered rules you must not break), `docs/DEBUGGING.md`
-(symptom → fix), `docs/SECURITY.md` (trust boundaries), `docs/UI-SPEC.md` (frontend
-design language), `docs/decisions/` (ADRs).
+(symptom → fix), `docs/DEPLOY.md` (home-server topology, backup, release),
+`docs/SECURITY.md` (trust boundaries), `docs/UI-SPEC.md` (frontend design
+language), `docs/decisions/` (ADRs).
 
 ## Commands
 
@@ -47,11 +51,24 @@ cd apps/api && npm run build && DATA_DIR=./data PORT=3000 NODE_ENV=production no
 
 # docker
 npm run docker:build                     # docker build -f docker/Dockerfile -t kidlab:local .
-npm run docker:up                        # docker compose -f docker/docker-compose.yml up --build
+npm run docker:up                        # local/demo compose: publishes 3000, bind-mounts docker/data
+docker compose -f docker/docker-compose.homeserver.yml up -d --build
+                                         # production: proxy-net, no host port, kidlab-data volume
 ```
 
 `KIDLAB_API_TARGET` overrides the Vite dev proxy target (default
 `http://localhost:3000`); see `apps/web/vite.config.ts`.
+
+## Environment and settings
+
+Only these are environment-only and read at startup: `PORT`, `DATA_DIR`,
+`NODE_ENV`, `WEB_ORIGIN`, `WEB_DIST`, `APP_VERSION`. Everything else — LLM base
+URL/key/model, SMTP, `APP_URL`, session TTL/secure cookie, `TRUST_PROXY`,
+demo-seed flag, sandbox caps and run/mentor rate limits — can also be set in
+**Grown-ups → Settings**. A value in `settings.runtime_config` wins over `.env`
+per field and applies on the next request; `TRUST_PROXY` and the demo flag need a
+restart. Secrets are write-only (`apiKeySet`/`passSet`, never the value). See
+INV-19 and `docs/DEPLOY.md`. Never put a secret in a doc, commit, or prompt.
 
 ## Verify (definition of done)
 

@@ -74,6 +74,8 @@ Mention the commands you ran in the PR description.
 - CI runs typecheck, build, and a dependency audit. Keep it green.
 - Describe what changed, why, how you verified it, and any known risk.
 - By contributing you agree your work is licensed under the [MIT License](LICENSE).
+- Releases and deployment are maintainer steps; see [docs/DEPLOY.md](docs/DEPLOY.md)
+  for the home-server topology and release flow.
 
 ## Security issues
 

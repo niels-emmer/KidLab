@@ -117,6 +117,8 @@ GET /api/scoreboard/badges
 
 - All three require a session **with a learner profile**. A parent account (which
   has no profile) gets `403 {"error":{"code":"profile_required"}}`.
+- Preview (`is_preview`) profiles are excluded from every board, champion sweep and
+  family stat (`buildScoreboard`, `sweepChampions`, `buildFamilyStats`).
 - `leaderboardEnabled` comes from the parent setting of the same name (default
   `true`). When `false`, `players` contains only the requesting learner, while
   `me`, the timeline, and badges are unchanged.

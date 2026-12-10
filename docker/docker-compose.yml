@@ -1,3 +1,11 @@
+# KidLab — LOCAL / DEMO compose only.
+#
+# This publishes host port 3000 and bind-mounts ./data. That is convenient on a
+# laptop but wrong for a home server: it can collide with the reverse-proxy
+# stack and mount an empty directory instead of the real data volume.
+#
+# Production / home server: use docker-compose.homeserver.yml and docs/DEPLOY.md.
+
 services:
   kidlab:
     build:

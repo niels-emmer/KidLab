@@ -13,7 +13,7 @@ A parent reported that the seeded six modules opened with real HTML and CSS —
 "the quotes, divs, ids" — while the child was still consolidating
 `if door=open then cat=outside` in natural language.
 
-In response the curriculum was rebuilt in two stages, and now a third:
+In response the curriculum was rebuilt in stages — now three:
 
 - **Stage 0 (modules 1–4): before code.** Four unplugged lessons and twelve
   no-typing puzzles. A child builds an AND/OR/NOT rule by dragging chips, drives
@@ -62,7 +62,9 @@ no lesson of its own).
 
 Totals: **19 lessons, 34 challenges** (8 code, 7 rule world, 4 choice, 3 builder,
 5 turtle, 3 sequence, 4 htmllab). Modules 1–13 are unplugged or no-typing: no
-editor, no starter project.
+editor, no starter project. The HTML-is-boxes bridge shipped as
+`CONTENT_REVISION` 5 in 1.3.0; the three Stage 2 AI modules (17–19) are the open
+review item below.
 
 ---
 
@@ -110,12 +112,12 @@ render at both tiers.
 Open question for the parent: same world with an icon-only UI, or a separate
 simpler world per challenge?
 
-### 2. Review pass on modules 12–14 ⬜
+### 2. Review pass on modules 17–19 ⬜
 
-They predate the progression but teach pattern-matching and prompting rather than
-syntax, so they have not gone stale the way 9–11 had. Worth one read-through for
-callbacks to the new vocabulary (`rule`, `condition`, `branch`) and for the
-`first-agentic-build` module, which is builder-tier only.
+They predate the Stage 0/1 expansion but teach pattern-matching and prompting
+rather than syntax, so they have not gone stale the way 9–11 had. Worth one
+read-through for callbacks to the new vocabulary (`rule`, `condition`, `branch`)
+and for the `first-agentic-build` module, which is builder-tier only.
 
 ### 3. A trace/predict visualiser ⏸ deferred
 
@@ -143,7 +145,7 @@ See decision 3.
 ## Open questions for the parent
 
 1. Explorer puzzles: same world, icon-only UI — or a genuinely simpler world?
-2. Does the AI track (modules 12–14) belong after the game, or would it be more
+2. Does the AI track (modules 17–19) belong after the game, or would it be more
    motivating earlier, once variables are understood?
 3. Is a third curriculum tier wanted for the sibling's next step, or does
    Explorer simply stay "same content, easier interface"?

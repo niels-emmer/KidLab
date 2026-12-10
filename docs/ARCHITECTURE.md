@@ -5,7 +5,8 @@
 One Node process serves everything on one port. There is no separate web server,
 message queue, or WebSocket. For reachability beyond the LAN, run a TLS reverse
 proxy in front; the app itself serves plain HTTP on `:3000` and sets `Secure`
-cookies when `APP_URL` is https.
+cookies when `APP_URL` is https. The home-server container publishes **no host
+port** and is reached only through `proxy-net`; see [docs/DEPLOY.md](DEPLOY.md).
 
 ```
                         ┌──────────────────────────────────────────────┐
@@ -87,12 +88,17 @@ apps/web/
   src/components/TurtlePuzzle.tsx    Command-block turtle player (no typing).
   src/components/BuilderPuzzle.tsx   Drag-objects + compose-a-rule player.
   src/components/SequencePuzzle.tsx  Reorder-the-steps player.
+  src/components/ChoicePuzzle.tsx    Multiple-choice player.
   src/components/HtmlBoxPuzzle.tsx   Drag-elements-into-page-boxes player (htmllab).
-  src/pages/*.tsx         Launch, Home, Learn, LessonDetail, Challenges, ChallengeDetail,
-                          Studio, StudioEditor, Parent (+ parent/ tabs).
+  src/components/SetupWizard.tsx     First-run parent-account wizard.
+  src/components/SettingsDialogs.tsx AI/email/server dialogs (used by Parent).
+  src/pages/*.tsx         Launch, Login, Join, Migration, Reset, Home, Learn,
+                          LessonDetail, Challenges, ChallengeDetail, Studio,
+                          StudioEditor, Scoreboard, Parent (+ parent/ tabs:
+                          Profiles, Stats, Invites, Lessons, Logs, Settings).
   src/lib/api.ts          Typed fetch client, ApiError, session cookie.
   src/lib/templates.ts    5 starter templates + explorer template generator.
-  src/lib/storage.ts      localStorage: completed challenges, profile id, theme.
+  src/lib/storage.ts      Legacy completed-challenge import, theme/reading prefs.
   src/index.css           HSL design tokens, .touch-target, prose styles.
 ```
 
@@ -272,10 +278,22 @@ Three stages in `docker/Dockerfile`, all `node:22-bookworm-slim`:
    `node_modules` + `dist` + built `apps/web/dist`, `mkdir -p /data && chown node`,
    `USER node`, `EXPOSE 3000`, healthcheck against `/api/health`, `CMD node apps/api/dist/index.js`.
 
-Compose mounts `./data:/data`, publishes `3000:3000`, sets `NODE_ENV=production`
-(CORS off), `restart: unless-stopped`, and duplicates the healthcheck.
+Two Compose files, deliberately different:
 
-Volume layout:
+- `docker/docker-compose.yml` is **local/demo**: it bind-mounts `./data:/data`,
+  publishes `3000:3000`, and sets `NODE_ENV=production` (CORS off),
+  `restart: unless-stopped`, and the healthcheck.
+- `docker/docker-compose.homeserver.yml` is **production**: container `kidlab`,
+  no `ports:` at all, the external `proxy-net` network, a named volume
+  `kidlab-data:/data`, `docker/.env.production`, and the same restart policy and
+  healthcheck. The reverse proxy targets `http://kidlab:3000`.
+
+Running the local file on the home server would publish a colliding host port and
+mount an empty bind directory instead of the data volume — the app would boot to
+the setup wizard and look like data loss. [docs/DEPLOY.md](DEPLOY.md) has the
+topology, NPM target, backup and release runbook.
+
+Volume layout (a bind mount locally, the `kidlab-data` named volume in production):
 
 ```
 DATA_DIR/

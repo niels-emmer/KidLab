@@ -467,3 +467,42 @@ If a preview profile appears in an overview, the route is missing the
 says Grown-ups, the `kidlab_preview` cookie was cleared on the last login. Use the
 header menu to re-enter the preview, and the preview banner's **Exit preview** to
 leave it. Deleting a preview row is safe; it is recreated on the next boot.
+
+## 25. Moved to the home server and the app shows the first-run wizard
+
+**Cause.** The container is mounting an empty directory instead of the data volume.
+The local compose file bind-mounts `./data`; the home-server deployment uses the
+named volume `kidlab-data`. Running the local file on the server (or renaming the
+volume) presents a fresh database, so `needsSetup` is true and the family looks
+gone. Nothing was deleted — the old rows are in the volume you are no longer
+mounting.
+
+**Check.**
+
+```bash
+docker inspect kidlab --format '{{json .Mounts}}'
+docker volume ls | grep kidlab
+docker exec kidlab ls -la /data
+```
+
+**Fix.** Use `docker compose -f docker/docker-compose.homeserver.yml` with
+`kidlab-data:/data` and no `ports:`. Attach the old volume (or restore a backup
+from [docs/DEPLOY.md](DEPLOY.md)) and restart. Do not re-run setup on the empty
+mount; that writes a second parent account to a database nobody will use.
+
+## 26. The proxy returns 502 but the container is healthy
+
+**Cause.** The container is not on the proxy's Docker network, or the proxy targets
+the wrong name/port. In production KidLab publishes no host port on purpose.
+
+**Check.**
+
+```bash
+docker inspect kidlab --format '{{json .NetworkSettings.Networks}}'
+docker network inspect proxy-net
+docker exec kidlab node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>r.text()).then(console.log)"
+```
+
+**Fix.** Attach the service to `proxy-net` in the compose file (it is already in
+`docker-compose.homeserver.yml`) and point Nginx Proxy Manager at `kidlab`, port
+`3000`, scheme `http`. Do not add a host `ports:` entry to "make it reachable".
