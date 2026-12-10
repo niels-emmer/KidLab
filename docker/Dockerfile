@@ -3,7 +3,7 @@
 # --------------------------------------------------------------------------
 # Stage 1 — build the React SPA (apps/web, owned by the web worker)
 # --------------------------------------------------------------------------
-FROM node:22-bookworm-slim AS web-builder
+FROM node:25-bookworm-slim AS web-builder
 WORKDIR /app
 # Copy source first (node_modules/dist are excluded by .dockerignore).
 COPY apps/web ./apps/web
@@ -12,7 +12,7 @@ RUN cd apps/web && (npm ci || npm install) && npm run build
 # --------------------------------------------------------------------------
 # Stage 2 — build the API (apps/api)
 # --------------------------------------------------------------------------
-FROM node:22-bookworm-slim AS api-builder
+FROM node:25-bookworm-slim AS api-builder
 # Build tools so better-sqlite3 can compile if no prebuilt binary matches.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends python3 make g++ \
@@ -24,7 +24,7 @@ RUN cd apps/api && (npm ci || npm install) && npm run build && npm prune --produ
 # --------------------------------------------------------------------------
 # Stage 3 — runtime
 # --------------------------------------------------------------------------
-FROM node:22-bookworm-slim AS runtime
+FROM node:25-bookworm-slim AS runtime
 ENV NODE_ENV=production \
     PORT=3000 \
     DATA_DIR=/data
