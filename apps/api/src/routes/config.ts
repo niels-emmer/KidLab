@@ -4,29 +4,37 @@ import { getDb } from '../db';
 import { env, llmConfigured, paths } from '../env';
 import { defaultDailyLimit } from '../lib/store';
 
+// Must stay in sync with the web template gallery (apps/web/src/lib/templates.ts):
+// these ids are what Studio sends as `project.template`.
 const TEMPLATES = [
   {
-    id: 'blank',
-    title: 'Blank Canvas',
-    description: 'An empty page with HTML, CSS, and JavaScript ready to go.',
-    tier: 'both',
-  },
-  {
-    id: 'soundboard',
-    title: 'Soundboard',
-    description: 'Buttons that make sounds and change the page colour.',
+    id: 'blank-web-app',
+    title: 'Blank Web App',
+    description: 'Start from a clean page with a heading, a button, and a friendly welcome.',
     tier: 'explorer',
   },
   {
-    id: 'story',
-    title: 'Story Page',
-    description: 'A simple page for telling a story with text and pictures.',
+    id: 'canvas-arcade',
+    title: '2D Canvas Arcade Game',
+    description: 'Move a square around a canvas and collect glowing coins.',
+    tier: 'builder',
+  },
+  {
+    id: 'interactive-story',
+    title: 'Interactive Story',
+    description: 'Build a choose-your-path adventure with branching buttons.',
     tier: 'explorer',
   },
   {
-    id: 'arcade',
-    title: 'Arcade Game',
-    description: 'A canvas game loop to build your own game on top of.',
+    id: 'ai-prompt-tester',
+    title: 'AI Prompt & Logic Tester',
+    description: 'Type prompts and watch simple keyword rules shape the reply.',
+    tier: 'builder',
+  },
+  {
+    id: 'mini-chatbot',
+    title: 'Mini Chatbot Simulator',
+    description: 'Make a chatty bot that answers with friendly rule-based replies.',
     tier: 'builder',
   },
 ];

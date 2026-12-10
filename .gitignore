@@ -10,6 +10,8 @@ build/
 
 # runtime data (SQLite + media) lives here in docker/dev
 data/
+# ...but never the compiled-in source fixtures that happen to live under src/data/
+!apps/api/src/data/
 *.sqlite
 *.sqlite-journal
 *.sqlite-wal

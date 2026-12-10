@@ -419,7 +419,7 @@ export const TEMPLATES: StarterTemplate[] = [
     files: interactiveStory,
   },
   {
-    id: "prompt-logic-tester",
+    id: "ai-prompt-tester",
     title: "AI Prompt & Logic Tester",
     description: "Type prompts and watch simple keyword rules shape the reply.",
     tier: "builder",

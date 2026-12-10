@@ -9,6 +9,16 @@ export const filesSchema = z.object({
 export const tierSchema = z.enum(['explorer', 'builder']);
 export const lessonTierSchema = z.enum(['explorer', 'builder', 'both']);
 
+/**
+ * The web client sends console output as one newline-joined string, while the
+ * contract (and other clients) send a list of lines. Accept both and normalise
+ * to lines so downstream mentor/agent code only ever sees `string[]`.
+ */
+export const consoleLinesSchema = z
+  .union([z.array(z.string()).max(500), z.string().max(200_000)])
+  .optional()
+  .transform((v) => (Array.isArray(v) ? v : v === undefined ? undefined : v.split('\n')));
+
 export const createProfileSchema = z.object({
   name: z.string().min(1).max(60),
   avatar: z.string().min(1).max(16),
@@ -72,7 +82,7 @@ export const mentorSchema = z.object({
   mode: z.enum(['explain', 'debug', 'hint', 'challenge']),
   message: z.string().max(4000).optional(),
   code: filesSchema,
-  consoleOutput: z.array(z.string()).max(500).optional(),
+  consoleOutput: consoleLinesSchema,
   lessonSlug: z.string().max(120).optional(),
 });
 
@@ -82,7 +92,7 @@ export const agentSchema = z.object({
   spec: z.string().max(8000).optional(),
   code: filesSchema.optional(),
   approvedDiffIds: z.array(z.string()).max(50).optional(),
-  consoleOutput: z.array(z.string()).max(500).optional(),
+  consoleOutput: consoleLinesSchema,
 });
 
 export const parentLoginSchema = z.object({
