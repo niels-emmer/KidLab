@@ -9,11 +9,21 @@ import { isCompleted, recordProgress } from '../lib/progress';
 import { runChecks, type CheckResult } from '../lib/checks';
 import {
   gradeChoice,
+  gradeSequence,
+  isBuilderPuzzle,
   isChoicePuzzle,
   isRuleWorldPuzzle,
+  isSequencePuzzle,
+  isTurtlePuzzle,
+  runTurtle,
   simulate,
+  simulateBuilder,
+  validateBuilderPuzzle,
   validatePuzzle,
+  validateTurtlePuzzle,
+  type BuilderRule,
   type Puzzle,
+  type TurtleCommand,
 } from '../lib/ruleworld';
 import type { ChallengeKind, CheckSeed, StarterFiles } from '../data/curriculum';
 
@@ -37,6 +47,12 @@ function publicPuzzle(puzzle: Puzzle | null): Puzzle | null {
         return option;
       }),
     };
+  }
+  if (isSequencePuzzle(puzzle)) {
+    // The order is the answer key — it must never reach the browser.
+    const { correctOrder: _correctOrder, ...rest } = puzzle;
+    void _correctOrder;
+    return rest as Puzzle;
   }
   return puzzle;
 }
@@ -103,9 +119,9 @@ export async function challengeRoutes(app: FastifyInstance): Promise<void> {
   });
 
   /**
-   * Preview without grading: run the learner's current rule order over the
-   * fixture worlds and return the trace. Lets the client animate a "Try it"
-   * press while the server stays the only simulator.
+   * Preview without grading: run the learner's current rule order / turtle
+   * program / builder scene and return the trace or resulting state. The server
+   * stays the only simulator and the answer keys stay hidden.
    */
   app.post('/challenges/:slug/simulate', async (req, reply) => {
     const { slug } = req.params as { slug: string };
@@ -117,11 +133,47 @@ export async function challengeRoutes(app: FastifyInstance): Promise<void> {
     if (rows.length === 0) return notFound(reply, 'Challenge not found');
 
     const puzzle = rows[0].puzzle as Puzzle | null;
-    if (!isRuleWorldPuzzle(puzzle)) return badRequest(reply, 'This challenge is not a rule world.');
+    const data = parsed.data;
 
-    const result = simulate(puzzle, parsed.data.ruleIds, parsed.data.ticks);
-    if ('error' in result) return badPuzzle(reply, result.error);
-    return { ok: result.ok, traces: result.traces };
+    if (isRuleWorldPuzzle(puzzle)) {
+      const result = simulate(puzzle, data.ruleIds, data.ticks);
+      if ('error' in result) return badPuzzle(reply, result.error);
+      return { kind: 'ruleworld', ok: result.ok, traces: result.traces };
+    }
+    if (isTurtlePuzzle(puzzle)) {
+      const invalid = validateTurtlePuzzle(puzzle);
+      if (invalid) return badPuzzle(reply, invalid);
+      const result = runTurtle(puzzle, (data.commands ?? []) as TurtleCommand[]);
+      if (result.error) return badRequest(reply, result.error);
+      return {
+        kind: 'turtle',
+        ok: result.ok,
+        trace: result.trace,
+        end: result.end,
+        violation: result.violation,
+        goalMet: result.goalMet,
+        steps: result.steps,
+      };
+    }
+    if (isBuilderPuzzle(puzzle)) {
+      const invalid = validateBuilderPuzzle(puzzle);
+      if (invalid) return badPuzzle(reply, invalid);
+      const result = simulateBuilder(puzzle, { objects: data.objects, rule: data.rule as BuilderRule | undefined });
+      return {
+        kind: 'builder',
+        ok: result.ok,
+        rooms: result.rooms,
+        whenHolds: result.whenHolds,
+        goalMet: result.goalMet,
+        actionApplied: result.actionApplied,
+        detail: result.detail,
+      };
+    }
+    if (isSequencePuzzle(puzzle)) {
+      // Preview only: echo the current order. Correctness is graded in /check.
+      return { kind: 'sequence', order: data.order ?? [] };
+    }
+    return badRequest(reply, 'This challenge is not a puzzle.');
   });
 
   app.post('/challenges/:slug/check', async (req, reply) => {
@@ -147,7 +199,9 @@ export async function challengeRoutes(app: FastifyInstance): Promise<void> {
       const invalid = validatePuzzle(puzzle);
       if (invalid) return badPuzzle(reply, invalid);
 
-      const outcome = simulate(puzzle, parsed.data.puzzle?.ruleIds ?? [], parsed.data.puzzle?.ticks);
+      const ruleIds = parsed.data.ruleIds ?? parsed.data.puzzle?.ruleIds ?? [];
+      const ticks = parsed.data.ticks ?? parsed.data.puzzle?.ticks;
+      const outcome = simulate(puzzle, ruleIds, ticks);
       if ('error' in outcome) return badPuzzle(reply, outcome.error);
 
       results = outcome.traces.map((trace) => ({
@@ -160,9 +214,63 @@ export async function challengeRoutes(app: FastifyInstance): Promise<void> {
       }));
     } else if (kind === 'choice') {
       if (!isChoicePuzzle(puzzle)) return badPuzzle(reply, 'Choice challenge is missing its options.');
-      const grade = gradeChoice(puzzle, parsed.data.puzzle?.choiceId ?? '');
+      const grade = gradeChoice(puzzle, parsed.data.choiceId ?? parsed.data.puzzle?.choiceId ?? '');
       explain = puzzle.explain;
       results = [{ id: 'answer', label: 'Your answer', passed: grade.passed, detail: grade.detail }];
+    } else if (kind === 'turtle') {
+      if (!isTurtlePuzzle(puzzle)) return badPuzzle(reply, 'Turtle challenge is missing its puzzle data.');
+      const invalid = validateTurtlePuzzle(puzzle);
+      if (invalid) return badPuzzle(reply, invalid);
+
+      const outcome = runTurtle(puzzle, (parsed.data.commands ?? []) as TurtleCommand[]);
+      if (outcome.error) {
+        results = [{ id: 'commands', label: 'Your blocks', passed: false, detail: outcome.error }];
+      } else {
+        const goalLabel = puzzle.goal.type === 'reach' ? 'Reach the star' : 'Draw the trail';
+        const violationDetail = outcome.violation
+          ? outcome.violation.type === 'wall'
+            ? 'You bumped into a wall.'
+            : outcome.violation.type === 'oob'
+              ? 'The turtle went off the grid.'
+              : 'That program took too many steps.'
+          : 'Stayed on the grid.';
+        results = [
+          { id: 'path', label: 'Stay on the grid', passed: !outcome.violation, detail: violationDetail },
+          {
+            id: 'goal',
+            label: goalLabel,
+            passed: outcome.goalMet,
+            detail: outcome.goalMet ? 'Goal reached.' : 'The turtle did not finish on the goal.',
+          },
+        ];
+      }
+    } else if (kind === 'builder') {
+      if (!isBuilderPuzzle(puzzle)) return badPuzzle(reply, 'Builder challenge is missing its puzzle data.');
+      const invalid = validateBuilderPuzzle(puzzle);
+      if (invalid) return badPuzzle(reply, invalid);
+
+      const outcome = simulateBuilder(puzzle, {
+        objects: parsed.data.objects,
+        rule: parsed.data.rule as BuilderRule | undefined,
+      });
+      results = [
+        {
+          id: 'when',
+          label: 'Your WHEN is true',
+          passed: outcome.whenHolds,
+          detail: outcome.whenHolds ? 'A rule can fire.' : 'The WHEN side is not true in this scene.',
+        },
+        {
+          id: 'goal',
+          label: 'Goal',
+          passed: outcome.goalMet,
+          detail: outcome.goalMet ? 'Goal met.' : outcome.detail,
+        },
+      ];
+    } else if (kind === 'sequence') {
+      if (!isSequencePuzzle(puzzle)) return badPuzzle(reply, 'Sequence challenge is missing its puzzle data.');
+      const grade = gradeSequence(puzzle, parsed.data.order ?? []);
+      results = [{ id: 'order', label: 'Step order', passed: grade.passed, detail: grade.detail }];
     } else {
       const checks = (c.checks as unknown as CheckSeed[]) ?? [];
       results = runChecks(parsed.data.files, checks);

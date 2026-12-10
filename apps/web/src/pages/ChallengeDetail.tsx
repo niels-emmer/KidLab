@@ -26,6 +26,9 @@ import { SandboxPreview, type ConsoleEntry } from "@/components/SandboxPreview";
 import { EditorWorkspace, type WorkspacePane } from "@/components/EditorWorkspace";
 import { RuleWorld } from "@/components/RuleWorld";
 import { ChoicePuzzleView } from "@/components/ChoicePuzzle";
+import { TurtlePuzzle } from "@/components/TurtlePuzzle";
+import { BuilderPuzzle } from "@/components/BuilderPuzzle";
+import { SequencePuzzle } from "@/components/SequencePuzzle";
 import { Byte } from "@/components/Byte";
 import { ReadAloud } from "@/components/ReadAloud";
 import { Breadcrumb } from "@/components/AppShell";
@@ -124,7 +127,7 @@ export function ChallengeDetailPage() {
   async function check() {
     if (!challenge) return;
     // Puzzle components own their selection/order state and grade themselves.
-    if (challenge.kind === "ruleworld" || challenge.kind === "choice") {
+    if (challenge.kind !== "code") {
       setCheckSignal((value) => value + 1);
       return;
     }
@@ -155,7 +158,12 @@ export function ChallengeDetailPage() {
 
   const hints = challenge.hints ?? [];
   const canReveal = revealed < hints.length;
-  const isPuzzle = challenge.kind === "ruleworld" || challenge.kind === "choice";
+  const isPuzzle =
+    challenge.kind === "ruleworld" ||
+    challenge.kind === "choice" ||
+    challenge.kind === "turtle" ||
+    challenge.kind === "builder" ||
+    challenge.kind === "sequence";
 
   return (
     <div className="flex min-h-[70vh] flex-col pb-40 md:pb-0">
@@ -340,6 +348,30 @@ export function ChallengeDetailPage() {
               ) : null}
               {challenge.kind === "choice" && challenge.puzzle?.kind === "choice" ? (
                 <ChoicePuzzleView
+                  slug={challenge.slug}
+                  puzzle={challenge.puzzle}
+                  checkSignal={checkSignal}
+                  onResult={applyResult}
+                />
+              ) : null}
+              {challenge.kind === "turtle" && challenge.puzzle?.kind === "turtle" ? (
+                <TurtlePuzzle
+                  slug={challenge.slug}
+                  puzzle={challenge.puzzle}
+                  checkSignal={checkSignal}
+                  onResult={applyResult}
+                />
+              ) : null}
+              {challenge.kind === "builder" && challenge.puzzle?.kind === "builder" ? (
+                <BuilderPuzzle
+                  slug={challenge.slug}
+                  puzzle={challenge.puzzle}
+                  checkSignal={checkSignal}
+                  onResult={applyResult}
+                />
+              ) : null}
+              {challenge.kind === "sequence" && challenge.puzzle?.kind === "sequence" ? (
+                <SequencePuzzle
                   slug={challenge.slug}
                   puzzle={challenge.puzzle}
                   checkSignal={checkSignal}

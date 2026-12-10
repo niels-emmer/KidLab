@@ -13,12 +13,16 @@ A parent reported that the seeded six modules opened with real HTML and CSS —
 "the quotes, divs, ids" — while the child was still consolidating
 `if door=open then cat=outside` in natural language.
 
-In response the curriculum was rebuilt in two stages:
+In response the curriculum was rebuilt in two stages, and now a third:
 
-- **Stage 1 (modules 1–8): logic before syntax.** Propositions, if/then, if/else,
+- **Stage 0 (modules 1–4): before code.** Four unplugged lessons and twelve
+  no-typing puzzles. A child builds an AND/OR/NOT rule by dragging chips, drives
+  a turtle with command blocks and `repeat`, and puts steps in order. Nothing
+  here needs a keyboard.
+- **Stage 1 (modules 5–12): logic before syntax.** Propositions, if/then, if/else,
   AND/OR/NOT, sequencing, events, loops, variables. No markup, no editor.
-- **Stage 2 (modules 9–14): the original projects**, re-slotted behind Stage 1,
-  with modules 9–11 rewritten to bridge from logic into code.
+- **Stage 2 (modules 13–18): the original projects**, re-slotted behind Stage 1,
+  with modules 13–15 rewritten to bridge from logic into code.
 
 Nothing was deleted. The original soundboard, game, bug hunts and AI modules all
 survive, in a position that makes sense.
@@ -29,23 +33,31 @@ survive, in a position that makes sense.
 
 | Ord | Module (slug) | Title | Challenges | State |
 |---|---|---|---|---|
-| 1 | `truth-and-rules` | Rules of the World | `rules-of-the-world` (choice) | ✅ |
-| 2 | `when-then` | When This, Then That | `cat-and-the-door` (rule world) | ✅ |
-| 3 | `otherwise` | Otherwise | `otherwise` (rule world) | ✅ |
-| 4 | `and-or-not` | And · Or · Not | `both-at-once`, `badge-day` (rule world) | ✅ |
-| 5 | `step-by-step` | Step by Step | `order-the-steps` (choice) | ✅ |
-| 6 | `when-it-happens` | When It Happens | `when-it-happens` (rule world) | ✅ |
-| 7 | `again-and-again` | Again and Again | `again-and-again` (rule world) | ✅ |
-| 8 | `remembering-things` | Remembering Things | `remembering-things` (rule world) | ✅ |
-| 9 | `how-apps-work` | Your First Screen | `add-a-rain-button` | ✅ rewritten |
-| 10 | `game-loop-physics` | Your First Game | `count-your-bounces` | ✅ rewritten |
-| 11 | `logic-state-debugging` | Debugging: Three Kinds of Wrong | 3 bug hunts | ✅ rewritten |
-| 12 | `how-ai-learns` | How AI Models Learn & Predict | `teach-it-doubt` | 🟡 unchanged, still reads fine |
-| 13 | `prompt-engineering` | Prompt Engineering & Guardrails | `rewrite-the-prompt` | 🟡 unchanged, still reads fine |
-| 14 | `first-agentic-build` | Your First Agentic Build | `power-ups-and-scoreboard` (builder only) | 🟡 unchanged |
+| 1 | `rules-around-you` | Rules All Around You | 3 builder (AND, OR, NOT) | ✅ |
+| 2 | `turtle-first-steps` | Turtle First Steps | `turtle-reach-star`, `turtle-around-wall`, `turtle-two-apples` (turtle) | ✅ |
+| 3 | `turtle-repeat` | Say It Once, Do It Many Times | `turtle-draw-square`, `turtle-draw-staircase` (turtle) | ✅ |
+| 4 | `order-matters` | Order Matters | `order-morning-routine`, `order-make-a-sandwich`, `order-dance-moves` (sequence) | ✅ |
+| 5 | `truth-and-rules` | Rules of the World | `rules-of-the-world` (choice) | ✅ |
+| 6 | `when-then` | When This, Then That | `cat-and-the-door` (rule world) | ✅ |
+| 7 | `otherwise` | Otherwise | `otherwise` (rule world) | ✅ |
+| 8 | `and-or-not` | And · Or · Not | `both-at-once`, `badge-day` (rule world) | ✅ |
+| 9 | `step-by-step` | Step by Step | `order-the-steps` (choice) | ✅ |
+| 10 | `when-it-happens` | When It Happens | `when-it-happens` (rule world) | ✅ |
+| 11 | `again-and-again` | Again and Again | `again-and-again` (rule world) | ✅ |
+| 12 | `remembering-things` | Remembering Things | `remembering-things` (rule world) | ✅ |
+| 13 | `how-apps-work` | Your First Screen | `add-a-rain-button` | ✅ rewritten |
+| 14 | `game-loop-physics` | Your First Game | `count-your-bounces` | ✅ rewritten |
+| 15 | `logic-state-debugging` | Debugging: Three Kinds of Wrong | 3 bug hunts | ✅ rewritten |
+| 16 | `how-ai-learns` | How AI Models Learn & Predict | `teach-it-doubt` | 🟡 unchanged, still reads fine |
+| 17 | `prompt-engineering` | Prompt Engineering & Guardrails | `rewrite-the-prompt` | 🟡 unchanged, still reads fine |
+| 18 | `first-agentic-build` | Your First Agentic Build | `power-ups-and-scoreboard` (builder only) | 🟡 unchanged |
 
-Totals: **14 lessons, 18 challenges** (7 rule worlds, 3 choice, 8 code).
-Modules 1–8 are unplugged: no editor, no starter project.
+`predict-the-rule` is a challenge-only choice puzzle in the Stage 0 track (it has
+no lesson of its own).
+
+Totals: **18 lessons, 30 challenges** (8 code, 7 rule world, 4 choice, 3 builder,
+5 turtle, 3 sequence). Modules 1–12 are unplugged or no-typing: no editor, no
+starter project.
 
 ---
 
@@ -78,13 +90,14 @@ Modules 1–8 are unplugged: no editor, no starter project.
 
 ## Next, ranked
 
-### 1. Explorer variants for puzzles — highest value ⬜
+### 1. Explorer variants for puzzles — partly done 🟡
 
-`tier` already exists on every lesson and challenge, and the app already has an
-Explorer profile (the younger sibling). But `RuleWorld` ignores it: a 6-year-old
-gets the same text-dense rule cards as the 9-year-old.
+The Stage 0 players (turtle, builder, sequence) are Explorer-first by
+construction: large tap targets, tap-to-add, and up/down buttons instead of
+drag-only. The remaining gap is `RuleWorld`, which still renders the same
+text-dense rule cards for a 6-year-old and a 9-year-old.
 
-Work: an icon-first rendering of the same puzzle data — picture chips for
+Work: an icon-first rendering of the same `RWPuzzle` data — picture chips for
 conditions, big tap targets, audio feedback, and 2-option rather than 3-option
 palettes. No new puzzle data should be required; the same `RWPuzzle` should
 render at both tiers.

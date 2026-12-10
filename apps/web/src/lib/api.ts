@@ -94,7 +94,7 @@ export interface ChallengeCheckSpec {
   label: string;
 }
 
-export type ChallengeKind = "code" | "ruleworld" | "choice";
+export type ChallengeKind = "code" | "ruleworld" | "choice" | "turtle" | "builder" | "sequence";
 export type LessonKind = "code" | "unplugged";
 
 export type PuzzleValue = string | number;
@@ -162,7 +162,100 @@ export interface ChoicePuzzle {
   explain: string;
 }
 
-export type Puzzle = RuleWorldPuzzle | ChoicePuzzle;
+export type TurtleHeading = "N" | "E" | "S" | "W";
+
+export interface TurtleCell {
+  x: number;
+  y: number;
+}
+
+export type TurtleCommand =
+  | { op: "forward"; steps: number }
+  | { op: "turn"; dir: "left" | "right" }
+  | { op: "repeat"; times: number; body: TurtleCommand[] };
+
+export type TurtleGoal =
+  | { type: "reach"; x: number; y: number }
+  | { type: "trail"; cells: TurtleCell[] };
+
+export interface TurtlePuzzle {
+  kind: "turtle";
+  intro: string;
+  grid: { w: number; h: number };
+  start: { x: number; y: number; heading: TurtleHeading };
+  goal: TurtleGoal;
+  walls?: TurtleCell[];
+  allowed: Array<"forward" | "turn" | "repeat">;
+  maxSteps?: number;
+}
+
+export interface BuilderRoom {
+  id: string;
+  label: string;
+  emoji: string;
+}
+
+export interface BuilderObject {
+  id: string;
+  label: string;
+  emoji: string;
+  room: string;
+}
+
+export interface BuilderAtom {
+  id: string;
+  label: string;
+  subject: string;
+  verb: "in" | "is" | "isNot";
+  target: string;
+}
+
+export interface BuilderAction {
+  id: string;
+  label: string;
+  verb: "move" | "join" | "go";
+  subject: string;
+  target: string;
+}
+
+export interface BuilderCheck {
+  objectId: string;
+  roomId: string;
+}
+
+export interface BuilderPuzzle {
+  kind: "builder";
+  intro: string;
+  scene: { rooms: BuilderRoom[]; objects: BuilderObject[] };
+  atoms: BuilderAtom[];
+  actions: BuilderAction[];
+  goal: { description: string; checks: BuilderCheck[] };
+  joiner: "and" | "or" | "both";
+  maxRules?: number;
+}
+
+export interface BuilderRule {
+  atoms: string[];
+  joiner?: "and" | "or";
+  action?: string;
+}
+
+export type BuilderPlacement = Record<string, string>;
+
+export interface SequenceItem {
+  id: string;
+  label: string;
+  emoji: string;
+}
+
+/** Public payload: the answer key (`correctOrder`) is stripped server-side. */
+export interface SequencePuzzle {
+  kind: "sequence";
+  prompt: string;
+  items: SequenceItem[];
+}
+
+export type Puzzle = RuleWorldPuzzle | ChoicePuzzle | TurtlePuzzle | BuilderPuzzle | SequencePuzzle;
 
 export interface PuzzleTick {
   tick: number;
@@ -178,9 +271,53 @@ export interface PuzzleTrace {
 }
 
 export interface SimulateResponse {
+  kind: "ruleworld";
   ok: boolean;
   traces: PuzzleTrace[];
 }
+
+export interface TurtleFrame {
+  x: number;
+  y: number;
+  heading: TurtleHeading;
+}
+
+export interface TurtleViolation {
+  type: "wall" | "oob" | "step-limit";
+  x: number;
+  y: number;
+}
+
+export interface TurtleSimulateResponse {
+  kind: "turtle";
+  ok: boolean;
+  trace: TurtleFrame[];
+  end: TurtleFrame;
+  violation: TurtleViolation | null;
+  goalMet: boolean;
+  steps: number;
+}
+
+export interface BuilderSimulateResponse {
+  kind: "builder";
+  ok: boolean;
+  rooms: BuilderPlacement;
+  whenHolds: boolean;
+  goalMet: boolean;
+  actionApplied: string | null;
+  detail: string;
+}
+
+export interface SequenceSimulateResponse {
+  kind: "sequence";
+  order: string[];
+}
+
+export type PuzzleSimulateResponse =
+  | SimulateResponse
+  | TurtleSimulateResponse
+  | BuilderSimulateResponse
+  | SequenceSimulateResponse;
 
 export interface Challenge extends ChallengeSummary {
   kind: ChallengeKind;
@@ -603,18 +740,39 @@ export const api = {
   checkChallenge: (
     slug: string,
     files: ProjectFiles,
-    puzzle?: { ruleIds?: string[]; ticks?: number; choiceId?: string },
+    extra?: {
+      ruleIds?: string[];
+      ticks?: number;
+      choiceId?: string;
+      commands?: TurtleCommand[];
+      objects?: BuilderPlacement;
+      rule?: BuilderRule;
+      order?: string[];
+    },
   ) =>
     request<ChallengeCheckResponse>(`/challenges/${encodeURIComponent(slug)}/check`, {
       // The contract names the body `{files}`; the behaviour notes say `{html,css,js}`.
       // Send both shapes so either API reader is satisfied.
       method: "POST",
-      body: JSON.stringify({ ...files, files, ...(puzzle ? { puzzle } : {}) }),
+      body: JSON.stringify({ ...files, files, ...(extra ?? {}) }),
     }),
   simulateChallenge: (slug: string, ruleIds: string[], ticks?: number) =>
     request<SimulateResponse>(`/challenges/${encodeURIComponent(slug)}/simulate`, {
       method: "POST",
       body: JSON.stringify({ ruleIds, ...(ticks ? { ticks } : {}) }),
+    }),
+  simulatePuzzle: (
+    slug: string,
+    body: {
+      commands?: TurtleCommand[];
+      objects?: BuilderPlacement;
+      rule?: BuilderRule;
+      order?: string[];
+    },
+  ) =>
+    request<PuzzleSimulateResponse>(`/challenges/${encodeURIComponent(slug)}/simulate`, {
+      method: "POST",
+      body: JSON.stringify(body),
     }),
 
   // --- Progress -----------------------------------------------------------

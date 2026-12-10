@@ -68,9 +68,28 @@ export const lessonBodySchema = z.object({
 
 export const lessonUpdateSchema = lessonBodySchema.partial();
 
+/** Recursive turtle command block. `body` holds the commands inside a repeat. */
+const turtleCommandSchema: z.ZodType<unknown> = z.lazy(() =>
+  z.union([
+    z.object({ op: z.literal('forward'), steps: z.number().int().min(0).max(200) }),
+    z.object({ op: z.literal('turn'), dir: z.enum(['left', 'right']) }),
+    z.object({
+      op: z.literal('repeat'),
+      times: z.number().int().min(0).max(50),
+      body: z.array(turtleCommandSchema).max(60),
+    }),
+  ]),
+);
+
+const builderRuleSchema = z.object({
+  atoms: z.array(z.string().max(80)).max(4).optional(),
+  joiner: z.enum(['and', 'or']).optional(),
+  action: z.string().max(80).optional(),
+});
+
 export const checkSubmissionSchema = z.object({
-  files: filesSchema,
-  /** Rule-world and choice challenges submit a decision instead of files. */
+  files: filesSchema.default({ html: '', css: '', js: '' }),
+  /** Rule-world / choice / turtle / builder / sequence submit a decision instead of files. */
   puzzle: z
     .object({
       ruleIds: z.array(z.string().max(80)).max(20).optional(),
@@ -78,11 +97,23 @@ export const checkSubmissionSchema = z.object({
       choiceId: z.string().max(80).optional(),
     })
     .optional(),
+  // Top-level fields for the no-typing puzzle kinds.
+  choiceId: z.string().max(80).optional(),
+  ruleIds: z.array(z.string().max(80)).max(20).optional(),
+  ticks: z.number().int().min(1).max(12).optional(),
+  commands: z.array(turtleCommandSchema).max(200).optional(),
+  objects: z.record(z.string(), z.string().max(80)).optional(),
+  rule: builderRuleSchema.optional(),
+  order: z.array(z.string().max(80)).max(50).optional(),
 });
 
 export const simulateSchema = z.object({
   ruleIds: z.array(z.string().max(80)).max(20).default([]),
   ticks: z.number().int().min(1).max(12).optional(),
+  commands: z.array(turtleCommandSchema).max(200).optional(),
+  objects: z.record(z.string(), z.string().max(80)).optional(),
+  rule: builderRuleSchema.optional(),
+  order: z.array(z.string().max(80)).max(50).optional(),
 });
 
 export const runSchema = z.object({

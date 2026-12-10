@@ -25,7 +25,7 @@ const SEED_V2_SENTINEL = 'seeded_v2';
  * Bump CONTENT_REVISION whenever a lesson or challenge body changes, and add the
  * slug to one of the lists below. Nothing else is needed.
  */
-const CONTENT_REVISION = 3;
+const CONTENT_REVISION = 4;
 const CONTENT_REVISION_KEY = 'content_revision';
 
 /** Lessons whose authored fields are overwritten on upgrade. */
@@ -182,6 +182,10 @@ function applyContentRevisions(db: DB, now: number): void {
   insertLessons(db, now);
   insertChallenges(db, now);
 
+  // Re-apply every ord. Stage 0 was inserted in front of Stage 1/2, so an
+  // existing install must shift the old modules up or the lists collide.
+  applyOrdering(db);
+
   for (const slug of REFRESHED_LESSON_SLUGS) {
     const seed = LESSON_SEEDS.find((l) => l.slug === slug);
     if (!seed) continue;
@@ -229,6 +233,8 @@ function applyContentRevisions(db: DB, now: number): void {
  *   v1 — profiles, the original six modules, PIN, defaults.
  *   v2 — the Stage 1 logic curriculum and its puzzles.
  *   v3 — rewritten Stage 2 lesson bodies.
+ *   content_revision 4 — Stage 0 "Before Code" (4 lessons, 12 puzzles) and the
+ *   ord shift that puts it in front of the logic track.
  *
  * Safe to run on every boot. Fresh installs get every generation in one pass;
  * existing installs get only the generations they are missing.

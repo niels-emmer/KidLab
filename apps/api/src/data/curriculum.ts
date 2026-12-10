@@ -17,6 +17,7 @@
  */
 
 import { LOGIC_CHALLENGES, LOGIC_LESSONS } from './logic-curriculum';
+import { STAGE0_CHALLENGES, STAGE0_LESSONS } from './precode-curriculum';
 import type { Puzzle } from '../lib/ruleworld';
 
 export interface StarterFiles {
@@ -26,7 +27,7 @@ export interface StarterFiles {
 }
 
 export type LessonKind = 'code' | 'unplugged';
-export type ChallengeKind = 'code' | 'ruleworld' | 'choice';
+export type ChallengeKind = 'code' | 'ruleworld' | 'choice' | 'turtle' | 'builder' | 'sequence';
 
 export type CheckType = 'includes' | 'notIncludes' | 'regex' | 'jsEval' | 'custom';
 
@@ -1575,26 +1576,30 @@ and power-up wiring. Then run the game and play it for real.
 /* Exports                                                             */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Stage 0 sits in front of Stage 1, so every pre-existing module shifts up by
+ * the number of Stage 0 rows. The shift lives here (not in the literals) so the
+ * Stage 1/2 seed files keep their readable 1-based ords.
+ */
+const STAGE0_LESSON_COUNT = STAGE0_LESSONS.length;
+const STAGE0_CHALLENGE_COUNT = STAGE0_CHALLENGES.length;
+
 export const LESSON_SEEDS: LessonSeed[] = [
-  ...LOGIC_LESSONS,
-  lesson1,
-  lesson2,
-  lesson3,
-  lesson4,
-  lesson5,
-  lesson6,
+  ...STAGE0_LESSONS,
+  ...[...LOGIC_LESSONS, lesson1, lesson2, lesson3, lesson4, lesson5, lesson6].map((l) => ({
+    ...l,
+    ord: l.ord + STAGE0_LESSON_COUNT,
+  })),
 ];
 
 export const CHALLENGE_SEEDS: ChallengeSeed[] = [
-  ...LOGIC_CHALLENGES,
-  challenge1,
-  challenge2,
-  bug1,
-  bug2,
-  bug3,
-  challenge4,
-  challenge5,
-  challenge6,
+  ...STAGE0_CHALLENGES,
+  ...[...LOGIC_CHALLENGES, challenge1, challenge2, bug1, bug2, bug3, challenge4, challenge5, challenge6].map(
+    (c) => ({
+      ...c,
+      ord: c.ord + STAGE0_CHALLENGE_COUNT,
+    }),
+  ),
 ];
 
 export const DEFAULT_DAILY_AI_LIMIT = 50;

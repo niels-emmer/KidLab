@@ -11,15 +11,21 @@ Related: [`PLAN.md`](./PLAN.md) for what is built and what is next.
 
 | File | Contents |
 |---|---|
-| `apps/api/src/data/logic-curriculum.ts` | Stage 1, modules 1–8 (unplugged + puzzles) |
-| `apps/api/src/data/curriculum.ts` | Stage 2, modules 9–14 (projects, games, AI) |
-| `apps/api/src/lib/ruleworld.ts` | Rule-world + choice puzzle types, simulator, grading |
+| `apps/api/src/data/precode-curriculum.ts` | Stage 0, modules 1–4 (unplugged + no-typing puzzles) |
+| `apps/api/src/data/logic-curriculum.ts` | Stage 1, modules 5–12 (unplugged + puzzles) |
+| `apps/api/src/data/curriculum.ts` | Stage 2, modules 13–18 (projects, games, AI) |
+| `apps/api/src/lib/ruleworld.ts` | Rule-world, choice, turtle, builder and sequence types, simulators, grading |
 | `apps/api/src/db/seed.ts` | Seeding, ordering, content revisions |
 | `apps/web/src/components/RuleWorld.tsx` | Rule-world player |
 | `apps/web/src/components/ChoicePuzzle.tsx` | Multiple-choice player |
+| `apps/web/src/components/TurtlePuzzle.tsx` | Turtle command-block player |
+| `apps/web/src/components/BuilderPuzzle.tsx` | Drag-objects + compose-a-rule player |
+| `apps/web/src/components/SequencePuzzle.tsx` | Reorder-the-steps player |
 
-Lesson and challenge `ord` values form one sequence each. Stage 1 uses 1–8,
-Stage 2 uses 9–14 (lessons) and 11–18 (challenges).
+Lesson and challenge `ord` values form one sequence each. Stage 0 uses 1–4
+(lessons) and 1–12 (challenges); Stage 1 uses 5–12 and 13–22; Stage 2 uses 13–18
+and 23–30. The Stage 0 shift is applied in `curriculum.ts` at export time, so the
+Stage 1/2 seed files keep their readable 1-based `ord` literals.
 
 ---
 
@@ -85,9 +91,10 @@ concepts — exactly the problem Stage 1 exists to fix.
 
 ### Answer keys never reach the browser
 
-`publicPuzzle()` in `routes/challenges.ts` strips `RWPuzzle.answer` and each
-`ChoicePuzzle.options[].correct`. Grading always reads the full puzzle from the
-database.
+`publicPuzzle()` in `routes/challenges.ts` strips `RWPuzzle.answer`, each
+`ChoicePuzzle.options[].correct`, and `SequencePuzzle.correctOrder`. Grading
+always reads the full puzzle from the database. Turtle and builder puzzles carry
+no hidden answer: their `goal` and targets are public by design.
 
 If you add a new puzzle field that reveals the solution, strip it there too.
 
@@ -116,6 +123,54 @@ expressible. Unknown ids are ignored, duplicates dropped, and the count capped.
 
 Each world may override the puzzle goal with `goalWhen`, which is how a single
 puzzle requires different outcomes per room.
+
+### 4.1 Stage 0 kinds — turtle, builder, sequence
+
+Stage 0 adds three no-typing kinds. All three are graded server-side in
+`lib/ruleworld.ts`; the browser only animates the returned trace/state.
+
+**Turtle** — `kind: 'turtle'`
+
+```
+grid:    { w, h }                       integer grid, x right, y down
+start:   { x, y, heading: N|E|S|W }     N is up (y-1)
+goal:    { type:'reach', x, y } | { type:'trail', cells:[{x,y}] }
+walls?:  [{x,y}]
+allowed: ('forward'|'turn'|'repeat')[]
+maxSteps?: number                       default 400
+```
+
+Commands: `{op:'forward',steps}`, `{op:'turn',dir:'left'|'right'}`,
+`{op:'repeat',times,body:[...]}`. A forward step into a wall or off the grid
+stops the run and is a violation (the attempt fails). `trail` goals require the
+set of visited cells to match the required cells exactly, so include the start
+cell. `repeat` may nest; total commands and steps are capped.
+
+**Builder** — `kind: 'builder'`
+
+```
+scene:   { rooms:[{id,label,emoji}], objects:[{id,label,emoji,room}] }
+atoms:   [{ id,label,subject,verb:'in'|'is'|'isNot',target }]
+actions: [{ id,label,verb:'move'|'join'|'go',subject,target }]
+goal:    { description, checks:[{objectId,roomId}] }
+joiner:  'and'|'or'|'both'              'both' lets the learner pick
+```
+
+An atom is true when `subject` is in room `target` (`isNot` inverts it). An
+action moves `subject` to a room, or `join`s the room of an object (move
+`mouse` to `cheese`). Grading lays out the learner's drag placement, tests the
+WHEN, applies the chosen action, then checks the goal. No code is evaluated.
+
+**Sequence** — `kind: 'sequence'`
+
+```
+items:       [{ id, label, emoji }]     shown in a shuffled order
+correctOrder: [ids]                     STRIPPED from the public payload
+```
+
+Grading is exact order, with partial feedback (longest correct prefix and how
+many steps are in the right place). Submission is `{ order: [ids] }`; unknown
+ids never pass.
 
 ---
 
@@ -207,9 +262,10 @@ must fail.
 
 ## 8. Known limits
 
-- **Explorer tier is not implemented for puzzles.** `tier` exists and is
-  respected by the list endpoints, but `RuleWorld` renders identically for both
-  tiers. This is the top item in `PLAN.md`.
+- **Explorer tier is only partly adapted for puzzles.** The Stage 0 players
+  (turtle/builder/sequence) use large tap targets, tap-to-add and button-based
+  reordering, so they work for Explorer without a separate layout. `RuleWorld`
+  still renders identically for both tiers. This remains in `PLAN.md`.
 - **`tier: 'both'` renders as the badge "Bonus"** (pre-existing wording in
   `Learn`'s `tierName`).
 - **No trace visualiser.** Debugging is taught by inspection and the console,

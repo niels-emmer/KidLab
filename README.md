@@ -1,7 +1,7 @@
 # KidLab
 
-> A self-hosted family coding & AI playground: one container, one SQLite file, and a
-> fourteen-module curriculum that teaches kids to think before they type.
+> A self-hosted family coding & AI playground: one container, one SQLite file, and an
+> eighteen-module curriculum that teaches kids to think before they type.
 
 [![CI](https://github.com/niels-emmer/KidLab/actions/workflows/ci.yml/badge.svg)](https://github.com/niels-emmer/KidLab/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -26,11 +26,13 @@ It is built for two kinds of people:
   — with a parent account, invite-only onboarding for kids, per-child AI limits,
   and no accounts in the cloud.
 
-The curriculum has **14 modules in two stages**. Stage 1 is logic *before* syntax:
-statements, if/then, if/else, and·or·not, sequencing, events, loops and variables —
-unplugged and as declarative puzzles, with no markup at all. Stage 2 moves into
-real code: a first screen, a first game, debugging, how AI models learn, prompt
-engineering, and an agentic build.
+The curriculum has **18 modules in three stages**. Stage 0 is *before code*: four
+unplugged lessons and twelve no-typing puzzles where a child builds a rule with
+drag-and-drop chips, drives a turtle with command blocks, and puts steps in order.
+Stage 1 is logic *before* syntax: statements, if/then, if/else, and·or·not,
+sequencing, events, loops and variables — unplugged and as declarative puzzles,
+with no markup at all. Stage 2 moves into real code: a first screen, a first
+game, debugging, how AI models learn, prompt engineering, and an agentic build.
 
 ## 2. Screenshots
 
@@ -42,7 +44,7 @@ engineering, and an agentic build.
 
 | Home base | Learn |
 | --- | --- |
-| <img src="docs/screenshots/home.png" alt="KidLab home page with Learn, Play and Make destinations" width="420"> | <img src="docs/screenshots/learn.png" alt="The KidLab curriculum: fourteen lessons across two stages" width="420"> |
+| <img src="docs/screenshots/home.png" alt="KidLab home page with Learn, Play and Make destinations" width="420"> | <img src="docs/screenshots/learn.png" alt="The KidLab curriculum: eighteen lessons across three stages" width="420"> |
 
 | Play | Make |
 | --- | --- |
@@ -56,14 +58,16 @@ engineering, and an agentic build.
 
 ## 3. Features
 
-- **A real curriculum, not a sandbox demo.** 14 modules across Explorer and Builder
+- **A real curriculum, not a sandbox demo.** 18 modules across Explorer and Builder
   tiers, from "what is a statement?" to a first game, debugging, prompt engineering
   and an agentic build. Lessons combine short explanations, diagrams, and runnable
   code.
-- **Three kinds of challenge.** Multiple-choice (`choice`), declarative logic
-  puzzles simulated over every fixture world (`ruleworld`), and code challenges
-  graded server-side with deterministic checks (`code`). Answer keys never reach the
-  browser.
+- **Six kinds of challenge.** Multiple-choice (`choice`), drag-and-drop rule
+  composition (`builder`), a Logo-style command turtle (`turtle`), step ordering
+  (`sequence`), declarative logic puzzles simulated over every fixture world
+  (`ruleworld`), and code challenges graded server-side with deterministic checks
+  (`code`). The three no-typing kinds are sized for Explorer. Answer keys never
+  reach the browser.
 - **Multi-user accounts with roles.** One parent account plus any number of kid
   accounts, each with a username and password. Passwords are salted `scrypt` hashes
   checked against an age-appropriate policy (length, no common passwords, no
@@ -250,8 +254,9 @@ npm run docker:build   # docker build -f docker/Dockerfile -t kidlab:local .
 ### Expand it
 
 - **Add or rewrite lessons and challenges.** The curriculum is seeded from
-  `apps/api/src/data/` (`logic-curriculum.ts` for Stage 1, `curriculum.ts` for
-  Stage 2). Read [docs/CONTENT-GUIDE.md](docs/CONTENT-GUIDE.md) first: seeding is
+  `apps/api/src/data/` (`precode-curriculum.ts` for Stage 0, `logic-curriculum.ts`
+  for Stage 1, `curriculum.ts` for Stage 2). Read [docs/CONTENT-GUIDE.md](docs/CONTENT-GUIDE.md)
+  first: seeding is
   idempotent, authored-text updates are gated by a `CONTENT_REVISION` counter, and
   check traps have their own rules.
 - **Author lessons in the app.** Parents can create or edit lessons from the
@@ -300,7 +305,7 @@ All responses are JSON under `/api`; errors are
 | GET | `/api/lessons[/:slug]` | `?tier=explorer` or `?tier=builder` |
 | POST/PUT/DELETE | `/api/lessons[/:id]` | **Parent** |
 | GET | `/api/challenges[/:slug]` | `?tier=`; list includes `completed` |
-| POST | `/api/challenges/:slug/simulate` | Rule-world trace for the live preview |
+| POST | `/api/challenges/:slug/simulate` | Ungraded trace/state preview for every puzzle kind |
 | POST | `/api/challenges/:slug/check` | Session; deterministic grading + progress |
 | POST | `/api/run` | Session; sandboxed JS/Python; rate limited |
 | POST | `/api/mentor` | Session; offline or LLM mentor; daily cap |

@@ -241,3 +241,23 @@ column as the place to check first.
   (`activity_events`, `weekly_champions`), `apps/api/src/routes/scoreboard.ts`,
   `apps/api/src/routes/parent.ts` (`leaderboardEnabled`),
   `apps/web/src/pages/Scoreboard.tsx`.
+
+### INV-18 — Pre-code puzzles are no-typing, server-simulated, answer-key free
+
+- **Rule.** The `turtle`, `builder` and `sequence` challenge kinds must be
+  completable with taps and drags only — a drag interaction always has a tap or
+  button fallback, and Explorer targets follow INV-11. The server is the only
+  simulator and grader: `lib/ruleworld.ts` evaluates turtle programs, builder
+  scenes and sequence orders deterministically, with no `eval` of user code and
+  bounded steps/commands. Answer keys never reach the client — `publicPuzzle()`
+  strips `SequencePuzzle.correctOrder` (turtle/builder carry no hidden answer;
+  their goal and targets are public). A pass records progress and the normal
+  30-point challenge event. Malformed submissions are rejected (`400`) or fail
+  closed, never crash.
+- **Why.** A 6–8 year old may not type reliably, so a keyboard requirement is a
+  hard stop. A client-side simulator or a leaked answer key turns a family game
+  into a cheat surface, and unbounded simulation is a denial-of-service vector.
+- **Where.** `apps/api/src/lib/ruleworld.ts` (`runTurtle`, `simulateBuilder`,
+  `gradeSequence`), `apps/api/src/routes/challenges.ts` (`publicPuzzle`,
+  `simulate`, `check`), `apps/web/src/components/TurtlePuzzle.tsx`,
+  `BuilderPuzzle.tsx`, `SequencePuzzle.tsx`.

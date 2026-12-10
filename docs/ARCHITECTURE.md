@@ -47,9 +47,11 @@ apps/api/
   src/db/ddl.ts           Idempotent CREATE TABLE IF NOT EXISTS statements.
   src/db/schema.ts        Drizzle table definitions (source of truth for query shapes).
   src/db/seed.ts          seedIfNeeded(): sentinels v1/v2 + CONTENT_REVISION revisions.
-  src/data/curriculum.ts  Stage 2 seeds (modules 9-14), starter code inline.
-  src/data/logic-curriculum.ts  Stage 1 seeds (modules 1-8): unplugged + puzzles.
-  src/lib/ruleworld.ts    Rule-world/choice puzzle types, simulator, grading.
+  src/data/curriculum.ts  Stage 2 seeds (modules 13-18), starter code inline.
+  src/data/logic-curriculum.ts  Stage 1 seeds (modules 5-12): unplugged + puzzles.
+  src/data/precode-curriculum.ts  Stage 0 seeds (modules 1-4): unplugged + no-typing puzzles.
+  src/lib/ruleworld.ts    Rule-world/choice/turtle/builder/sequence types,
+                          simulators and grading. Dependency-free.
   src/routes/*.ts         health, config, auth, setup, invites, profiles,
                           progress, projects, lessons, challenges, run, mentor,
                           agent, parent, scoreboard.
@@ -78,6 +80,9 @@ apps/web/
   src/components/ExplorerBuilder.tsx Guided block builder -> generated files.
   src/components/AgentWorkflow.tsx   Spec -> Plan -> Diff -> Approve -> Test.
   src/components/MentorDrawer.tsx    Radix Dialog side sheet, 4 mentor modes.
+  src/components/TurtlePuzzle.tsx    Command-block turtle player (no typing).
+  src/components/BuilderPuzzle.tsx   Drag-objects + compose-a-rule player.
+  src/components/SequencePuzzle.tsx  Reorder-the-steps player.
   src/pages/*.tsx         Launch, Home, Learn, LessonDetail, Challenges, ChallengeDetail,
                           Studio, StudioEditor, Parent (+ parent/ tabs).
   src/lib/api.ts          Typed fetch client, ApiError, session cookie.
@@ -102,7 +107,7 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | `login_attempts` | `id` PK · `username` · `ip` · `success` INT · `at` (idx on username+ip+at) |
 | `progress` | `id` PK · `profile_id` · `kind` CHECK(challenge,lesson) · `slug` · `created_at` — unique `(profile_id, kind, slug)` |
 | `lessons` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` CHECK(explorer,builder,both) · `ord` (idx) · `content_md` · `diagram` JSON null · `video_url` null · `video_path` null · `starter` JSON · `kind` CHECK(code,unplugged) default `code` · `created_at` |
-| `challenges` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` · `ord` (idx) · `instructions_md` · `starter_files` JSON · `hints` JSON · `checks` JSON · `kind` CHECK(code,ruleworld,choice) default `code` · `puzzle` JSON null · `created_at` |
+| `challenges` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` · `ord` (idx) · `instructions_md` · `starter_files` JSON · `hints` JSON · `checks` JSON · `kind` (`code,ruleworld,choice,turtle,builder,sequence`) default `code` · `puzzle` JSON null · `created_at` |
 | `projects` | `id` PK · `profile_id` (idx) · `title` · `template` · `files` JSON · `created_at` · `updated_at` |
 | `project_versions` | `id` PK · `project_id` (idx) · `label` · `files` JSON · `created_at` |
 | `mentor_logs` | `id` PK · `profile_id` (idx) · `mode` · `provider` · `code` JSON · `question` null · `reply` · `created_at` |
@@ -157,7 +162,7 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | POST/PUT/DELETE | `/api/lessons[/:id]` | Write lessons | **Parent** |
 | GET | `/api/challenges` | `?tier=` filter; includes `completed` | — |
 | GET | `/api/challenges/:slug` | Full challenge; answer keys stripped | — |
-| POST | `/api/challenges/:slug/simulate` | Body `{ruleIds,ticks}`; ungraded trace | — |
+| POST | `/api/challenges/:slug/simulate` | Body per kind; ungraded trace/state preview | — |
 | POST | `/api/challenges/:slug/check` | Grade by `kind`; records a pass | session |
 | POST | `/api/run` | Run JS/Python; rate limit `RATE_LIMIT_RUN_MAX`/min | session |
 | POST | `/api/mentor` | Hint; rate limit; daily cap only for LLM | session |
@@ -172,6 +177,27 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 Session = a valid `kidlab_session` cookie. **Parent** = a session whose account
 role is `parent`. A kid may only act on its own `profile_id`; anything else is 403.
 
+### Challenge check / simulate bodies
+
+`check` requires a session; `simulate` is public. Both accept a superset of
+fields keyed by `kind`; grading always reads the full puzzle from the database
+and `publicPuzzle()` strips answer keys (`answer`, `options[].correct`,
+`correctOrder`).
+
+| kind | `check` / `simulate` body | `simulate` response |
+| --- | --- | --- |
+| `code` | `{ files:{html,css,js} }` (check only) | — |
+| `ruleworld` | `{ ruleIds?: string[], ticks?: number }` (legacy `{puzzle:{…}}` also accepted) | `{kind:"ruleworld", ok, traces}` |
+| `choice` | `{ choiceId }` (check only) | — |
+| `turtle` | `{ commands: TurtleCommand[] }` | `{kind:"turtle", ok, trace, end, violation, goalMet, steps}` |
+| `builder` | `{ objects?: Record<objectId,roomId>, rule?: {atoms,joiner?,action?} }` | `{kind:"builder", ok, rooms, whenHolds, goalMet, actionApplied, detail}` |
+| `sequence` | `{ order: string[] }` | `{kind:"sequence", order}` (echo only) |
+
+The `check` response shape is unchanged: `{passed, results:[{id,label,passed,detail}], earnedHint, explain}`.
+A pass calls `recordProgress`, which awards the normal 30-point challenge event.
+Malformed bodies (wrong types, oversized arrays) are rejected with `400` before
+grading. `TurtleCommand` is `{op:'forward',steps} | {op:'turn',dir} | {op:'repeat',times,body}`.
+
 ## Startup and seed sequence
 
 1. `start()` → `initDb()`: create `DATA_DIR`, `DATA_DIR/media`, open
@@ -182,15 +208,18 @@ role is `parent`. A kid may only act on its own `profile_id`; anything else is 4
      explorer 🐣) and linked demo accounts **only when `SEED_DEMO_PROFILES` is
      enabled**; the original modules; `daily_ai_limit_default` (50). Demo seeding
      also writes `setup_complete`. No `parent_pin` is written on a new install.
-   - **v2** (`seeded_v2`): inserts Stage 1 (modules 1-8) and re-slots every `ord`
+   - **v2** (`seeded_v2`): inserts Stage 1 (modules 5-12) and re-slots every `ord`
      so the pre-syntax modules come first.
    - **content revisions** (`content_revision` < `CONTENT_REVISION`): inserts any
      new rows, then overwrites the authored fields of slugs listed in
-     `REFRESHED_*_SLUGS`, then deletes `RETIRED_CHALLENGE_SLUGS`. Order matters:
-     insert before overwrite, or a row introduced by a revision never appears.
+     `REFRESHED_*_SLUGS`, then deletes `RETIRED_CHALLENGE_SLUGS`, and re-applies
+     every `ord`. Order matters: insert before overwrite, or a row introduced by a
+     revision never appears. `CONTENT_REVISION` 4 inserts the Stage 0 "Before
+     Code" track (4 lessons, 12 puzzles) and shifts the older modules up.
    - **demo top-up**: if demo mode is on and no parent account exists, link the
      Alex/Sam profiles to demo accounts so an older dev database can log in.
-   Total seed: **14 lessons, 18 challenges** (8 code, 7 rule world, 3 choice).
+   Total seed: **18 lessons, 30 challenges** (8 code, 7 rule world, 4 choice,
+   3 builder, 5 turtle, 3 sequence).
 
    Onboarding is derived from the `accounts` table, not a flag:
    `needsSetup` = no `parent` account and no legacy PIN; `needsMigration` = no
