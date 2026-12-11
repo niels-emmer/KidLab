@@ -63,41 +63,30 @@ export function useTheme(): ThemeContextValue {
   return ctx;
 }
 
-const OPTIONS: { value: ThemePreference; label: string; icon: React.ReactNode }[] = [
-  { value: "light", label: "Light", icon: <Sun className="size-4" /> },
-  { value: "dark", label: "Dark", icon: <Moon className="size-4" /> },
-  { value: "system", label: "System", icon: <Monitor className="size-4" /> },
-];
+const THEME_META: Record<
+  ThemePreference,
+  { label: string; icon: React.ComponentType<{ className?: string }>; next: ThemePreference }
+> = {
+  light: { label: "Light", icon: Sun, next: "dark" },
+  dark: { label: "Dark", icon: Moon, next: "system" },
+  system: { label: "System", icon: Monitor, next: "light" },
+};
 
 export function ThemeToggle({ className }: { className?: string }) {
   const { preference, setPreference } = useTheme();
+  const { label, icon: Icon, next } = THEME_META[preference];
   return (
-    <div
-      role="group"
-      aria-label="Colour theme"
+    <button
+      type="button"
+      onClick={() => setPreference(next)}
+      aria-label={`Theme: ${label}. Change theme.`}
+      title={`Theme: ${label}`}
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border border-border bg-card p-1",
+        "focus-ring inline-flex size-12 shrink-0 items-center justify-center rounded-full border-2 border-border bg-card text-muted-foreground transition-colors hover:border-accent-coral/50 hover:text-foreground",
         className,
       )}
     >
-      {OPTIONS.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          onClick={() => setPreference(option.value)}
-          aria-pressed={preference === option.value}
-          title={`${option.label} theme`}
-          className={cn(
-            "focus-ring touch-target flex items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors",
-            preference === option.value
-              ? "bg-secondary text-secondary-foreground shadow-e1"
-              : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground",
-          )}
-        >
-          {option.icon}
-          <span className="hidden sm:inline">{option.label}</span>
-        </button>
-      ))}
-    </div>
+      <Icon className="size-5" aria-hidden />
+    </button>
   );
 }
