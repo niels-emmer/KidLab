@@ -125,10 +125,10 @@ function resolveLessonMake(lesson: Lesson): LessonMake {
   const flow = LESSON_FLOW[lesson.slug];
   const declared =
     lesson.makeTemplateId !== undefined ? lesson.makeTemplateId : flow?.makeTemplateId ?? null;
-  const alternativeIds =
-    lesson.alternativeTemplateIds && lesson.alternativeTemplateIds.length > 0
-      ? lesson.alternativeTemplateIds
-      : flow?.alternativeTemplateIds ?? [];
+  // The API always returns an array, so an empty one is a real value: a parent who
+  // clears the column must not get the seeded "Another way" buttons back. Only an
+  // absent field (an older server) falls back to the web copy.
+  const alternativeIds = lesson.alternativeTemplateIds ?? flow?.alternativeTemplateIds ?? [];
   const liveAlternatives = alternativeIds
     .map((id) => getTemplate(id))
     .filter((template): template is StarterTemplate => Boolean(template));
