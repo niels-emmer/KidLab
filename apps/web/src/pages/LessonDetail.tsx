@@ -107,12 +107,6 @@ interface LessonMake {
   primary: MakeTarget;
   /** Live "another way" templates, in declared order. */
   alternatives: StarterTemplate[];
-  /**
-   * True when the declared primary is a Phase-4 sandbox that has not shipped, so a
-   * live alternative is standing in for it. The lesson still has exactly one Make
-   * button; this only changes which project it opens.
-   */
-  substitute: boolean;
 }
 
 /**
@@ -134,26 +128,27 @@ function resolveLessonMake(lesson: Lesson): LessonMake {
     .filter((template): template is StarterTemplate => Boolean(template));
 
   if (declared === MAKE_FROM_STARTER) {
-    return { primary: { state: "starter" }, alternatives: liveAlternatives, substitute: false };
+    return { primary: { state: "starter" }, alternatives: liveAlternatives };
   }
-  if (!declared) return { primary: { state: "none" }, alternatives: liveAlternatives, substitute: false };
+  if (!declared) return { primary: { state: "none" }, alternatives: liveAlternatives };
 
   const template = getTemplate(declared);
   if (template) {
     return {
       primary: { state: "template", template },
       alternatives: liveAlternatives.filter((option) => option.id !== template.id),
-      substitute: false,
     };
   }
   if (isPendingTemplate(declared)) {
     const [first, ...rest] = liveAlternatives;
     if (first) {
-      return { primary: { state: "template", template: first }, alternatives: rest, substitute: true };
+      // The declared sandbox has not shipped yet: the live alternative stands in,
+      // so the lesson still has exactly one Make button and no dead end.
+      return { primary: { state: "template", template: first }, alternatives: rest };
     }
-    return { primary: { state: "pending", templateId: declared }, alternatives: [], substitute: false };
+    return { primary: { state: "pending", templateId: declared }, alternatives: [] };
   }
-  return { primary: { state: "none" }, alternatives: liveAlternatives, substitute: false };
+  return { primary: { state: "none" }, alternatives: liveAlternatives };
 }
 
 function StepCard({

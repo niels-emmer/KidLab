@@ -9,7 +9,7 @@ import {
   DEFAULT_DAILY_AI_LIMIT,
   LESSON_SEEDS,
 } from '../data/curriculum';
-import { LESSON_MAKE, MAKE_FROM_STARTER } from '../data/flow';
+import { CHALLENGE_KINDS, LESSON_MAKE, MAKE_FROM_STARTER } from '../data/flow';
 import { validateLessonChallengeLinks } from '../lib/contentLinks';
 
 const SEED_SENTINEL = 'seeded_v1';
@@ -333,6 +333,32 @@ function backfillProjectProvenance(db: DB): void {
 }
 
 /**
+ * The challenge-kind mirror behind Play → Make. `CHALLENGE_SEEDS` is authoritative;
+ * `CHALLENGE_KINDS` is the hand-copied table the web gate compares against, so a
+ * mismatch must stop the boot instead of shipping a challenge that routes to the
+ * wrong Make (or none).
+ */
+function validateChallengeKinds(): string[] {
+  const problems: string[] = [];
+  const seeded = new Set<string>();
+  for (const challenge of CHALLENGE_SEEDS) {
+    seeded.add(challenge.slug);
+    const mirrored = CHALLENGE_KINDS[challenge.slug];
+    if (!mirrored) {
+      problems.push(`challenge '${challenge.slug}' is missing from challenge-kinds.json`);
+    } else if (mirrored !== (challenge.kind ?? 'code')) {
+      problems.push(
+        `challenge '${challenge.slug}' is '${challenge.kind ?? 'code'}' but the mirror says '${mirrored}'`,
+      );
+    }
+  }
+  for (const slug of Object.keys(CHALLENGE_KINDS)) {
+    if (!seeded.has(slug)) problems.push(`challenge-kinds.json lists unknown challenge '${slug}'`);
+  }
+  return problems;
+}
+
+/**
  * Boot seed, in generations:
  *   v1 — profiles, the original six modules, PIN, defaults.
  *   v2 — the Stage 1 logic curriculum and its puzzles.
@@ -366,6 +392,11 @@ export function seedIfNeeded(db: DB = getDb()): void {
   const makeProblems = validateLessonMake();
   if (makeProblems.length > 0) {
     throw new Error(`Lesson Make routes are invalid:\n  ${makeProblems.join('\n  ')}`);
+  }
+
+  const kindProblems = validateChallengeKinds();
+  if (kindProblems.length > 0) {
+    throw new Error(`Challenge kind mirror is invalid:\n  ${kindProblems.join('\n  ')}`);
   }
 
   if (!hasSentinel(db, SEED_SENTINEL)) {

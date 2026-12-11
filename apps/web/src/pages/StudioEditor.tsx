@@ -124,6 +124,9 @@ export function StudioEditorPage() {
         const kind = data.sourceKind;
         const originSlug = data.sourceSlug;
         setOrigin({ kind, slug: originSlug, title: null });
+        // `listLessons` returns full bodies (there is no summary endpoint); one
+        // request per opened project is acceptable, and the link renders as plain
+        // text until it resolves anyway.
         const lookup = kind === "challenge" ? api.listChallenges() : api.listLessons();
         void lookup
           .then((rows) => {

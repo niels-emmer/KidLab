@@ -13,6 +13,7 @@
  * `makeTemplateId` is either a gallery template id or the sentinel `starter`
  * (meaning "the lesson's own starter files are the Make").
  */
+import challengeKinds from './challenge-kinds.json';
 import lessonMake from './lesson-make.json';
 
 export const MAKE_FROM_STARTER = 'starter';
@@ -23,6 +24,15 @@ export interface LessonMakeSeed {
 }
 
 export const LESSON_MAKE: Record<string, LessonMakeSeed> = lessonMake;
+
+/**
+ * Mirror of `CHALLENGE_KINDS` in `apps/web/src/lib/flow.ts`: every seeded
+ * challenge and the kind its Play → Make route is derived from. Phase 5 reads the
+ * web copy, so the two are gated twice — the seed refuses to boot when this mirror
+ * disagrees with `CHALLENGE_SEEDS`, and `check:flow` fails when the web copy
+ * disagrees with this file.
+ */
+export const CHALLENGE_KINDS: Record<string, string> = challengeKinds;
 
 /**
  * Challenge → Make is resolved from `challenges.kind` in code (see

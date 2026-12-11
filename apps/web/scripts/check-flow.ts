@@ -93,6 +93,13 @@ function readApiMirror(): Record<string, MirrorEntry> {
   return JSON.parse(fs.readFileSync(path, "utf8")) as Record<string, MirrorEntry>;
 }
 
+function readApiChallengeKinds(): Record<string, string> {
+  const path = fileURLToPath(
+    new URL("../../../apps/api/src/data/challenge-kinds.json", import.meta.url),
+  );
+  return JSON.parse(fs.readFileSync(path, "utf8")) as Record<string, string>;
+}
+
 function main(): void {
   const failures: string[] = [];
 
@@ -251,16 +258,44 @@ function main(): void {
     for (const problem of mirrorDrift) console.log(`     - ${problem}`);
   }
 
+  // 9. The API seed mirror of challenge kinds must agree with this table. The seed
+  // asserts the same file against CHALLENGE_SEEDS at boot, so a drift here, there
+  // or in the curriculum fails somewhere that matters.
+  let kindMirror: Record<string, string> = {};
+  try {
+    kindMirror = readApiChallengeKinds();
+  } catch (error) {
+    failures.push(`could not read the challenge-kind mirror: ${String(error)}`);
+  }
+  const kindDrift: string[] = [];
+  for (const slug of Object.keys(CHALLENGE_KINDS)) {
+    if (!(slug in kindMirror)) kindDrift.push(`${slug} missing from challenge-kinds.json`);
+    else if (kindMirror[slug] !== CHALLENGE_KINDS[slug]) {
+      kindDrift.push(`${slug} is '${CHALLENGE_KINDS[slug]}' here, '${kindMirror[slug]}' in the mirror`);
+    }
+  }
+  for (const slug of Object.keys(kindMirror)) {
+    if (!(slug in CHALLENGE_KINDS)) kindDrift.push(`${slug} in challenge-kinds.json but not here`);
+  }
+  if (kindDrift.length === 0) {
+    console.log(`OK   API challenge-kind mirror matches (${Object.keys(kindMirror).length})`);
+  } else {
+    failures.push(...kindDrift);
+    console.log("FAIL API challenge-kind mirror drift");
+    for (const problem of kindDrift) console.log(`     - ${problem}`);
+  }
+
   // Prove the checker rejects a bad row, so the gate cannot pass by accident.
+  // Each probe uses its own id so a message cannot satisfy two assertions at once.
   const probe = lessonProblems("probe", {
     challengeSlugs: ["not-a-real-challenge"],
-    makeTemplateId: "not-a-real-template",
-    alternativeTemplateIds: ["not-a-real-template"],
+    makeTemplateId: "not-a-real-primary",
+    alternativeTemplateIds: ["not-a-real-alternative"],
   });
   const probeCoversRoutes =
-    probe.some((p) => p.includes("unclassified mission")) &&
-    probe.some((p) => p.includes("primary Make")) &&
-    probe.some((p) => p.includes("alternative"));
+    probe.includes("lesson 'probe' names unclassified mission 'not-a-real-challenge'") &&
+    probe.includes("lesson 'probe' primary Make 'not-a-real-primary' is not a template") &&
+    probe.includes("lesson 'probe' alternative 'not-a-real-alternative' is not a template");
   if (probeCoversRoutes) {
     console.log("OK   self-test: bad lesson rows are rejected");
   } else {
