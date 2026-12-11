@@ -39,6 +39,12 @@ const TEMPLATES = [
     description: 'Six big pads. Tap one and hear a silly noise.',
     tier: 'explorer',
   },
+  {
+    id: 'tap-pet',
+    title: 'Tap Pet',
+    description: 'Tap your pet to make it happy. Ignore it and it gets sleepy.',
+    tier: 'explorer',
+  },
 ];
 
 export async function configRoutes(app: FastifyInstance): Promise<void> {

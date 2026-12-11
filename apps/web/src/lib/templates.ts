@@ -693,6 +693,103 @@ console.log("Sound machine ready with " + pads.length + " pads.");`;
 
 const sillySoundMachine = sillySoundMachineFiles(SILLY_SOUND_DEFAULTS);
 
+const TAP_PET_DEFAULTS = {
+  pet: "🐱",
+  reaction: "hearts",
+  squeak: true,
+  sleepy: true,
+};
+
+function tapPetFiles(values: Record<string, string | number | boolean>): ProjectFiles {
+  const pet = String(values.pet ?? "🐱");
+  const reaction = String(values.reaction ?? "hearts");
+  const squeak = Boolean(values.squeak ?? true);
+  const sleepy = Boolean(values.sleepy ?? true);
+
+  const html = `<main class="pet-stage">
+  <h1>Tap Pet</h1>
+  <button id="pet" class="pet" type="button" aria-label="Tap your pet">${pet}</button>
+  <p id="mood" class="mood" aria-live="polite">Happy to see you!</p>
+  <p class="count">Taps: <span id="count">0</span></p>
+</main>`;
+
+  const css = `* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; background: linear-gradient(#fef3c7, #fce7f3); color: #7c2d12; }
+.pet-stage { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; }
+h1 { margin: 0; font-size: clamp(20px, 4vw, 30px); }
+.pet { font-size: clamp(96px, 26vw, 180px); line-height: 1; background: none; border: 0; cursor: pointer; transition: transform 140ms ease; filter: drop-shadow(0 10px 18px rgba(0,0,0,0.15)); }
+.pet.pop { transform: scale(1.12, 0.9); }
+.pet.sleepy { filter: grayscale(0.6) drop-shadow(0 6px 10px rgba(0,0,0,0.1)); transform: translateY(8px); }
+.mood { font-size: 20px; font-weight: 800; margin: 0; }
+.count { margin: 0; font-weight: 700; color: #9a3412; }
+.float { position: fixed; transform: translate(-50%, -50%); font-size: 28px; pointer-events: none; animation: rise 900ms ease-out forwards; }
+@keyframes rise { from { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -90px; } }
+@media (prefers-reduced-motion: reduce) { .pet { transition: none; } .pet.pop { transform: none; filter: brightness(1.3) drop-shadow(0 10px 18px rgba(0,0,0,0.15)); } .float { display: none; } }`;
+
+  const js = `var K = window.KIDLAB || {};
+var petEl = document.getElementById("pet");
+var moodEl = document.getElementById("mood");
+var countEl = document.getElementById("count");
+var reaction = ${JSON.stringify(reaction)};
+var squeak = ${squeak ? "true" : "false"};
+var sleepy = ${sleepy ? "true" : "false"};
+var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+var GLYPH = { hearts: "💖", stars: "⭐", bubbles: "🫧", confetti: "🎉" };
+var mood = 2;
+var taps = 0;
+var lastTap = Date.now();
+function render() {
+  if (mood <= 0) {
+    petEl.classList.add("sleepy");
+    moodEl.textContent = "Zzz… tap me!";
+  } else {
+    petEl.classList.remove("sleepy");
+    moodEl.textContent = mood >= 4 ? "So happy!" : "Happy to see you!";
+  }
+  countEl.textContent = String(taps);
+}
+function spawn(kind) {
+  var glyph = GLYPH[kind] || GLYPH.hearts;
+  var rect = petEl.getBoundingClientRect();
+  for (var i = 0; i < 3; i = i + 1) {
+    (function (index) {
+      var el = document.createElement("span");
+      el.className = "float";
+      el.textContent = glyph;
+      el.style.left = (rect.left + rect.width / 2 + (index - 1) * 26) + "px";
+      el.style.top = (rect.top + rect.height / 2) + "px";
+      document.body.appendChild(el);
+      el.addEventListener("animationend", function () { el.remove(); });
+    })(i);
+  }
+}
+function tap() {
+  lastTap = Date.now();
+  taps = taps + 1;
+  mood = Math.min(5, mood + 1);
+  if (K.soundOn && K.unlockAudio) K.unlockAudio();
+  if (squeak && K.tone) K.tone(720 + mood * 40, 120, "sine");
+  if (!reduce) {
+    petEl.classList.add("pop");
+    setTimeout(function () { petEl.classList.remove("pop"); }, 220);
+    spawn(reaction);
+  }
+  render();
+}
+if (sleepy) {
+  setInterval(function () {
+    if (mood > 0 && Date.now() - lastTap > 10000) { mood = 0; render(); }
+  }, 500);
+}
+petEl.addEventListener("pointerdown", tap);
+render();
+console.log("Tap pet ready.");`;
+
+  return { html, css, js };
+}
+
+const tapPet = tapPetFiles(TAP_PET_DEFAULTS);
+
 // The gallery list. `apps/web/scripts/check-templates.ts` gates its invariants
 // in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
 // and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
@@ -855,6 +952,60 @@ export const TEMPLATES: StarterTemplate[] = [
       generate: sillySoundMachineFiles,
     },
   },
+  {
+    id: "tap-pet",
+    title: "Tap Pet",
+    description: "Tap your pet to make it happy. Ignore it and it gets sleepy.",
+    tier: "explorer",
+    emoji: "🐱",
+    files: tapPet,
+    knobs: {
+      specs: [
+        {
+          kind: "choice",
+          id: "pet",
+          label: "Your pet",
+          hint: "Who is happy to see you?",
+          options: [
+            { value: "🐱", label: "Cat" },
+            { value: "🐶", label: "Dog" },
+            { value: "🦄", label: "Unicorn" },
+            { value: "🐢", label: "Turtle" },
+            { value: "🦖", label: "Dino" },
+          ],
+          default: "🐱",
+        },
+        {
+          kind: "choice",
+          id: "reaction",
+          label: "Reaction",
+          hint: "What floats up when you tap?",
+          options: [
+            { value: "hearts", label: "Hearts" },
+            { value: "stars", label: "Stars" },
+            { value: "bubbles", label: "Bubbles" },
+            { value: "confetti", label: "Confetti" },
+          ],
+          default: "hearts",
+        },
+        {
+          kind: "toggle",
+          id: "squeak",
+          label: "Squeak",
+          hint: "Make a little sound when tapped.",
+          default: true,
+        },
+        {
+          kind: "toggle",
+          id: "sleepy",
+          label: "Gets sleepy",
+          hint: "Droop if you leave it alone.",
+          default: true,
+        },
+      ],
+      generate: tapPetFiles,
+    },
+  },
 ];
 
 /**
@@ -884,6 +1035,7 @@ export const PROJECT_KINDS: Record<string, string> = {
   "ai-prompt-tester": "Prompt tester",
   "mini-chatbot": "Chatbot",
   "silly-sound-machine": "Sound machine",
+  "tap-pet": "Tap pet",
 };
 
 /** Human label for a project's template id — never show `lesson:*` to a child. */
