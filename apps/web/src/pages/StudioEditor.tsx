@@ -76,6 +76,8 @@ export function StudioEditorPage() {
     kind: "lesson" | "challenge";
     slug: string;
     title: string | null;
+    /** The suggested next step once this project's mission/lesson is done. */
+    next?: { label: string; to: string };
   } | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -129,9 +131,27 @@ export function StudioEditorPage() {
         // text until it resolves anyway.
         const lookup = kind === "challenge" ? api.listChallenges() : api.listLessons();
         void lookup
-          .then((rows) => {
+          .then(async (rows) => {
             const match = rows.find((row) => row.slug === originSlug);
-            setOrigin({ kind, slug: originSlug, title: match ? match.title : null });
+            if (!match) {
+              setOrigin({ kind, slug: originSlug, title: null });
+              return;
+            }
+            // "What's next": a lesson project points at the lesson's primary mission.
+            let next: { label: string; to: string } | undefined;
+            if (kind === "lesson") {
+              const lesson = match as { challengeSlugs?: string[] };
+              const missionSlug = lesson.challengeSlugs?.[0];
+              if (missionSlug) {
+                const missions = await api.listChallenges().catch(() => []);
+                const mission = missions.find((row) => row.slug === missionSlug);
+                next = {
+                  label: mission ? `Play “${mission.title}”` : "Play the mission",
+                  to: `/challenges/${missionSlug}`,
+                };
+              }
+            }
+            setOrigin({ kind, slug: originSlug, title: match.title, next });
           })
           .catch(() => setOrigin({ kind, slug: originSlug, title: null }));
       } else {
@@ -439,6 +459,17 @@ export function StudioEditorPage() {
               From {origin.kind}: {origin.slug}
             </p>
           )
+        ) : null}
+        {origin?.next ? (
+          <p className="mt-1 pl-14 text-sm text-muted-foreground">
+            <span className="font-bold">What&apos;s next:</span>{" "}
+            <Link
+              to={origin.next.to}
+              className="focus-ring inline-flex min-h-9 items-center font-bold text-primary hover:underline"
+            >
+              {origin.next.label}
+            </Link>
+          </p>
         ) : null}
       </header>
 

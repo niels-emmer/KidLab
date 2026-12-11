@@ -34,6 +34,12 @@ import { BuilderPuzzle } from "@/components/BuilderPuzzle";
 import { SequencePuzzle } from "@/components/SequencePuzzle";
 import { HtmlBoxPuzzle } from "@/components/HtmlBoxPuzzle";
 import { Mascot } from "@/components/Art";
+import { getTemplate, type StarterTemplate } from "@/lib/templates";
+import {
+  CHALLENGE_MAKE_CTA,
+  MAKE_FROM_STARTER,
+  challengeMakeRoute,
+} from "@/lib/flow";
 import { ReadAloud } from "@/components/ReadAloud";
 import { Breadcrumb } from "@/components/AppShell";
 import { ErrorState, LoadingState } from "@/components/States";
@@ -69,6 +75,7 @@ export function ChallengeDetailPage() {
   /** Bumped to ask an embedded puzzle component to run its own check. */
   const [checkSignal, setCheckSignal] = React.useState(0);
   const [creatingProject, setCreatingProject] = React.useState(false);
+  const [creatingMake, setCreatingMake] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -198,6 +205,42 @@ export function ChallengeDetailPage() {
     }
   }
 
+  /**
+   * Play → Make for a puzzle kind: open the sandbox that speaks this mission's
+   * vocabulary (turtle, sequence, rule, page), with the mission as provenance.
+   */
+  async function makeYourOwn(template: StarterTemplate) {
+    if (!challenge) return;
+    if (!profile) {
+      toast({
+        title: "Pick a profile first",
+        description: "Choose who is learning, then come back to make something.",
+        variant: "warning",
+      });
+      navigate("/");
+      return;
+    }
+    setCreatingMake(true);
+    try {
+      const project = await api.createProject({
+        profileId: profile.id,
+        title: template.title,
+        template: template.id,
+        files: template.files,
+        sourceKind: "challenge",
+        sourceSlug: challenge.slug,
+      });
+      navigate(`/studio/${project.id}`);
+    } catch (err) {
+      toast({
+        title: "Couldn't open the sandbox",
+        description: err instanceof Error ? err.message : "Please try again.",
+        variant: "error",
+      });
+      setCreatingMake(false);
+    }
+  }
+
   if (loading) return <LoadingState label="Loading challenge…" />;
   if (error)
     return (
@@ -209,6 +252,11 @@ export function ChallengeDetailPage() {
 
   const hints = challenge.hints ?? [];
   const canReveal = revealed < hints.length;
+  const makeRoute = challengeMakeRoute(challenge.slug, challenge.kind);
+  const makeTemplate =
+    makeRoute && makeRoute !== MAKE_FROM_STARTER ? getTemplate(makeRoute) : undefined;
+  const makeCta = CHALLENGE_MAKE_CTA[challenge.kind];
+
   const isPuzzle =
     challenge.kind === "ruleworld" ||
     challenge.kind === "choice" ||
@@ -297,11 +345,12 @@ export function ChallengeDetailPage() {
                 {creatingProject ? <Loader2 className="size-5 animate-spin" /> : <Wand2 className="size-5" />}
                 Keep building
               </Button>
-            ) : (
-              <Button asChild>
-                <Link to="/studio">Open Studio</Link>
+            ) : makeTemplate ? (
+              <Button onClick={() => void makeYourOwn(makeTemplate)} disabled={creatingMake}>
+                {creatingMake ? <Loader2 className="size-5 animate-spin" /> : <Wand2 className="size-5" />}
+                {makeCta}
               </Button>
-            )}
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -319,6 +368,29 @@ export function ChallengeDetailPage() {
               <Markdown>{stripLeadingHeading(challenge.instructionsMd)}</Markdown>
             </div>
           </div>
+
+          {makeTemplate ? (
+            <div className="rounded-3xl border-2 border-border bg-card p-4">
+              <p className="text-sm font-extrabold uppercase tracking-widest text-muted-foreground">
+                Then make your own
+              </p>
+              <p className="mt-1 text-[16px] font-bold">
+                <span aria-hidden className="mr-1">
+                  {makeTemplate.emoji}
+                </span>
+                {makeTemplate.title}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">{makeTemplate.description}</p>
+              <button
+                type="button"
+                onClick={() => void makeYourOwn(makeTemplate)}
+                disabled={creatingMake}
+                className="focus-ring mt-2 inline-flex min-h-11 items-center text-sm font-bold text-primary hover:underline disabled:opacity-60"
+              >
+                {makeCta} →
+              </button>
+            </div>
+          ) : null}
 
           {result ? (
             <div className="rounded-3xl border-[3px] border-border bg-card p-5">

@@ -1,12 +1,13 @@
 import * as React from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, BookOpen, CheckCircle2, Circle, Swords } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, Circle, Swords, Wand2 } from "lucide-react";
 import { api, type ChallengeSummary, type Lesson, type LessonTier } from "@/lib/api";
 import { PageHeading } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { SectionArt } from "@/components/Art";
 import { tierBadgeTone, tierName } from "@/pages/Learn";
+import { challengeMakeRoute, makeRouteLabel } from "@/lib/flow";
 import { cn } from "@/lib/utils";
 
 type Filter = "all" | Exclude<LessonTier, "both">;
@@ -182,9 +183,20 @@ export function ChallengesPage() {
                       {challenge.summary}
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-2 text-[15px] font-extrabold text-primary">
-                    {done ? "Play again" : "Start challenge"}
-                    <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+                  <span className="inline-flex items-center justify-between gap-2 text-[15px] font-extrabold text-primary">
+                    <span className="inline-flex items-center gap-2">
+                      {done ? "Play again" : "Start challenge"}
+                      <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+                    </span>
+                    {(() => {
+                      const route = challengeMakeRoute(challenge.slug, challenge.kind ?? "code");
+                      return route ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground">
+                          <Wand2 className="size-3.5" />
+                          {makeRouteLabel(route)}
+                        </span>
+                      ) : null;
+                    })()}
                   </span>
                 </Link>
               </li>

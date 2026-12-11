@@ -1,7 +1,7 @@
 import * as React from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Clock, FolderOpen, Loader2, MoreHorizontal, Plus, Trash2 } from "lucide-react";
-import { api, type ProjectSummary } from "@/lib/api";
+import { api, type Lesson, type ProjectSummary } from "@/lib/api";
 import { useProfile } from "@/contexts/ProfileProvider";
 import { useToast } from "@/components/ui/toast";
 import { PageHeading } from "@/components/AppShell";
@@ -18,8 +18,47 @@ import {
 } from "@/components/ui/dialog";
 import { ErrorState, LoadingState } from "@/components/States";
 import { ArtIcon, Mascot, SectionArt } from "@/components/Art";
-import { TEMPLATES, templateLabel, tierBadge, type StarterTemplate } from "@/lib/templates";
+import { TEMPLATES, getTemplate, templateLabel, tierBadge, type StarterTemplate } from "@/lib/templates";
+import { MAKE_FROM_STARTER } from "@/lib/flow";
 import { formatRelative } from "@/lib/utils";
+
+function TemplateCard({
+  template,
+  creating,
+  onCreate,
+}: {
+  template: StarterTemplate;
+  creating: boolean;
+  onCreate: (template: StarterTemplate) => void;
+}) {
+  return (
+    <div className="flex h-full flex-col gap-3 rounded-3xl border-[3px] border-border bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))] transition-all hover:-translate-y-0.5 hover:border-accent-coral/30 hover:shadow-e2">
+      <div className="flex items-start justify-between gap-2">
+        <span className="flex size-14 items-center justify-center rounded-2xl bg-secondary text-3xl">
+          {template.emoji}
+        </span>
+        <Badge
+          variant={template.tier === "explorer" ? "mint" : template.tier === "builder" ? "grape" : "sky"}
+        >
+          {tierBadge(template.tier)}
+        </Badge>
+      </div>
+      <div className="min-w-0 flex-1">
+        <h3 className="text-xl font-extrabold leading-tight tracking-tight">{template.title}</h3>
+        <p className="mt-1 text-[15px] leading-snug text-muted-foreground">{template.description}</p>
+        {template.needsKeyboard ? (
+          <span className="mt-2 inline-flex items-center gap-1 rounded-full border-2 border-warning-fill/50 bg-accent-sunshine-soft px-2.5 py-0.5 text-xs font-extrabold text-warning">
+            Needs a keyboard
+          </span>
+        ) : null}
+      </div>
+      <Button onClick={() => onCreate(template)} disabled={creating} className="w-full">
+        {creating ? <Loader2 className="size-5 animate-spin" /> : <Plus className="size-5" />}
+        Create
+      </Button>
+    </div>
+  );
+}
 
 export function StudioPage() {
   const { profile } = useProfile();
@@ -31,6 +70,13 @@ export function StudioPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [creatingId, setCreatingId] = React.useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<ProjectSummary | null>(null);
+  const [searchParams] = useSearchParams();
+  const lessonSlug = searchParams.get("lesson") ?? "";
+  /** When arriving from a lesson, the starters its Make contract recommends. */
+  const [recommended, setRecommended] = React.useState<{
+    lesson: Lesson;
+    templates: StarterTemplate[];
+  } | null>(null);
   const [deleting, setDeleting] = React.useState(false);
 
   const load = React.useCallback(async () => {
@@ -54,6 +100,40 @@ export function StudioPage() {
   React.useEffect(() => {
     void load();
   }, [load]);
+
+  React.useEffect(() => {
+    if (!lessonSlug) {
+      setRecommended(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .getLesson(lessonSlug)
+      .then((lesson) => {
+        if (cancelled) return;
+        const ids = [
+          ...(lesson.makeTemplateId && lesson.makeTemplateId !== MAKE_FROM_STARTER
+            ? [lesson.makeTemplateId]
+            : []),
+          ...(lesson.alternativeTemplateIds ?? []),
+        ];
+        const seen = new Set<string>();
+        const templates: StarterTemplate[] = [];
+        for (const id of ids) {
+          if (seen.has(id)) continue;
+          seen.add(id);
+          const template = getTemplate(id);
+          if (template) templates.push(template);
+        }
+        setRecommended({ lesson, templates });
+      })
+      .catch(() => {
+        if (!cancelled) setRecommended(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [lessonSlug]);
 
   async function createFromTemplate(template: StarterTemplate) {
     if (!profile) return;
@@ -194,6 +274,33 @@ export function StudioPage() {
         )}
       </section>
 
+      {recommended && recommended.templates.length > 0 ? (
+        <section aria-label={`Recommended for ${recommended.lesson.title}`}>
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-2xl font-extrabold tracking-tight">
+              Recommended for {recommended.lesson.title}
+            </h2>
+            <Link
+              to={`/learn/${recommended.lesson.slug}`}
+              className="focus-ring inline-flex min-h-11 items-center text-sm font-bold text-primary hover:underline"
+            >
+              Back to the lesson
+            </Link>
+          </div>
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {recommended.templates.map((template) => (
+              <li key={template.id}>
+                <TemplateCard
+                  template={template}
+                  creating={creatingId === template.id}
+                  onCreate={(next) => void createFromTemplate(next)}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <section aria-label="Templates">
         <h2 className="mb-3 flex items-center gap-2 text-2xl font-extrabold tracking-tight">
           <ArtIcon name="rocket" className="size-8" />
@@ -207,47 +314,11 @@ export function StudioPage() {
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {orderedTemplates.map((template) => (
             <li key={template.id}>
-              <div className="flex h-full flex-col gap-3 rounded-3xl border-[3px] border-border bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))] transition-all hover:-translate-y-0.5 hover:border-accent-coral/30 hover:shadow-e2">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="flex size-14 items-center justify-center rounded-2xl bg-secondary text-3xl">
-                    {template.emoji}
-                  </span>
-                  <Badge
-                    variant={
-                      template.tier === "explorer"
-                        ? "mint"
-                        : template.tier === "builder"
-                          ? "grape"
-                          : "sky"
-                    }
-                  >
-                    {tierBadge(template.tier)}
-                  </Badge>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-xl font-extrabold leading-tight tracking-tight">{template.title}</h3>
-                  <p className="mt-1 text-[15px] leading-snug text-muted-foreground">
-                    {template.description}
-                  </p>
-                  {template.needsKeyboard ? (
-                    <span className="mt-2 inline-flex items-center gap-1 rounded-full border-2 border-warning-fill/50 bg-accent-sunshine-soft px-2.5 py-0.5 text-xs font-extrabold text-warning">
-                      Needs a keyboard
-                    </span>
-                  ) : null}
-                </div>
-                <Button
-                  onClick={() => void createFromTemplate(template)}
-                  disabled={creatingId !== null}
-                  className="w-full"
-                >
-                  {creatingId === template.id ? (
-                    <Loader2 className="size-5 animate-spin" />
-                  ) : (
-                    <Plus className="size-5" />
-                  )}
-                  Create
-                </Button>
-              </div>
+              <TemplateCard
+                template={template}
+                creating={creatingId === template.id}
+                onCreate={(next) => void createFromTemplate(next)}
+              />
             </li>
           ))}
         </ul>

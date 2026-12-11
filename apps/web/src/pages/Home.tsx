@@ -1,9 +1,16 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, Clock, Flame, Play, Sparkles, Swords, Trophy, Wand2 } from "lucide-react";
-import { api, type ProjectSummary, type Scoreboard } from "@/lib/api";
+import {
+  api,
+  type ChallengeSummary,
+  type Lesson,
+  type ProjectSummary,
+  type Scoreboard,
+} from "@/lib/api";
 import { useProfile } from "@/contexts/ProfileProvider";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/Progress";
 import { ArtIcon, useTierBackground } from "@/components/Art";
 import { ReadAloud } from "@/components/ReadAloud";
@@ -48,6 +55,12 @@ export function HomePage() {
   const { profile } = useProfile();
   const [recent, setRecent] = React.useState<ProjectSummary | null>(null);
   const [board, setBoard] = React.useState<Scoreboard | null>(null);
+  /** The lesson the learner is on, with the next step of its path. */
+  const [path, setPath] = React.useState<{
+    lesson: Lesson;
+    mission: ChallengeSummary | null;
+    isNew: boolean;
+  } | null>(null);
   const heroImage = useTierBackground(profile?.tier ?? "explorer");
 
   React.useEffect(() => {
@@ -61,6 +74,35 @@ export function HomePage() {
       .catch(() => {
         /* the home page still works without a trophy teaser */
       });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!profile) return;
+    Promise.all([
+      api.listLessons(),
+      api.getProgress(),
+      api.listChallenges().catch(() => [] as ChallengeSummary[]),
+    ])
+      .then(([lessons, progress, challenges]) => {
+        if (cancelled) return;
+        const ordered = [...lessons].sort((a, b) => a.order - b.order);
+        if (ordered.length === 0) return;
+        const opened = new Set(progress.lessons);
+        // The current lesson is the first one not opened yet; if every lesson is
+        // open, the last one is still the most useful next step.
+        const next = ordered.find((lesson) => !opened.has(lesson.slug)) ?? ordered[ordered.length - 1];
+        const missionSlug = next.challengeSlugs?.[0];
+        setPath({
+          lesson: next,
+          mission: challenges.find((challenge) => challenge.slug === missionSlug) ?? null,
+          isNew: !opened.has(next.slug),
+        });
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -140,6 +182,44 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {path ? (
+        <section aria-label="Continue your path">
+          <div className="flex flex-wrap items-center gap-4 rounded-3xl border-[3px] border-accent-sky/50 bg-accent-sky-soft p-5 shadow-[0_6px_0_hsl(var(--accent-sky)/.3)] sm:p-6">
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-card ring-2 ring-accent-sky/50">
+              <BookOpen className="size-7 text-[hsl(var(--accent-sky))]" aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1 basis-56">
+              <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#0B3A55] dark:text-accent-sky">
+                {path.isNew ? "Continue your path" : "Your path"}
+              </p>
+              <p className="block truncate text-xl font-extrabold leading-tight tracking-tight">
+                {path.lesson.title}
+              </p>
+              <p className="mt-1 text-sm font-semibold text-muted-foreground">
+                {path.lesson.challengeSlugs?.length
+                  ? `${path.lesson.challengeSlugs.length} mission${path.lesson.challengeSlugs.length === 1 ? "" : "s"} · then a Make project`
+                  : "A Make project is waiting in Studio"}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild>
+                <Link to={`/learn/${path.lesson.slug}`}>
+                  Lesson
+                  <ArrowRight className="size-4" />
+                </Link>
+              </Button>
+              {path.lesson.challengeSlugs?.[0] ? (
+                <Button asChild variant="outline">
+                  <Link to={`/challenges/${path.lesson.challengeSlugs[0]}`}>
+                    {path.mission ? `Play: ${path.mission.title}` : "Play the mission"}
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {board ? (
         <Link

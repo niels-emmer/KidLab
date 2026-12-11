@@ -229,7 +229,9 @@ function main(): void {
         `unshipped ids are ${actuallyPending.join(", ") || "(none)"}`,
     );
   } else {
-    console.log(`OK   pending sandboxes: ${declaredPending.join(", ")}`);
+    console.log(
+      `OK   pending sandboxes: ${declaredPending.join(", ") || "(none — every referenced template is live)"}`,
+    );
   }
 
   // 7. The API seed mirror must agree with this table.

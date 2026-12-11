@@ -744,7 +744,7 @@ Hi Alex!  [avatar]
 ### 8.7 `/studio` — goal: *start or resume a project*
 
 - Two sections: **Continue** (up to 3 recent projects, large cards) then **Start
-  something new** (16 templates).
+  something new** (20 templates).
 - Template card: emoji 48 px, title, one-line, tier chip, `Create` 48 px. The tier
   chip reads **Explorer / Builder / All ages** (`both` is not "Builder"). Templates
   with `needsKeyboard` carry a "Needs a keyboard" chip.

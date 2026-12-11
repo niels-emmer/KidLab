@@ -16,7 +16,7 @@ Architecture map:
 
 ```
 apps/api     Fastify 5 + Drizzle ORM + better-sqlite3. Routes, sandbox, mentor, agent.
-apps/web     React 19 + Vite 6 + Tailwind 3 + hand-rolled shadcn/ui primitives. Studio: 16 templates.
+apps/web     React 19 + Vite 6 + Tailwind 3 + hand-rolled shadcn/ui primitives. Studio: 20 templates.
 docker/      Dockerfile (3 stages), docker-compose.yml, .env.example.
 data/        Runtime only: ${DATA_DIR}/kidlab.sqlite + ${DATA_DIR}/media. Not in git.
 ```

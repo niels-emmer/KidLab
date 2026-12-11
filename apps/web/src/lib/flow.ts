@@ -1,7 +1,7 @@
 import type { ChallengeKind } from "@/lib/api";
 // Relative + explicit extension so the dependency-free `check:flow` script can
 // load this module under Node's type stripping (it has no path aliases).
-import { TEMPLATES } from "./templates.ts";
+import { TEMPLATES, templateLabel } from "./templates.ts";
 
 /**
  * The locked Learn ↔ Play ↔ Make contract (see docs/PLAN-LEARNING-FLOW.md).
@@ -191,16 +191,12 @@ export const CHALLENGE_KINDS: Record<string, ChallengeKind> = {
 };
 
 /**
- * Sandboxes that Phase 4 adds to the gallery. A lesson may point at one before it
- * ships; `check:flow` allows exactly these ids, prints them as pending, and fails
- * once one is live but still listed here.
+ * Sandboxes a lesson may point at before they ship. Empty since Phase 4 landed all
+ * four in the gallery; `check:flow` keeps the list honest — it must equal exactly
+ * the referenced ids that are not live, so a future sandbox has to be declared
+ * here (and pruned once it ships).
  */
-export const PENDING_GALLERY_TEMPLATES = [
-  "turtle-studio",
-  "step-sequencer",
-  "rule-playground",
-  "page-builder",
-] as const;
+export const PENDING_GALLERY_TEMPLATES: readonly string[] = [];
 
 export const EXPECTED_LESSON_COUNT = 19;
 export const EXPECTED_CHALLENGE_COUNT = 34;
@@ -221,6 +217,26 @@ export function isPendingTemplate(templateId: string): boolean {
 /** True when a Make route can be opened today. */
 export function isLiveMakeRoute(route: string): boolean {
   return route === MAKE_FROM_STARTER || isLiveTemplate(route);
+}
+
+/**
+ * Kid-facing call to action for a mission's Make, by kind. One label per kind so
+ * the same mission never gets two different invitations.
+ */
+export const CHALLENGE_MAKE_CTA: Record<ChallengeKind, string> = {
+  code: "Keep building",
+  turtle: "Make your own turtle",
+  builder: "Build your own rules",
+  ruleworld: "Build your own rules",
+  choice: "Build your own rules",
+  sequence: "Make your own sequence",
+  htmllab: "Build your own page",
+};
+
+/** Short label for a Make route: a gallery template, or the learner's own project. */
+export function makeRouteLabel(route: string): string {
+  if (route === MAKE_FROM_STARTER) return "Your own project";
+  return templateLabel(route);
 }
 
 /** The Make route for a challenge, or null when it is explicitly play-only. */
