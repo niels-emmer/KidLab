@@ -34,10 +34,12 @@ KidLab is account-based, not PIN-based:
   `SameSite=Lax`, `Path=/`, `Secure` when HTTPS is configured, and rolls for 30
   days by default. Only a SHA-256 hash of the token is stored. Logout ends one
   session; a password reset ends them all.
-- **Onboarding.** A fresh install creates the parent account in the first-run
-  wizard. Kids join through a single-use invite code (7-day expiry), optionally
-  emailed over SMTP; the parent can also create a passwordless profile and issue
-  a claim code.
+- **Onboarding.** A fresh install prints a one-time setup token to the server log
+  while no parent exists; the first-run wizard requires it before the parent
+  account is created. Only its salted hash is stored, it is never returned by the
+  API, and it is deleted once setup completes. Kids join through a single-use
+  invite code (7-day expiry), optionally emailed over SMTP; the parent can also
+  create a passwordless profile and issue a claim code.
 - **Password reset.** A one-hour, single-use token, requested at most 3 times per
   account per hour, with the same generic response whether or not the account
   exists.

@@ -7,8 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Zero-env install and one-command installers.** `docker/docker-compose.yml`
+  and `docker/docker-compose.homeserver.yml` now start with no `.env` file:
+  optional `env_file` entries (Compose 2.24+), `${KIDLAB_PORT:-3000}` /
+  `${KIDLAB_DATA:-./data}` for LAN, and `${PROXY_NETWORK:-proxy-net}` /
+  `${KIDLAB_VOLUME:-kidlab-data}` for the home-server shape. New `install.sh`
+  (macOS/Linux/WSL) and `install.ps1` (Windows) clone/pull `main`, start the
+  chosen mode, and print the LAN URL or NPM target. Both are idempotent and never
+  delete data.
+- **First-run setup token.** While no parent exists, the server prints
+  `KIDLAB FIRST-RUN SETUP TOKEN: …` once per boot. Only a salted `scrypt` hash is
+  stored; the token is never returned by the API or shown in the UI. `POST
+  /api/setup` now requires `{setupToken,parentPassword}` (`401 bad_setup_token`
+  on a miss, `409 already_setup` after), and the token is cleared when setup
+  completes. `SETUP_TOKEN` pins it for headless installers. The setup wizard asks
+  for the token before the parent account, then lands on Invites.
+
 ### Changed
 
+- **Install docs and env templates are optional.** README §4 now leads with the
+  one-command installs, proxy mode, the setup token, and an "advanced `.env`"
+  section. `docs/DEPLOY.md`, `AGENTS.md`, `.env.example` and `docker/.env.example`
+  describe infrastructure overrides only; runtime settings stay in Grown-ups →
+  Settings. Added INV-22 (setup token) and INV-23 (zero-env install) and a
+  security note explaining first-run takeover.
 - **Documentation audit fixes.** Root `SECURITY.md` now describes the account,
   session, invite and reset model instead of the removed PIN. Added
   `docs/DEPLOY.md` and `docker/docker-compose.homeserver.yml` for the real

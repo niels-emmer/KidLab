@@ -7,6 +7,7 @@ import { firstPasswordProblem, makeInviteCode, normalizeInviteCode, passwordOk, 
 import { createSession, setSessionCookie } from '../lib/session';
 import { badRequest, fail, toIso, zodMessage } from '../lib/http';
 import { getParentPinRecord, markSetupComplete, verifyParentPin } from '../lib/store';
+import { clearSetupToken, verifySetupToken } from '../lib/setupToken';
 import { migrateSchema, setupSchema } from '../lib/validate';
 import { INVITE_TTL_MS } from './invites';
 
@@ -17,6 +18,8 @@ function createParent(password: string): string {
   const id = 'acct_' + randomUUID();
   createAccount({ id, username: PARENT_USERNAME, password, role: 'parent' });
   markSetupComplete(getDb());
+  // The first-run token is one-time: drop it the moment a parent exists.
+  clearSetupToken(getDb());
   return id;
 }
 
@@ -35,6 +38,20 @@ export async function setupRoutes(app: FastifyInstance): Promise<void> {
     if (getParentPinRecord()) {
       return fail(reply, 409, 'needs_migration', 'This install must be upgraded with its old parent PIN');
     }
+
+    // The token gates an unauthenticated route on a fresh install. Check it
+    // before parsing the rest so a wrong/missing token is always a 401.
+    const body = (req.body ?? {}) as { setupToken?: unknown };
+    const suppliedToken = typeof body.setupToken === 'string' ? body.setupToken : '';
+    if (!verifySetupToken(suppliedToken)) {
+      return fail(
+        reply,
+        401,
+        'bad_setup_token',
+        'That setup token did not match. Find the latest one in the server log or the installer output.',
+      );
+    }
+
     const parsed = setupSchema.safeParse(req.body);
     if (!parsed.success) return badRequest(reply, zodMessage(parsed.error));
     if (!passwordOk(parsed.data.parentPassword, PARENT_CONTEXT)) {

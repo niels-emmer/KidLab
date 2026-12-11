@@ -1,13 +1,20 @@
 # KidLab — home-server / production compose.
 #
-# Unlike docker-compose.yml (local demo: publishes 3000:3000 and bind-mounts
+# Unlike docker-compose.yml (local demo: publishes a host port and bind-mounts
 # ./data), this file follows the real deployment shape:
-#   - no published host port; the reverse proxy reaches kidlab:3000 on proxy-net
-#   - a named volume kidlab-data for the SQLite database and media
-#   - docker/.env.production for operator settings
+#   - no published host port; the reverse proxy reaches kidlab:3000 on the
+#     external proxy network
+#   - a named volume for the SQLite database and media
 #
-# Usage:
-#   cp docker/.env.example docker/.env.production   # then edit APP_URL/TRUST_PROXY
+# No .env is required. The installer writes one with TRUST_PROXY=1 so the app
+# sees the real client address behind the proxy. Both env_file entries are
+# optional; a repo-root .env wins over docker/.env. Compose 2.24+ is needed for
+# `required: false`.
+#
+#   PROXY_NETWORK   external network shared with the proxy (default proxy-net)
+#   KIDLAB_VOLUME   named data volume (default kidlab-data)
+#
+# Usage from the repository root:
 #   docker compose -f docker/docker-compose.homeserver.yml up -d --build
 #
 # See docs/DEPLOY.md for the Nginx Proxy Manager target, backup and release flow.
@@ -20,7 +27,10 @@ services:
     image: kidlab:local
     container_name: kidlab
     env_file:
-      - .env.production
+      - path: .env
+        required: false
+      - path: ../.env
+        required: false
     environment:
       PORT: "3000"
       DATA_DIR: /data
@@ -46,8 +56,9 @@ services:
 
 volumes:
   kidlab-data:
-    name: kidlab-data
+    name: ${KIDLAB_VOLUME:-kidlab-data}
 
 networks:
   proxy-net:
     external: true
+    name: ${PROXY_NETWORK:-proxy-net}

@@ -332,3 +332,49 @@ column as the place to check first.
   `apps/api/src/lib/validate.ts` (`htmlLabNodeSchema`, `.strict()`),
   `apps/api/src/routes/challenges.ts`, `apps/web/src/components/HtmlBoxPuzzle.tsx`,
   `apps/web/src/components/SandboxPreview.tsx`.
+
+### INV-22 — First-run setup requires a one-time token
+
+- **Rule.** While `needsSetup` is true (no parent account and no legacy PIN), the
+  server mints a setup token: 16 symbols in four groups of four from an
+  unambiguous alphabet (no `I`, `O`, `0`, `1`), about 80 bits of entropy. Only a
+  salted `scrypt` hash is stored (`settings.setup_token`). The plaintext is
+  printed **once per boot** to the server log as
+  `KIDLAB FIRST-RUN SETUP TOKEN: <token>` and is never returned by any API route
+  or rendered by the client. `POST /api/setup` requires `{ setupToken }`; a
+  missing or wrong value is `401 {"error":{"code":"bad_setup_token"}}`, and the
+  route is rate-limited. `SETUP_TOKEN` pins the value for headless installers and
+  is printed while setup is pending. The token is cleared when setup or legacy
+  migration creates the parent; after that the route stays `409 already_setup`
+  and no token is printed. Because only a hash is kept, a restart before setup
+  rotates the token (the newest log line is the valid one).
+- **Why.** A fresh install has no parent, so setup is unavoidably
+  unauthenticated. Without a shared secret, any device that reaches the port
+  first can claim the family install. The token proves server access; a hash at
+  rest means a database copy does not reveal it, and one-time use means it cannot
+  be replayed after setup.
+- **Where.** `apps/api/src/lib/setupToken.ts`, `apps/api/src/routes/setup.ts`,
+  `apps/api/src/index.ts` (`initSetupToken`), `apps/web/src/components/SetupWizard.tsx`,
+  `docs/SECURITY.md` (T10).
+
+### INV-23 — Installation is zero-env; compose knobs are infrastructure only
+
+- **Rule.** `docker/docker-compose.yml` and `docker/docker-compose.homeserver.yml`
+  must start with **no `.env` file present**. Both `env_file` entries are optional
+  (`required: false`, Compose 2.24+). The LAN file publishes
+  `${KIDLAB_PORT:-3000}`, bind-mounts `${KIDLAB_DATA:-./data}`, and keeps the
+  image defaults `PORT=3000`, `DATA_DIR=/data`, `NODE_ENV=production`. The
+  home-server file publishes **no host port**, joins the external
+  `${PROXY_NETWORK:-proxy-net}` network, and mounts `${KIDLAB_VOLUME:-kidlab-data}`.
+  An optional `.env` carries infrastructure overrides only; LLM, SMTP, `APP_URL`,
+  session, sandbox and rate-limit values belong in Grown-ups → Settings (INV-19).
+  The installers must be idempotent and must never delete a data directory or
+  volume.
+- **Why.** "Install" used to require copying an env file and hand-chowning a
+  directory; a missing file or an empty bind mount looked like data loss. Optional
+  files plus explicit interpolation defaults make a one-command install safe, and
+  keeping app tuning in the UI means the same image works on a laptop and a home
+  server without a config drift.
+- **Where.** `docker/docker-compose.yml`, `docker/docker-compose.homeserver.yml`,
+  `.env.example`, `docker/.env.example`, `install.sh`, `install.ps1`,
+  `README.md` §4, `docs/DEPLOY.md`.

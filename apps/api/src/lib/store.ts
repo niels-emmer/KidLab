@@ -16,6 +16,10 @@ export function setSetting(db: DB, key: string, value: unknown): void {
     .run();
 }
 
+export function removeSetting(db: DB, key: string): void {
+  db.delete(schema.settings).where(eq(schema.settings.key, key)).run();
+}
+
 /** First-run sentinel: present once a parent has completed setup (or a demo seed ran). */
 export const SETUP_COMPLETE_KEY = 'setup_complete';
 

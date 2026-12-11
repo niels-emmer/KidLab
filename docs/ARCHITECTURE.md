@@ -280,18 +280,20 @@ Three stages in `docker/Dockerfile`, all `node:22-bookworm-slim`:
 
 Two Compose files, deliberately different:
 
-- `docker/docker-compose.yml` is **local/demo**: it bind-mounts `./data:/data`,
-  publishes `3000:3000`, and sets `NODE_ENV=production` (CORS off),
-  `restart: unless-stopped`, and the healthcheck.
+- `docker/docker-compose.yml` is **local/LAN**: it bind-mounts
+  `${KIDLAB_DATA:-./data}:/data`, publishes `${KIDLAB_PORT:-3000}:3000`, and sets
+  `NODE_ENV=production` (CORS off), `restart: unless-stopped`, and the
+  healthcheck. No `.env` is required.
 - `docker/docker-compose.homeserver.yml` is **production**: container `kidlab`,
-  no `ports:` at all, the external `proxy-net` network, a named volume
-  `kidlab-data:/data`, `docker/.env.production`, and the same restart policy and
-  healthcheck. The reverse proxy targets `http://kidlab:3000`.
+  no `ports:` at all, the external `${PROXY_NETWORK:-proxy-net}` network, a named
+  volume `${KIDLAB_VOLUME:-kidlab-data}:/data`, optional `.env`, and the same
+  restart policy and healthcheck. The reverse proxy targets `http://kidlab:3000`.
 
 Running the local file on the home server would publish a colliding host port and
 mount an empty bind directory instead of the data volume — the app would boot to
 the setup wizard and look like data loss. [docs/DEPLOY.md](DEPLOY.md) has the
-topology, NPM target, backup and release runbook.
+topology, NPM target, backup and release runbook. While no parent exists the
+server prints a first-run setup token (INV-22).
 
 Volume layout (a bind mount locally, the `kidlab-data` named volume in production):
 

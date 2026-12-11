@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useSearchParams } from "react-router-dom";
 import { PageHeading } from "@/components/AppShell";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FamilyStatsCard } from "@/components/FamilyStatsCard";
@@ -16,7 +17,10 @@ import { errorMessage } from "@/lib/utils";
  * in App.tsx and `requireParentSession` on the API), not by a PIN screen.
  */
 export function ParentPage() {
-  const [tab, setTab] = React.useState("profiles");
+  // The setup wizard lands here with ?tab=invites so "then add your kids" is
+  // the next visible step.
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = React.useState(searchParams.get("tab") ?? "profiles");
   const [stats, setStats] = React.useState<FamilyStats | null>(null);
   const [statsLoading, setStatsLoading] = React.useState(true);
   const [statsError, setStatsError] = React.useState<string | null>(null);

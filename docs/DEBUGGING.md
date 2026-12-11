@@ -295,7 +295,8 @@ sqlite3 "${DATA_DIR:-./data}/kidlab.sqlite" \
 2. If the password is truly lost, there is no recovery — that is the point of
    hashing. On a real install, stop KidLab, back up
    `${DATA_DIR:-./data}/kidlab.sqlite`, move it aside, and restart. A fresh database
-   shows the setup wizard; existing learners' work is in the backup, not the new DB.
+   shows the setup wizard and prints a new `KIDLAB FIRST-RUN SETUP TOKEN` in the
+   log; existing learners' work is in the backup, not the new DB.
 3. On a dev/demo database, the seeded demo logins are `parent` / `demo1234`.
 
 If you still know the current parent password, don't reset: log in and use
@@ -506,3 +507,19 @@ docker exec kidlab node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>r.
 **Fix.** Attach the service to `proxy-net` in the compose file (it is already in
 `docker-compose.homeserver.yml`) and point Nginx Proxy Manager at `kidlab`, port
 `3000`, scheme `http`. Do not add a host `ports:` entry to "make it reachable".
+
+## 27. Setup wizard rejects the token / no token in the log
+
+**Cause.** The first-run token is minted **once per boot** while no parent account
+exists. A token copied from an earlier boot is stale (restarting rotates it), a
+completed install prints nothing, and demo seeding skips setup entirely.
+
+**Fix.** Read the newest line and enter it (case and dashes are forgiving):
+
+```bash
+docker compose -f docker/docker-compose.yml logs kidlab | grep 'KIDLAB FIRST-RUN SETUP TOKEN'
+```
+
+For a headless install, set `SETUP_TOKEN` before boot. If `GET /api/config`
+reports `needsSetup:false`, setup is already done — do not reset the database to
+get a token back.

@@ -61,6 +61,11 @@ docker compose -f docker/docker-compose.homeserver.yml up -d --build
 
 ## Environment and settings
 
+**No `.env` is required.** Both compose files make their env files optional and
+run on defaults. Infrastructure knobs are `KIDLAB_PORT`, `KIDLAB_DATA`,
+`PROXY_NETWORK` and `KIDLAB_VOLUME`; a repo-root `.env` (or `docker/.env`) is an
+optional override. The installers write one only for proxy mode.
+
 Only these are environment-only and read at startup: `PORT`, `DATA_DIR`,
 `NODE_ENV`, `WEB_ORIGIN`, `WEB_DIST`, `APP_VERSION`. Everything else — LLM base
 URL/key/model, SMTP, `APP_URL`, session TTL/secure cookie, `TRUST_PROXY`,
@@ -68,7 +73,13 @@ demo-seed flag, sandbox caps and run/mentor rate limits — can also be set in
 **Grown-ups → Settings**. A value in `settings.runtime_config` wins over `.env`
 per field and applies on the next request; `TRUST_PROXY` and the demo flag need a
 restart. Secrets are write-only (`apiKeySet`/`passSet`, never the value). See
-INV-19 and `docs/DEPLOY.md`. Never put a secret in a doc, commit, or prompt.
+INV-19, INV-22, INV-23 and `docs/DEPLOY.md`. Never put a secret in a doc, commit,
+or prompt.
+
+A fresh database prints `KIDLAB FIRST-RUN SETUP TOKEN: …` once per boot while
+setup is pending. `POST /api/setup` requires `{setupToken,parentPassword}`; the
+token is cleared after setup. `SETUP_TOKEN` pins it for headless installs. Never
+return it from an API or render it in the UI (INV-22).
 
 ## Verify (definition of done)
 

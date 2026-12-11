@@ -166,6 +166,25 @@ resolution is not blocked at the OS level; there is no network namespace). There
 container-per-run. Mitigate by trusting the people at the keyboard and by not exposing
 the service.
 
+### T10 — First-run takeover through the unauthenticated setup route
+
+**Mitigation.** While no parent account exists, `POST /api/setup` requires a
+one-time setup token. It is randomly generated (16 unambiguous symbols, ~80 bits),
+stored only as a salted scrypt hash in `settings`, printed once per boot to the
+server log, and never returned by the API or shown in the browser. The route is
+rate-limited (10 requests/minute/IP); a wrong or missing token is
+`401 {"error":{"code":"bad_setup_token"}}` and creates no account. Setup itself
+is one-time: after the parent exists the route stays `409 already_setup`, the
+stored token is deleted, and a restart does not print it. For a headless
+installer, `SETUP_TOKEN` pins the value; it is used and printed until setup
+completes.
+
+**Residual.** Anyone who can read the container log before setup can claim the
+install. That is the intended trust boundary — the log is server access. On a LAN
+the token stops another device from racing the first open; behind a proxy,
+complete setup before exposing the host. Tokens rotate on restart while setup is
+pending, so a token copied from an earlier boot stops working.
+
 ## Non-negotiables
 
 - Never mount `/var/run/docker.sock`; never run privileged (`INV-5`).
@@ -184,6 +203,8 @@ the service.
 - Never make a parent-only route reachable by a kid session; check
   `requireParentSession` or `requireProfileAccess` (`INV-2`).
 - Never store a password or token in plaintext; hash and expire (`INV-16`).
+- Keep the first-run setup route behind its one-time token while no parent exists;
+  never return or log the token after setup (`INV-22`).
 
 ## Reporting
 

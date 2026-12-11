@@ -118,58 +118,196 @@ and an agentic build.
 - **Private by default.** No telemetry, analytics, external fonts, or CDNs. It runs
   on a trusted home network; it is not hardened for the public internet.
 
-## 4. How to install
+## 4. Install
 
-### The easy way: clone, configure, run with Docker
+KidLab is **zero-config to first run**: no `.env` file is required. The installer
+clones the repo, builds the container, starts it, and prints the one-time setup
+token. Everything else (LLM, SMTP, public URL) can be set later in
+**Grown-ups → Settings**.
 
-Requirements: **Git**, **Docker**, and Docker Compose v2.
+Requirements: Docker Engine/Desktop with **Compose 2.24+** (needed for optional
+`env_file` entries) and git.
+
+### One-command install
+
+macOS / Linux / WSL:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/niels-emmer/KidLab/main/install.sh | bash
+```
+
+Windows (PowerShell 5.1+ / 7+):
+
+```powershell
+irm https://raw.githubusercontent.com/niels-emmer/KidLab/main/install.ps1 | iex
+```
+
+That installs to `~/kidlab` (`%USERPROFILE%\kidlab`), publishes port 3000, and
+prints the URL and the first-run token:
+
+```
+KidLab is starting at http://192.168.1.20:3000
+KidLab first-run setup token: 7K2M-9QXA-4WPD-6RTC
+```
+
+Open the URL, enter the token, create the parent account, then invite kids. The
+installer is safe to re-run: it pulls `main`, rebuilds, and never deletes the data
+directory or volume. If the app is already set up it says so and does not print a
+stale token.
+
+Prefer to inspect first? Clone and run it locally:
+
+```bash
+git clone https://github.com/niels-emmer/KidLab.git kidlab
+cd kidlab
+./install.sh --port 3000
+```
+
+Installer options (identical on both platforms):
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--dir PATH` | `~/kidlab` / `%USERPROFILE%\kidlab` | Install directory |
+| `--port N` | `3000` | LAN port to publish |
+| `--lan` | default | Serve directly on the LAN |
+| `--proxy` | — | Run behind a reverse proxy, no host port |
+| `--proxy-network NAME` | `proxy-net` | External proxy network |
+| `--data PATH` | `<dir>/data` | LAN data directory (SQLite + media) |
+| `--create-network` | off | Create `--proxy-network` if missing |
+| `--no-start` | off | Clone/configure only |
+| `--help` | — | Show usage |
+
+The scripts require git; they do not download a tarball when git is missing.
+
+### Install behind a proxy
+
+For an always-on home server, run KidLab on an external Docker network and let
+Nginx Proxy Manager (or Caddy/Traefik) terminate TLS:
+
+```bash
+./install.sh --proxy --proxy-network proxy-net
+```
+
+The script checks that the external network exists (creating it only with
+`--create-network`), writes an optional `.env` with `TRUST_PROXY=1`,
+`PROXY_NETWORK=<name>`, and `KIDLAB_VOLUME=kidlab-data`, and starts the
+home-server compose file. It publishes **no host port**.
+
+- Reverse-proxy target: **`http://kidlab:3000`**
+- Data volume: `kidlab-data` (override with `KIDLAB_VOLUME`)
+- Network: `proxy-net` (override with `--proxy-network` / `PROXY_NETWORK`)
+
+After setup, set **APP_URL** (e.g. `https://kidlab.example.org`) and
+**COOKIE_SECURE** in **Grown-ups → Settings**; `APP_URL=https://…` turns on Secure
+cookies automatically. If you set them in `.env` instead, restart the container.
+
+> **Complete the setup wizard before exposing KidLab publicly.** The first-run
+> token is what stops a stranger from claiming a fresh install. See
+> [docs/DEPLOY.md](docs/DEPLOY.md) for the full topology.
+
+### First-run setup token
+
+While no parent account exists, KidLab prints a one-time token to the server log:
+
+```
+KIDLAB FIRST-RUN SETUP TOKEN: 7K2M-9QXA-4WPD-6RTC
+```
+
+Enter it on the setup screen together with the new parent password. It is stored
+only as a salted hash, is never returned by the API or shown in the browser, and
+is deleted when setup completes. It is printed **once per boot** while setup is
+pending; restarting the container before setup issues a **new** token, so always
+use the most recent line:
+
+```bash
+docker compose -f docker/docker-compose.yml logs kidlab | grep 'KIDLAB FIRST-RUN SETUP TOKEN'
+```
+
+For a headless installer, set `SETUP_TOKEN` to a value of your choosing; it is
+used (and printed) until setup completes. `POST /api/setup` without the right
+token returns `401 {"error":{"code":"bad_setup_token"}}`; after setup it stays
+`409 already_setup`.
+
+### Back up and restore
+
+Everything KidLab stores lives in one place:
+
+- **LAN mode:** the data directory from `--data` (default `<dir>/data`).
+- **Proxy mode:** the `kidlab-data` named volume (override with `KIDLAB_VOLUME`).
+
+Stop the container and archive that directory or volume; restore it to the same
+place and start the same compose file. The WAL-safe live-backup and restore
+commands are in
+[docs/DEPLOY.md § Backup and restore](docs/DEPLOY.md#backup-and-restore).
+
+### Advanced: optional `.env` overrides
+
+You do **not** need a `.env`. If you want infrastructure overrides, copy the
+template to the repository root:
+
+```bash
+cp .env.example .env
+```
+
+Only infrastructure keys are read there:
+
+```dotenv
+KIDLAB_PORT=3000          # LAN host port
+KIDLAB_DATA=./data        # LAN host data directory
+PROXY_NETWORK=proxy-net   # proxy mode external network
+KIDLAB_VOLUME=kidlab-data # proxy mode named volume
+# SETUP_TOKEN=...         # optional headless first-run token
+```
+
+`docker/.env` still works when you run compose from `docker/`. Pass the file
+explicitly so network and volume names interpolate (the installers already do):
+
+```bash
+docker compose --env-file .env -f docker/docker-compose.yml up -d --build
+```
+
+Everything else — LLM, SMTP, `APP_URL`, session and sandbox settings — belongs in
+**Grown-ups → Settings**, where it applies on the next request and secrets stay
+write-only. See [`.env.example`](.env.example).
+
+### Manual Docker install (no installer)
 
 ```bash
 git clone https://github.com/niels-emmer/KidLab.git
 cd KidLab
-
-# 1. Configure (safe defaults; edit to add SMTP or an LLM)
-cp docker/.env.example docker/.env
-
-# 2. Give the container's non-root user a writable data directory
-mkdir -p docker/data
-sudo chown -R 1000:1000 docker/data   # Linux only; automatic on macOS/Windows
-
-# 3. Build and start
-docker compose -f docker/docker-compose.yml up --build
+mkdir -p docker/data            # Linux: sudo chown -R 1000:1000 docker/data
+docker compose -f docker/docker-compose.yml up -d --build
+docker compose -f docker/docker-compose.yml logs kidlab | grep 'KIDLAB FIRST-RUN SETUP TOKEN'
 ```
 
-Open **http://localhost:3000**.
-
-This compose file is the **local/demo** shape: it publishes host port 3000 and
-bind-mounts `docker/data`. For an always-on home server behind a reverse proxy,
-use `docker/docker-compose.homeserver.yml` instead — no published port, external
-`proxy-net`, named volume `kidlab-data`, Nginx Proxy Manager target
-`http://kidlab:3000`. The full topology, backup and release runbook is in
-[docs/DEPLOY.md](docs/DEPLOY.md).
+Open **http://localhost:3000**. The local compose publishes
+`${KIDLAB_PORT:-3000}` and bind-mounts `${KIDLAB_DATA:-./data}` (which resolves to
+`docker/data`). For the home-server shape use
+`docker/docker-compose.homeserver.yml`; it has no published port, joins the
+external `${PROXY_NETWORK:-proxy-net}` network, and mounts the
+`${KIDLAB_VOLUME:-kidlab-data}` volume.
 
 The image builds the SPA, builds the API, prunes dev dependencies, installs
 `python3` for the Python sandbox, and runs as the non-root `node` user. A
 healthcheck polls `GET /api/health`.
 
-**Demo or real install?** `docker/.env.example` ships with
-`SEED_DEMO_PROFILES=false`, so the first open shows the setup wizard. Set it to
-`true` only for a demo: that seeds the accounts `parent`, `alex`, and `sam` (all
-with the password `demo1234`) and marks setup complete. For a real family install
-leave it `false`, create the one **parent account** (username `parent`) with a
-password, and let kids join with an invite code.
+**Demo or real install?** For a real family install leave
+`SEED_DEMO_PROFILES=false` (the default everywhere except development), create the
+one **parent account** with a password, and let kids join with an invite code. Set
+it to `true` only for a demo: it seeds `parent`, `alex`, and `sam` (password
+`demo1234`) and skips setup.
 
-**Your parent account.** On first boot the wizard stores the parent password as a
-salted `scrypt` hash — never in plaintext. You can change it later in
-**Grown-ups → Settings**. There is no PIN any more: the grown-ups area is gated by
-the parent session.
+**Your parent account.** The wizard stores the parent password as a salted
+`scrypt` hash — never in plaintext. Change it later in **Grown-ups → Settings**.
+There is no PIN; the grown-ups area is gated by the parent session.
 
-**Invite your kids.** In **Grown-ups → Invites**, create a single-use code and share
-it (or let KidLab email it if SMTP is set up). Each kid opens `/join/<code>`, picks
-a username and password, and gets a fresh profile. Unused invites can be revoked.
+**Invite your kids.** After setup you land on **Grown-ups → Invites**. Create a
+single-use code and share it (or let KidLab email it if SMTP is set up). Each kid
+opens `/join/<code>`, picks a username and password, and gets a fresh profile.
+Unused invites can be revoked.
 
-**Optional SMTP (for invite and reset email).** Set these in `docker/.env` — or,
-after first boot, in **Grown-ups → Settings** — to let KidLab email invites and
+**Optional SMTP (for invite and reset email).** Set these in **Grown-ups →
+Settings** (or in `.env`, then restart) to let KidLab email invites and
 password-reset links:
 
 ```dotenv
@@ -185,7 +323,7 @@ Leave `SMTP_HOST` and `SMTP_FROM` empty to disable email; invite codes can still
 created and typed by hand. The settings page has a **Send test email** button.
 
 **Optional LLM mentor.** KidLab is 100% functional offline. To enable a real
-model, set these in `docker/.env` — or in **Grown-ups → Settings** (Ollama
+model, set these in **Grown-ups → Settings** (or in `.env`, then restart; Ollama
 example):
 
 ```dotenv
@@ -211,12 +349,18 @@ OpenCode), and so on.
 
 Most settings can be changed in **Grown-ups → Settings** after first boot. A
 value saved there wins over the matching environment variable for that field;
-removing it falls back to `.env`. Secrets (LLM key, SMTP password) are write-only
-and never returned to the browser. Only `PORT`, `DATA_DIR`, `NODE_ENV`,
-`WEB_ORIGIN`, `WEB_DIST`, and `APP_VERSION` are environment-only.
+removing it falls back to `.env` when one exists. Secrets (LLM key, SMTP
+password) are write-only and never returned to the browser. Only `PORT`,
+`DATA_DIR`, `NODE_ENV`, `WEB_ORIGIN`, `WEB_DIST`, and `APP_VERSION` are
+environment-only.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
+| `KIDLAB_PORT` | `3000` | Host port published by the local compose file (not an app setting) |
+| `KIDLAB_DATA` | `./data` (relative to `docker/`) | Host data directory for local compose |
+| `PROXY_NETWORK` | `proxy-net` | External network joined by the home-server compose file |
+| `KIDLAB_VOLUME` | `kidlab-data` | Named data volume used by the home-server compose file |
+| `SETUP_TOKEN` | *(empty)* | Optional headless first-run token; used and printed while setup is pending |
 | `PORT` | `3000` | HTTP port (env only) |
 | `DATA_DIR` | `./data` (`/data` in Docker) | SQLite database + media location (env only) |
 | `NODE_ENV` | `development` | `production` disables CORS (env only) |
@@ -319,7 +463,7 @@ All responses are JSON under `/api`; errors are
 | POST | `/api/auth/password/change` | `{currentPassword,newPassword}` |
 | POST | `/api/auth/password/reset-request` | `{username}`; always generic |
 | POST | `/api/auth/password/reset` | `{token,newPassword}`; ends all sessions |
-| POST | `/api/setup` | One-time `{parentPassword}`; `409 already_setup` after |
+| POST | `/api/setup` | One-time `{setupToken,parentPassword}`; `401 bad_setup_token`, `409 already_setup` after |
 | POST | `/api/setup/migrate` | Legacy upgrade `{pin,parentPassword}` → claim codes |
 | POST/GET | `/api/invites` | **Parent**: create `{name,avatar,tier,email?}` / list |
 | DELETE | `/api/invites/:id` | **Parent**: revoke an unused invite |
@@ -431,6 +575,9 @@ a trusted network.
 │  └─ web/        React 19 SPA, built separately and served by the API
 ├─ docs/          architecture, invariants, security, UI spec, ADRs
 ├─ docker/        Dockerfile (3 stages) + compose (local and homeserver) + .env.example
+├─ install.sh     macOS / Linux / WSL installer
+├─ install.ps1    Windows installer
+├─ .env.example   optional infrastructure overrides (no .env is required)
 ├─ data/          runtime only: SQLite + media (not in git)
 ├─ README.md
 └─ LICENSE

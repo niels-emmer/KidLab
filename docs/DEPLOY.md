@@ -5,12 +5,14 @@ one that matches where the app runs.
 
 | Shape | Compose file | Ports | Data | Use for |
 | --- | --- | --- | --- | --- |
-| **Local / demo** | `docker/docker-compose.yml` | publishes `3000:3000` | bind mount `docker/data` | a laptop, a quick look, development |
-| **Home server** | `docker/docker-compose.homeserver.yml` | **no published port** | named volume `kidlab-data` | a always-on box behind a reverse proxy |
+| **Local / LAN** | `docker/docker-compose.yml` | publishes `${KIDLAB_PORT:-3000}` | bind mount `${KIDLAB_DATA:-./data}` | a laptop, a trusted LAN, development |
+| **Home server** | `docker/docker-compose.homeserver.yml` | **no published port** | named volume `${KIDLAB_VOLUME:-kidlab-data}` on `${PROXY_NETWORK:-proxy-net}` | an always-on box behind a reverse proxy |
 
-The local file is convenient because you can open <http://localhost:3000>. The
-home-server file is the production shape: the container is reachable only on an
-external Docker network and a reverse proxy terminates TLS.
+No `.env` is required for either shape. The local file is convenient because you
+can open <http://localhost:3000>. The home-server file is the production shape:
+the container is reachable only on an external Docker network and a reverse proxy
+terminates TLS. Both files read an optional repo-root `.env` (or `docker/.env`
+when run from `docker/`).
 
 > **Do not run the local compose file on the home server.** It publishes host
 > port 3000 (which may collide with the proxy stack) and bind-mounts an empty
@@ -33,10 +35,10 @@ browser ──HTTPS──▶ Nginx Proxy Manager ──HTTP──▶ kidlab:3000
 | Container name | `kidlab` |
 | Image | `kidlab:local` (built from `docker/Dockerfile`) |
 | Internal port | `3000` (never published to the host) |
-| Docker network | `proxy-net` (external, shared with the proxy) |
+| Docker network | `${PROXY_NETWORK:-proxy-net}` (external, shared with the proxy) |
 | Reverse-proxy target | `http://kidlab:3000` |
-| Data volume | named volume `kidlab-data`, mounted at `/data` |
-| Environment file | `docker/.env.production` |
+| Data volume | named volume `${KIDLAB_VOLUME:-kidlab-data}`, mounted at `/data` |
+| Environment file | optional `.env` at the repo root (installer writes `TRUST_PROXY=1`); `docker/.env` also works |
 | Restart policy | `unless-stopped` |
 | Healthcheck | `GET /api/health` every 30 s |
 
@@ -46,44 +48,80 @@ container and no database server.
 
 ## First deploy
 
-Requirements: Docker + Compose v2 on the host, the repository checked out, and an
-existing external network shared with the reverse proxy.
+Requirements: Docker + Compose **2.24+** on the host (optional `env_file`
+support), the repository checked out, and an existing external network shared
+with the reverse proxy. **No `.env` file is required.**
+
+The installer does all of this in one step:
+
+```bash
+./install.sh --proxy --proxy-network proxy-net
+```
+
+It verifies the network (or creates it with `--create-network`), writes an
+optional `.env` with `TRUST_PROXY=1`, `PROXY_NETWORK`, and `KIDLAB_VOLUME`,
+starts the container, and prints the first-run setup token.
+
+Manual equivalent:
 
 ```bash
 # 1. Confirm the proxy network exists (create it once if it does not).
 docker network inspect proxy-net >/dev/null 2>&1 || docker network create proxy-net
 
-# 2. Create the production environment file.
-cp docker/.env.example docker/.env.production
-$EDITOR docker/.env.production
-```
-
-At minimum set:
-
-```dotenv
-APP_URL=https://kidlab.example.org     # public URL; also turns on Secure cookies
-TRUST_PROXY=1                          # one reverse-proxy hop
-COOKIE_SECURE=true                     # explicit, though APP_URL=https implies it
-```
-
-Leave `SEED_DEMO_PROFILES=false` for a real family install. Leave `SMTP_*` and
-`LLM_*` empty to stay fully offline; both can also be configured later in
-**Grown-ups → Settings** (see the settings matrix below).
-
-```bash
-# 3. Build and start.
+# 2. Build and start. No .env needed; the defaults are proxy-net + kidlab-data.
 docker compose -f docker/docker-compose.homeserver.yml up -d --build
+
+# Override the network or volume without a file:
+#   PROXY_NETWORK=my-proxy docker compose -f docker/docker-compose.homeserver.yml up -d --build
+#   KIDLAB_VOLUME=kidlab-data-2 docker compose -f docker/docker-compose.homeserver.yml up -d --build
+
+# 3. Read the first-run setup token from the log.
+docker compose -f docker/docker-compose.homeserver.yml logs kidlab | grep 'KIDLAB FIRST-RUN SETUP TOKEN'
 
 # 4. Check health and logs.
 docker compose -f docker/docker-compose.homeserver.yml ps
-docker compose -f docker/docker-compose.homeserver.yml logs --tail=100 kidlab
 docker exec kidlab node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>r.text()).then(console.log)"
 ```
+
+Optional `.env` overrides live at the repository root (the installer writes one
+for proxy mode) or in `docker/.env` when you run compose from `docker/`. They are
+entirely optional and contain infrastructure only:
+
+```dotenv
+TRUST_PROXY=1
+PROXY_NETWORK=proxy-net
+KIDLAB_VOLUME=kidlab-data
+```
+
+Set `APP_URL`, `COOKIE_SECURE`, the LLM and SMTP values in **Grown-ups →
+Settings** after setup (or in `.env`, then restart). Leave `SEED_DEMO_PROFILES`
+unset/`false` for a real family install. When you start compose yourself with a
+root `.env`, pass `--env-file .env` so `PROXY_NETWORK` and `KIDLAB_VOLUME`
+interpolate (the installer already does).
 
 Publishing no host port means `curl localhost:3000` on the host will *not*
 reach it. Use `docker exec kidlab node -e
 "fetch('http://127.0.0.1:3000/api/health').then(r=>r.text()).then(console.log)"`,
 or go through the proxy.
+
+### First-run setup token
+
+While no parent account exists, the server prints one line to its log:
+
+```
+KIDLAB FIRST-RUN SETUP TOKEN: 7K2M-9QXA-4WPD-6RTC
+```
+
+Enter it on the setup screen along with the new parent password. It is stored
+only as a salted hash, never returned by the API or shown in the browser, and is
+deleted when setup completes. It is printed **once per boot** while setup is
+pending; restarting before setup rotates it, so use the most recent line. For a
+headless install, set `SETUP_TOKEN` to choose the value yourself. A wrong or
+missing token is `401 {"error":{"code":"bad_setup_token"}}`; after setup the route
+stays `409 already_setup`.
+
+**Complete setup before exposing the app publicly.** This is the only thing
+standing between a fresh container and a stranger claiming the parent account.
 
 ### Reverse proxy (Nginx Proxy Manager)
 
@@ -99,17 +137,20 @@ Create a Proxy Host:
 Because the proxy terminates TLS, set `TRUST_PROXY=1` (or the real hop count) so
 per-IP login lockout and rate limits see the client address rather than the
 proxy's. With `TRUST_PROXY=false`, every request looks like the proxy and one
-attacker can lock out everyone (`docs/DEBUGGING.md` §19).
+attacker can lock out everyone (`docs/DEBUGGING.md` §19). The installer sets
+`TRUST_PROXY=1`; it can also be changed in Grown-ups → Settings (restart needed).
 
-On first open you get the setup wizard: create the one **parent account**, then
-invite kids from **Grown-ups → Invites**. There is no PIN.
+On first open you get the setup wizard: enter the setup token, create the one
+**parent account**, then invite kids from **Grown-ups → Invites**. There is no
+PIN.
 
-## Settings: `.env.production` vs Grown-ups → Settings
+## Settings: optional `.env` vs Grown-ups → Settings
 
 Most operator settings can be changed in the browser. A value saved in
 `settings.runtime_config` wins over the matching environment variable; remove it
-to fall back to `.env`. Secrets (LLM key, SMTP password) are write-only — the
-settings API reports only whether a value is set and where it came from.
+to fall back to an optional `.env` when one exists. Secrets (LLM key, SMTP
+password) are write-only — the settings API reports only whether a value is set
+and where it came from.
 
 | Set in Grown-ups → Settings (applies next request) | Environment only (restart) |
 | --- | --- |
@@ -219,6 +260,8 @@ checked-out commit.
 | `curl localhost:3000` fails on the host | Production compose publishes no port on purpose | Probe from inside the container, or use the proxy hostname |
 | Proxy returns 502 | Container down, or not on `proxy-net` | `docker compose ... ps`; `docker network inspect proxy-net` |
 | Everyone is locked out after failed logins | `TRUST_PROXY` is off behind the proxy | Set `TRUST_PROXY=1` and restart |
-| Invite/reset links point at `localhost` | `APP_URL` is empty or wrong | Set `APP_URL=https://…` in Settings or `.env.production` |
+| Invite/reset links point at `localhost` | `APP_URL` is empty or wrong | Set `APP_URL=https://…` in Settings or `.env` |
+| Setup wizard rejects the token | Token is from an earlier boot, mistyped, or setup was completed | Re-read the newest `KIDLAB FIRST-RUN SETUP TOKEN` log line, or set `SETUP_TOKEN` before boot |
+| Setup token is missing from the log | Setup already completed (the token is not printed again), or demo seeding ran | Check `GET /api/config` for `needsSetup`; demo mode skips the wizard |
 
 More symptoms: [docs/DEBUGGING.md](DEBUGGING.md).

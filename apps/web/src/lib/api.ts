@@ -928,8 +928,11 @@ export const api = {
     request<{ ok: true }>("/auth/password/reset", jsonBody({ token, newPassword })),
 
   // --- First-run / migration ---------------------------------------------
-  setup: (parentPassword: string) =>
-    request<{ ok: true; account: AccountInfo | null }>("/setup", jsonBody({ parentPassword })),
+  setup: (parentPassword: string, setupToken: string) =>
+    request<{ ok: true; account: AccountInfo | null }>(
+      "/setup",
+      jsonBody({ parentPassword, setupToken }),
+    ),
   migrate: (pin: string, parentPassword: string) =>
     request<{
       ok: true;

@@ -27,6 +27,7 @@ import { scoreboardRoutes } from './routes/scoreboard';
 import { purgeExpiredSessions } from './lib/session';
 import { backfillActivity, sweepChampions } from './lib/gamification';
 import { ensurePreviewProfiles } from './lib/preview';
+import { initSetupToken } from './lib/setupToken';
 import { trustProxySetting } from './lib/runtime';
 
 function resolveWebDist(): string | null {
@@ -150,6 +151,9 @@ export async function buildApp(): Promise<FastifyInstance> {
 export async function start(): Promise<void> {
   const db = initDb();
   seedIfNeeded(db);
+  // While no parent exists, mint/refresh and log the first-run setup token.
+  // Seeding demo profiles creates a parent, so this prints nothing in demo mode.
+  initSetupToken(db);
   // Hidden learner profiles behind the parent's "view as" switch.
   ensurePreviewProfiles();
   // History -> events once, then settle any week that closed while we were off.

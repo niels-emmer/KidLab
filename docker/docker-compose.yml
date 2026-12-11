@@ -1,10 +1,18 @@
-# KidLab — LOCAL / DEMO compose only.
+# KidLab — LOCAL / LAN / DEMO compose.
 #
-# This publishes host port 3000 and bind-mounts ./data. That is convenient on a
-# laptop but wrong for a home server: it can collide with the reverse-proxy
-# stack and mount an empty directory instead of the real data volume.
+# Publishes the app on the host (default 3000) and bind-mounts ./data. That is
+# convenient on a laptop or a trusted LAN but wrong for a home server: it can
+# collide with the reverse-proxy stack and mount an empty directory instead of
+# the real data volume.
 #
 # Production / home server: use docker-compose.homeserver.yml and docs/DEPLOY.md.
+#
+# No .env is required. Both env_file entries are optional; when present, a
+# repo-root .env (written by install.sh) wins over docker/.env. Compose 2.24+ is
+# needed for `required: false`.
+#
+#   KIDLAB_PORT   host port to publish (default 3000)
+#   KIDLAB_DATA   host directory for SQLite + media (default ./data)
 
 services:
   kidlab:
@@ -14,15 +22,18 @@ services:
     image: kidlab:local
     container_name: kidlab
     ports:
-      - "3000:3000"
+      - "${KIDLAB_PORT:-3000}:3000"
     env_file:
-      - .env
+      - path: .env
+        required: false
+      - path: ../.env
+        required: false
     environment:
       PORT: "3000"
       DATA_DIR: /data
       NODE_ENV: production
     volumes:
-      - ./data:/data
+      - "${KIDLAB_DATA:-./data}:/data"
     restart: unless-stopped
     healthcheck:
       test:
