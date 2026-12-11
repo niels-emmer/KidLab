@@ -61,6 +61,27 @@ column as the place to check first.
 - **Where.** `apps/web/src/components/SandboxPreview.tsx` (`buildSrcdoc`,
   `CONSOLE_BRIDGE`, the `handleMessage` source check).
 
+#### PNG export bridge
+
+Downloads are blocked inside the sandbox (no `allow-downloads`), so a template
+that wants to keep what it made posts to the parent instead:
+
+```js
+parent.postMessage(
+  { type: "kidlab-save", dataUrl: canvas.toDataURL("image/png"), filename: "my-sprite" },
+  "*",
+);
+```
+
+`apps/web/src/lib/export.ts` is the only reader. It keeps the
+`event.source === iframe.contentWindow` check, then requires `dataUrl` to start
+with exactly `data:image/png;base64,`, decodes it and rejects anything over
+2 MiB, and sanitises `filename` to `[a-z0-9-_]{1,60}` (default
+`kidlab-artwork`). Anything that fails is dropped with one `console.warn` on the
+parent — never an exception into the child. `KIDLAB.exportPng(canvas, name)` in
+the injected prelude is the template-facing wrapper. This is the only new
+file-write path in the app and it never loosens the `sandbox` attribute or CSP.
+
 ### INV-4 — The server runner spawns without a shell
 
 - **Rule.** `POST /api/run` uses `child_process.spawn` with an argument array, never

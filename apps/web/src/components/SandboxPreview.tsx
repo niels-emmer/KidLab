@@ -1,6 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import type { ProjectFiles } from "@/lib/api";
+import { handleKidlabSave } from "@/lib/export";
 
 export type ConsoleLevel = "log" | "error" | "warn" | "info";
 
@@ -124,6 +125,19 @@ const SOUND_BRIDGE = `
     }
     return out;
   }
+  function exportPng(canvas, name) {
+    try {
+      if (!canvas || typeof canvas.toDataURL !== "function") return;
+      parent.postMessage(
+        {
+          type: "kidlab-save",
+          dataUrl: canvas.toDataURL("image/png"),
+          filename: String(name || "kidlab-artwork")
+        },
+        "*"
+      );
+    } catch (err) {}
+  }
   window.KIDLAB = {
     soundOn: soundOn,
     unlockAudio: unlockAudio,
@@ -132,7 +146,8 @@ const SOUND_BRIDGE = `
     chord: chord,
     rand: rand,
     pick: pick,
-    shuffle: shuffle
+    shuffle: shuffle,
+    exportPng: exportPng
   };
 })();
 `;
@@ -183,9 +198,20 @@ export function SandboxPreview({
       const frame = iframeRef.current;
       if (!frame || event.source !== frame.contentWindow) return;
       const data = event.data as
-        | { type?: string; level?: ConsoleLevel; args?: unknown }
+        | {
+            type?: string;
+            level?: ConsoleLevel;
+            args?: unknown;
+            dataUrl?: unknown;
+            filename?: unknown;
+          }
         | undefined;
-      if (!data || data.type !== "kidlab-console") return;
+      if (!data) return;
+      if (data.type === "kidlab-save") {
+        handleKidlabSave(data.dataUrl, data.filename);
+        return;
+      }
+      if (data.type !== "kidlab-console") return;
       const level: ConsoleLevel =
         data.level === "error" || data.level === "warn" || data.level === "info"
           ? data.level
