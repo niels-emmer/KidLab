@@ -87,6 +87,12 @@ const TEMPLATES = [
     description: 'Train a tiny model and watch it get it wrong.',
     tier: 'builder',
   },
+  {
+    id: 'fireworks-lab',
+    title: 'Fireworks Lab',
+    description: 'Tap the sky and blow up a firework.',
+    tier: 'builder',
+  },
 ];
 
 export async function configRoutes(app: FastifyInstance): Promise<void> {

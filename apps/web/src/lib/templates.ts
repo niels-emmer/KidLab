@@ -1848,6 +1848,118 @@ console.log("Prompt Lab ready. Add an example and re-test.");`;
 
 const promptLab = promptLabFiles(PROMPT_LAB_DEFAULTS);
 
+// --- Bundle B: Sandbox Variety --------------------------------------------
+
+const FIREWORKS_DEFAULTS = {
+  burst: "ring",
+  gravity: 3,
+  sparks: 60,
+  trails: true,
+  autoLaunch: false,
+};
+
+function fireworksLabFiles(values: Record<string, string | number | boolean>): ProjectFiles {
+  const burst = String(values.burst ?? "ring");
+  const gravity = Math.min(10, Math.max(0, Number(values.gravity ?? 3)));
+  const sparks = Math.min(120, Math.max(30, Number(values.sparks ?? 60)));
+  const trails = Boolean(values.trails ?? true);
+  const autoLaunch = Boolean(values.autoLaunch ?? false);
+
+  const html = `<canvas id="sky"></canvas>
+<p class="hint">Tap the sky!</p>`;
+
+  const css = `* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #030712; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100vh; touch-action: manipulation; }
+.hint { position: fixed; inset: auto 0 18px 0; margin: 0; text-align: center; color: #e2e8f0; font: 700 16px system-ui, sans-serif; opacity: 0.7; pointer-events: none; }`;
+
+  const js = `var K = window.KIDLAB || {};
+var canvas = document.getElementById("sky");
+var ctx = canvas.getContext("2d");
+var style = ${JSON.stringify(burst)};
+var gravity = ${(gravity / 10).toFixed(2)};
+var sparkCount = ${sparks};
+var trails = ${trails ? "true" : "false"};
+var autoLaunch = ${autoLaunch ? "true" : "false"};
+var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+// Hard cap so 20 quick taps stay smooth: never grow past 1,500 particles.
+var MAX = 1500;
+var particles = [];
+function size() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+size();
+window.addEventListener("resize", size);
+ctx.fillStyle = "#030712";
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+function burst(x, y) {
+  if (reduce) { drawStaticBurst(x, y); return; }
+  var baseHue = Math.floor(Math.random() * 360);
+  var room = MAX - particles.length;
+  var n = Math.min(sparkCount, Math.max(0, room));
+  for (var i = 0; i < n; i = i + 1) {
+    var angle = (Math.PI * 2 * i) / n;
+    var speed = style === "crackle" ? 1 + Math.random() * 5 : 2 + Math.random() * 2.4;
+    var vy = Math.sin(angle) * speed;
+    if (style === "willow") vy = Math.abs(vy) * 0.5 + 0.6;
+    particles.push({
+      x: x,
+      y: y,
+      vx: Math.cos(angle) * speed,
+      vy: vy,
+      life: 1,
+      hue: baseHue + Math.random() * 40
+    });
+  }
+  if (K.soundOn && K.tone) K.tone(120 + Math.random() * 80, 140, "triangle");
+}
+function drawStaticBurst(x, y) {
+  var hue = Math.floor(Math.random() * 360);
+  for (var i = 0; i < sparkCount; i = i + 1) {
+    var angle = (Math.PI * 2 * i) / sparkCount;
+    var r = 40 + (i % 5) * 26;
+    ctx.fillStyle = "hsl(" + (hue + i * 3) + " 90% 65%)";
+    ctx.fillRect(x + Math.cos(angle) * r, y + Math.sin(angle) * r, 3, 3);
+  }
+}
+function frame() {
+  if (trails) {
+    ctx.fillStyle = "rgba(3,7,18,0.22)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  } else {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  for (var i = particles.length - 1; i >= 0; i = i - 1) {
+    var p = particles[i];
+    p.vy = p.vy + gravity;
+    p.x = p.x + p.vx;
+    p.y = p.y + p.vy;
+    p.vx = p.vx * 0.99;
+    p.vy = p.vy * 0.99;
+    p.life = p.life - 0.012;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = "hsl(" + p.hue + " 90% 65%)";
+    ctx.fillRect(p.x, p.y, 3, 3);
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+canvas.addEventListener("pointerdown", function (e) {
+  var rect = canvas.getBoundingClientRect();
+  burst(e.clientX - rect.left, e.clientY - rect.top);
+});
+if (autoLaunch && !reduce) {
+  setInterval(function () {
+    burst(canvas.width * (0.2 + Math.random() * 0.6), canvas.height * (0.2 + Math.random() * 0.4));
+  }, 1200);
+}
+if (!reduce) frame();
+console.log("Fireworks ready.");`;
+
+  return { html, css, js };
+}
+
+const fireworksLab = fireworksLabFiles(FIREWORKS_DEFAULTS);
+
 // The gallery list. `apps/web/scripts/check-templates.ts` gates its invariants
 // in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
 // and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
@@ -2452,6 +2564,65 @@ export const TEMPLATES: StarterTemplate[] = [
       generate: promptLabFiles,
     },
   },
+  {
+    id: "fireworks-lab",
+    title: "Fireworks Lab",
+    description: "Tap the sky and blow up a firework.",
+    tier: "builder",
+    emoji: "🎆",
+    files: fireworksLab,
+    knobs: {
+      specs: [
+        {
+          kind: "choice",
+          id: "burst",
+          label: "Burst style",
+          hint: "How the sparks fly out.",
+          options: [
+            { value: "ring", label: "Ring" },
+            { value: "willow", label: "Willow" },
+            { value: "crackle", label: "Crackle" },
+          ],
+          default: "ring",
+        },
+        {
+          kind: "slider",
+          id: "gravity",
+          label: "Gravity",
+          hint: "How fast the sparks fall.",
+          min: 0,
+          max: 10,
+          step: 1,
+          default: 3,
+        },
+        {
+          kind: "slider",
+          id: "sparks",
+          label: "Sparks",
+          hint: "How many sparks per burst.",
+          min: 30,
+          max: 120,
+          step: 10,
+          default: 60,
+        },
+        {
+          kind: "toggle",
+          id: "trails",
+          label: "Trails",
+          hint: "Leave glowing streaks behind.",
+          default: true,
+        },
+        {
+          kind: "toggle",
+          id: "autoLaunch",
+          label: "Auto launch",
+          hint: "Fire a rocket now and then.",
+          default: false,
+        },
+      ],
+      generate: fireworksLabFiles,
+    },
+  },
 ];
 
 /**
@@ -2489,6 +2660,7 @@ export const PROJECT_KINDS: Record<string, string> = {
   "bug-hunt-fixer": "Bug hunt",
   "quiz-show": "Quiz show",
   "prompt-lab": "Prompt lab",
+  "fireworks-lab": "Fireworks lab",
 };
 
 /** Human label for a project's template id — never show `lesson:*` to a child. */
