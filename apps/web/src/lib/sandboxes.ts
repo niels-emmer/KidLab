@@ -111,15 +111,19 @@ var turtle = startTurtle();
 var points = [{ x: turtle.x, y: turtle.y }];
 var timer = null;
 var KID = window.KIDLAB || {};
+// Hard ceiling on replayed commands so a crafted nested-repeat state can never
+// expand into a long synchronous loop at load or on Run.
+var MAX_FLAT = 5000;
 
 function saveState() {
   if (typeof KID.saveState !== "function") return;
   KID.saveState({ program: program, drawn: points.length > 1 });
 }
 
-function cleanList(list) {
+function cleanList(list, depth) {
   var out = [];
   if (!Array.isArray(list)) return out;
+  var level = depth || 0;
   for (var i = 0; i < list.length && out.length < 200; i++) {
     var cmd = list[i];
     if (!cmd || typeof cmd !== "object") continue;
@@ -134,7 +138,9 @@ function cleanList(list) {
       out.push({
         op: "repeat",
         times: isFinite(times) ? Math.max(0, Math.min(50, Math.round(times))) : 4,
-        body: cleanList(cmd.body)
+        // UI-built programs are at most two levels deep; save state cannot nest
+        // repeat bodies further without risking exponential flatten() expansion.
+        body: level < 2 ? cleanList(cmd.body, level + 1) : []
       });
     }
   }
@@ -144,7 +150,7 @@ function cleanList(list) {
 function restoreState() {
   var saved = KID.initialState;
   if (!saved || typeof saved !== "object" || !Array.isArray(saved.program)) return;
-  program = cleanList(saved.program);
+  program = cleanList(saved.program, 0);
   if (saved.drawn) {
     var flat = flatten(program, []);
     turtle = startTurtle();
@@ -195,8 +201,8 @@ function flatten(list, out) {
   for (var i = 0; i < list.length; i++) {
     var cmd = list[i];
     if (cmd.op === "repeat") {
-      for (var n = 0; n < cmd.times; n++) flatten(cmd.body, out);
-    } else {
+      for (var n = 0; n < cmd.times && out.length < MAX_FLAT; n++) flatten(cmd.body, out);
+    } else if (out.length < MAX_FLAT) {
       out.push(cmd);
     }
   }
