@@ -184,12 +184,15 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
 ### INV-12 — Explorer adaptation is a first-class mode
 
 - **Rule.** An `explorer`-tier profile gets larger controls, icon+label navigation,
-  one decision per screen, and the guided `ExplorerBuilder` block editor. Builder mode
-  exposes the full code editor. Neither tier may lose functionality the other has.
+  one decision per screen, and the guided `TemplateBuilder` panel driven by the opened
+  template's own `KnobSpec[]` + `generate()`. A template with no knobs shows a
+  "no settings" card, never another template's controls. Builder mode exposes the full
+  code editor. Neither tier may lose functionality the other has.
 - **Why.** The youngest users may not read fluently or type quickly; a wall of code is
   a hard stop. Tier is a presentation adaptation, not a permission system.
 - **Where.** `apps/web/src/contexts/ProfileProvider.tsx` (`big`, `isExplorer`),
-  `apps/web/src/components/ExplorerBuilder.tsx`,
+  `apps/web/src/components/TemplateBuilder.tsx` (per-template `KnobSpec` + `generate`),
+  `apps/web/src/lib/templates.ts` (`TemplateKnobs`),
   `apps/web/src/pages/StudioEditor.tsx` (`MODES`).
 
 ### INV-13 — `/api/*` and `/media/*` are never shadowed by the SPA fallback

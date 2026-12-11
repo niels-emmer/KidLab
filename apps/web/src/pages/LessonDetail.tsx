@@ -177,7 +177,8 @@ export function LessonDetailPage() {
     }
   }
 
-  if (loading) return <LoadingState label="Loading lesson…" />;  if (error)
+  if (loading) return <LoadingState label="Loading lesson…" />;
+  if (error)
     return (
       <div className="mx-auto max-w-3xl">
         <ErrorState message={error} onRetry={() => void load()} />
