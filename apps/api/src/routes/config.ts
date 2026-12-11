@@ -99,6 +99,12 @@ const TEMPLATES = [
     description: 'Tap squares. Press play. Make a beat.',
     tier: 'builder',
   },
+  {
+    id: 'pixel-art',
+    title: 'Pixel Art Studio',
+    description: 'Paint a tiny grid and make a sprite.',
+    tier: 'builder',
+  },
 ];
 
 export async function configRoutes(app: FastifyInstance): Promise<void> {

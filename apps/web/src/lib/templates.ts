@@ -2107,6 +2107,213 @@ console.log("Beat machine ready: " + ROWS + "x" + COLS + " at " + tempo + " BPM.
 
 const beatMachine = beatMachineFiles(BEAT_MACHINE_DEFAULTS);
 
+const PIXEL_ART_DEFAULTS = {
+  grid: "16",
+  palette: "bright",
+  mirror: false,
+  animatePreview: true,
+};
+
+function pixelArtFiles(values: Record<string, string | number | boolean>): ProjectFiles {
+  const gridSize = Math.min(32, Math.max(8, Number(values.grid ?? 16)));
+  const palette = String(values.palette ?? "bright");
+  const mirror = Boolean(values.mirror ?? false);
+  const animatePreview = Boolean(values.animatePreview ?? true);
+
+  const html = `<main class="studio">
+  <div class="top">
+    <div id="palette" class="palette" role="group" aria-label="Colours"></div>
+    <div class="tools">
+      <button id="fill" class="tool" type="button" aria-pressed="false">🪣 Fill</button>
+      <button id="eraser" class="tool" type="button" aria-pressed="false">🧽 Erase</button>
+      <button id="save" class="tool" type="button">⬇️ Save PNG</button>
+    </div>
+  </div>
+  <div class="main">
+    <canvas id="board" class="board"></canvas>
+    <div class="side">
+      <canvas id="preview" class="preview"></canvas>
+      <p class="side-label">Preview</p>
+    </div>
+  </div>
+</main>`;
+
+  const css = `* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; background: #f8fafc; color: #1e293b; }
+.studio { min-height: 100vh; display: flex; flex-direction: column; gap: 14px; padding: 16px; align-items: center; }
+.top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; width: min(720px, 100%); }
+.palette { display: flex; flex-wrap: wrap; gap: 6px; }
+.swatch { width: 40px; height: 40px; border: 3px solid transparent; border-radius: 10px; cursor: pointer; }
+.swatch.chosen { border-color: #111827; }
+.tools { display: flex; gap: 6px; }
+.tool { min-height: 44px; padding: 0 12px; border: 2px solid #cbd5e1; border-radius: 12px; background: white; font: inherit; font-weight: 800; cursor: pointer; }
+.tool.on { border-color: #6366f1; background: #e0e7ff; }
+.main { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; align-items: flex-start; }
+.board { width: min(520px, 88vw); height: auto; aspect-ratio: 1 / 1; border-radius: 12px; box-shadow: 0 12px 30px -16px #334155; touch-action: none; image-rendering: pixelated; cursor: crosshair; background: white; }
+.side { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.preview { width: 128px; height: 128px; border-radius: 12px; background: repeating-conic-gradient(#e2e8f0 0% 25%, #f8fafc 0% 50%) 50% / 20px 20px; image-rendering: pixelated; }
+.side-label { margin: 0; font-size: 13px; font-weight: 700; color: #64748b; }`;
+
+  const js = `var K = window.KIDLAB || {};
+var PALETTES = {
+  bright: ["#ef4444", "#f97316", "#facc15", "#22c55e", "#06b6d4", "#6366f1", "#ec4899", "#111827"],
+  pastel: ["#fca5a5", "#fdba74", "#fde68a", "#86efac", "#a5f3fc", "#c7d2fe", "#f9a8d4", "#e5e7eb"],
+  gameboy: ["#0f380f", "#306230", "#8bac0f", "#9bbc0f"]
+};
+var N = ${gridSize};
+var MIRROR = ${mirror ? "true" : "false"};
+var ANIMATE = ${animatePreview ? "true" : "false"};
+var COLOURS = PALETTES[${JSON.stringify(palette)}] || PALETTES.bright;
+var CELL = 20;
+var pixels = [];
+for (var y = 0; y < N; y = y + 1) {
+  pixels[y] = [];
+  for (var x = 0; x < N; x = x + 1) pixels[y][x] = "";
+}
+var board = document.getElementById("board");
+var ctx = board.getContext("2d");
+var preview = document.getElementById("preview");
+var pctx = preview.getContext("2d");
+board.width = N * CELL;
+board.height = N * CELL;
+preview.width = N * 8;
+preview.height = N * 8;
+var selected = COLOURS[0];
+var tool = "paint";
+var drawing = false;
+var paletteEl = document.getElementById("palette");
+var fillBtn = document.getElementById("fill");
+var eraserBtn = document.getElementById("eraser");
+var saveBtn = document.getElementById("save");
+function drawBoard() {
+  ctx.clearRect(0, 0, board.width, board.height);
+  for (var y = 0; y < N; y = y + 1) {
+    for (var x = 0; x < N; x = x + 1) {
+      ctx.fillStyle = pixels[y][x] || (((x + y) % 2 === 0) ? "#ffffff" : "#eef2f7");
+      ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x * CELL + 0.5, y * CELL + 0.5, CELL - 1, CELL - 1);
+    }
+  }
+}
+function drawPreview() {
+  pctx.clearRect(0, 0, preview.width, preview.height);
+  var scale = preview.width / N;
+  var offset = ANIMATE ? Math.sin(performance.now() / 300) * scale * 0.6 : 0;
+  pctx.save();
+  pctx.translate(offset, 0);
+  for (var y = 0; y < N; y = y + 1) {
+    for (var x = 0; x < N; x = x + 1) {
+      if (!pixels[y][x]) continue;
+      pctx.fillStyle = pixels[y][x];
+      pctx.fillRect(x * scale, y * scale, scale, scale);
+    }
+  }
+  pctx.restore();
+}
+function update() { drawBoard(); drawPreview(); }
+function setCell(x, y, colour) {
+  if (x < 0 || y < 0 || x >= N || y >= N) return;
+  pixels[y][x] = colour;
+}
+function paint(x, y) {
+  var colour = tool === "erase" ? "" : selected;
+  setCell(x, y, colour);
+  if (MIRROR) setCell(N - 1 - x, y, colour);
+  update();
+}
+function floodFill(sx, sy) {
+  var target = pixels[sy][sx];
+  if (target === selected) return;
+  var stack = [[sx, sy]];
+  while (stack.length > 0) {
+    var point = stack.pop();
+    var x = point[0];
+    var y = point[1];
+    if (x < 0 || y < 0 || x >= N || y >= N) continue;
+    if (pixels[y][x] !== target) continue;
+    pixels[y][x] = selected;
+    stack.push([x + 1, y]);
+    stack.push([x - 1, y]);
+    stack.push([x, y + 1]);
+    stack.push([x, y - 1]);
+  }
+  update();
+}
+function cellFromEvent(event) {
+  var rect = board.getBoundingClientRect();
+  var x = Math.floor(((event.clientX - rect.left) / rect.width) * N);
+  var y = Math.floor(((event.clientY - rect.top) / rect.height) * N);
+  return { x: Math.max(0, Math.min(N - 1, x)), y: Math.max(0, Math.min(N - 1, y)) };
+}
+board.addEventListener("pointerdown", function (event) {
+  board.setPointerCapture(event.pointerId);
+  var cell = cellFromEvent(event);
+  if (tool === "fill") { floodFill(cell.x, cell.y); return; }
+  drawing = true;
+  paint(cell.x, cell.y);
+});
+board.addEventListener("pointermove", function (event) {
+  if (!drawing) return;
+  var cell = cellFromEvent(event);
+  paint(cell.x, cell.y);
+});
+function stopDrawing() { drawing = false; }
+board.addEventListener("pointerup", stopDrawing);
+board.addEventListener("pointercancel", stopDrawing);
+board.addEventListener("pointerleave", stopDrawing);
+function setTool(next) {
+  tool = next;
+  fillBtn.setAttribute("aria-pressed", String(tool === "fill"));
+  fillBtn.classList.toggle("on", tool === "fill");
+  eraserBtn.setAttribute("aria-pressed", String(tool === "erase"));
+  eraserBtn.classList.toggle("on", tool === "erase");
+}
+fillBtn.addEventListener("click", function () { setTool(tool === "fill" ? "paint" : "fill"); });
+eraserBtn.addEventListener("click", function () { setTool(tool === "erase" ? "paint" : "erase"); });
+for (var i = 0; i < COLOURS.length; i = i + 1) {
+  (function (colour) {
+    var swatch = document.createElement("button");
+    swatch.type = "button";
+    swatch.className = "swatch";
+    swatch.style.background = colour;
+    swatch.setAttribute("aria-label", "Colour " + colour);
+    swatch.addEventListener("click", function () {
+      selected = colour;
+      setTool("paint");
+      var all = paletteEl.querySelectorAll(".swatch");
+      for (var j = 0; j < all.length; j = j + 1) all[j].classList.toggle("chosen", all[j] === swatch);
+    });
+    paletteEl.appendChild(swatch);
+    if (i === 0) swatch.classList.add("chosen");
+  })(COLOURS[i]);
+}
+saveBtn.addEventListener("click", function () {
+  var sprite = document.createElement("canvas");
+  sprite.width = N;
+  sprite.height = N;
+  var sctx = sprite.getContext("2d");
+  for (var y = 0; y < N; y = y + 1) {
+    for (var x = 0; x < N; x = x + 1) {
+      if (pixels[y][x]) { sctx.fillStyle = pixels[y][x]; sctx.fillRect(x, y, 1, 1); }
+    }
+  }
+  if (K.exportPng) K.exportPng(sprite, "my-sprite");
+});
+function loop() {
+  drawPreview();
+  if (ANIMATE) requestAnimationFrame(loop);
+}
+update();
+loop();
+console.log("Pixel art ready: " + N + "x" + N + ".");`;
+
+  return { html, css, js };
+}
+
+const pixelArt = pixelArtFiles(PIXEL_ART_DEFAULTS);
+
 // The gallery list. `apps/web/scripts/check-templates.ts` gates its invariants
 // in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
 // and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
@@ -2824,6 +3031,57 @@ export const TEMPLATES: StarterTemplate[] = [
       generate: beatMachineFiles,
     },
   },
+  {
+    id: "pixel-art",
+    title: "Pixel Art Studio",
+    description: "Paint a tiny grid and make a sprite.",
+    tier: "builder",
+    emoji: "🎨",
+    files: pixelArt,
+    knobs: {
+      specs: [
+        {
+          kind: "choice",
+          id: "grid",
+          label: "Grid size",
+          hint: "How many little squares.",
+          options: [
+            { value: "8", label: "8 × 8" },
+            { value: "16", label: "16 × 16" },
+            { value: "32", label: "32 × 32" },
+          ],
+          default: "16",
+        },
+        {
+          kind: "choice",
+          id: "palette",
+          label: "Palette",
+          hint: "Pick the colours.",
+          options: [
+            { value: "bright", label: "Bright", swatch: "#ef4444" },
+            { value: "pastel", label: "Pastel", swatch: "#fca5a5" },
+            { value: "gameboy", label: "Game Boy", swatch: "#8bac0f" },
+          ],
+          default: "bright",
+        },
+        {
+          kind: "toggle",
+          id: "mirror",
+          label: "Mirror",
+          hint: "Paint both sides at once.",
+          default: false,
+        },
+        {
+          kind: "toggle",
+          id: "animatePreview",
+          label: "Animate preview",
+          hint: "Make the preview bounce.",
+          default: true,
+        },
+      ],
+      generate: pixelArtFiles,
+    },
+  },
 ];
 
 /**
@@ -2863,6 +3121,7 @@ export const PROJECT_KINDS: Record<string, string> = {
   "prompt-lab": "Prompt lab",
   "fireworks-lab": "Fireworks lab",
   "beat-machine": "Beat machine",
+  "pixel-art": "Pixel art",
 };
 
 /** Human label for a project's template id — never show `lesson:*` to a child. */
