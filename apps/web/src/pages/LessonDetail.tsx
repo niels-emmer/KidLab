@@ -487,6 +487,13 @@ export function LessonDetailPage() {
               ))}
             </div>
           ) : null}
+
+          <Link
+            to={`/studio?lesson=${encodeURIComponent(lesson.slug)}`}
+            className="focus-ring mt-2 inline-flex min-h-11 items-center text-sm font-bold text-muted-foreground hover:text-foreground hover:underline"
+          >
+            More Make starters →
+          </Link>
         </StepCard>
       </section>
 

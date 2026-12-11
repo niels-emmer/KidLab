@@ -1,8 +1,9 @@
 # PLAN — Learning Flow: Learn ↔ Play ↔ Make
 
-**Status:** in progress — PR A implements phases 0–3 (data, routing, Learn → Make,
-Play → Make for code). PR B implements phases 4–7 (sandboxes, puzzle routing, UI
-continuity, content). Phase 8 verifies both.
+**Status:** phases 0–7 implemented. PR A (merged) delivered the contract, the data
+and Learn/Play → Make; PR B delivers the four sandboxes, puzzle routing, UI
+continuity and the content pass. Phase 8 — release, deploy and the kid test — is
+still to come.
 **Target release:** 1.6.0.
 **Goal:** every lesson is a complete learning loop — a concept (Learn), a practice
 mission (Play), and a creation (Make) — with links that work in both directions and
@@ -101,9 +102,10 @@ Ship order: Turtle → Step → Rule → Page. If scope must shrink, ship Turtle
 (the two most-used concepts) and label Step/Page lessons as "Play only"
 temporarily.
 
-Until a sandbox lands, a lesson whose primary Make is that sandbox renders the next
-best real project (its declared secondary template) instead of a dead button;
-`check:flow` prints the pending list on every run.
+All four shipped in PR B, so `PENDING_GALLERY_TEMPLATES` is empty and every lesson
+opens its real primary Make. `check:flow` keeps the mechanism for the next sandbox:
+a lesson may name an id that is not live yet only if it is listed there, and the
+list must be pruned when it ships.
 
 ## 5. Play → Make routing
 

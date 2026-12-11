@@ -98,7 +98,12 @@ apps/web/
                           StudioEditor, Scoreboard, Parent (+ parent/ tabs:
                           Profiles, Stats, Invites, Lessons, Logs, Settings).
   src/lib/api.ts          Typed fetch client, ApiError, session cookie.
-  src/lib/templates.ts    16 starter templates with per-template knob schemas.
+  src/lib/templates.ts    20 starter templates with per-template knob schemas.
+  src/lib/sandboxes.ts    File trios for the four learning-flow sandboxes
+                          (turtle-studio, step-sequencer, rule-playground,
+                          page-builder) that templates.ts registers.
+  src/lib/flow.ts         The Learn ↔ Play ↔ Make contract (LESSON_FLOW,
+                          CHALLENGE_MAKE, CHALLENGE_KINDS).
   src/lib/storage.ts      Legacy completed-challenge import, theme/reading prefs.
   src/assets/             Bundled illustrations: illustrations/, mascot/, icons/ (hashed WebP).
   src/index.css           HSL design tokens, .touch-target, prose styles.

@@ -83,6 +83,34 @@ challenge page shows a "From lesson" link back.
 - Parent CRUD (`POST/PUT /api/lessons`) accepts an optional `challengeSlugs`
   array and rejects unknown slugs with `400`.
 
+### The flow contract (one mission set, one Make)
+
+Every lesson is a three-step path — **Learn → Play → Make** — and the written
+content has to match it, or the page and the prose disagree.
+
+- **One primary mission.** `challengeSlugs[0]` is *the* mission the lesson names
+  in its prose; `[1..]` are "more missions". If the text says "try the Rain
+  Button challenge", that slug must be in the lesson's list. Never name a mission
+  the lesson does not link to.
+- **One primary Make.** `lessons.make_template_id` is a gallery template id, or
+  the sentinel `starter` (a code lesson whose own starter files are the Make).
+  `alternative_template_ids` are "another way". The prose may mention the Make by
+  the same name the gallery uses.
+- **Where the values come from.** `apps/web/src/lib/flow.ts` (`LESSON_FLOW`) is the
+  authored table; `apps/api/src/data/lesson-make.json` mirrors it for the seed and
+  `check:flow` fails CI if the two drift, if a lesson has no Make, if a Make id is
+  unknown, or if a gallery template is referenced by no lesson.
+- **Naming rules.** Use the mission title as it appears in `challenges.title` and
+  the template title as it appears in `TEMPLATES[].title`. A lesson body that says
+  "build a weather window" is right; "build the weather project" is not.
+- **No generic hand-offs.** Never write "go to Play" or "open the Studio" as the
+  next step; the page's path strip already offers the exact mission and Make, and
+  `check:flow` keeps those links valid.
+- **Play → Make by kind.** A challenge's Make comes from `CHALLENGE_MAKE` (code →
+  the learner's own project; turtle → Turtle Studio; sequence → Step Sequencer;
+  builder/ruleworld/choice → Rule Playground; htmllab → Page Builder), so new
+  content does not declare a Make at all.
+
 ---
 
 ## 3. Authoring constraints (non-negotiable)

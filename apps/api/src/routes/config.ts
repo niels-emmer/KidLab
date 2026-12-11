@@ -15,6 +15,31 @@ import { onboardingState } from '../lib/onboarding';
 // these ids are what Studio sends as `project.template`.
 // apps/web/scripts/check-templates.ts enforces that the two lists match exactly.
 const TEMPLATES = [
+  // Learning-flow sandboxes (docs/PLAN-LEARNING-FLOW.md §4).
+  {
+    id: 'turtle-studio',
+    title: 'Turtle Studio',
+    description: 'Tap Forward, Turn and Repeat, then watch the turtle draw.',
+    tier: 'both',
+  },
+  {
+    id: 'step-sequencer',
+    title: 'Step Sequencer',
+    description: 'Put steps in order, then run them one at a time.',
+    tier: 'both',
+  },
+  {
+    id: 'rule-playground',
+    title: 'Rule Playground',
+    description: 'Move a cat and a mouse, then build a WHEN … THEN rule.',
+    tier: 'both',
+  },
+  {
+    id: 'page-builder',
+    title: 'Page Builder',
+    description: 'Stack boxes into a real page and peek at the tags.',
+    tier: 'both',
+  },
   {
     id: 'blank-web-app',
     title: 'Blank Web App',

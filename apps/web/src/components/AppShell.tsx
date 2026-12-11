@@ -94,7 +94,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="ml-auto flex items-center gap-2">
             <SoundToggle />
-            <ThemeToggle className={isPreview ? "hidden lg:inline-flex" : "hidden md:inline-flex"} />
+            <ThemeToggle />
             {isParent || isPreview ? (
               <GrownupsMenu onSignOut={signOut} />
             ) : profile ? (
@@ -223,7 +223,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <div className="px-3 py-2">
               <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Theme</p>
-              <ThemeToggle className="mt-2 flex w-full justify-between" />
+              <ThemeToggle className="mt-2" />
             </div>
 
             <div className="my-3 h-px bg-border" />

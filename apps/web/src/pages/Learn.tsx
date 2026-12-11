@@ -1,11 +1,12 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, BookOpen, CheckCircle2, PlayCircle, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, PlayCircle, Sparkles, Wand2 } from "lucide-react";
 import { api, type Lesson, type LessonTier } from "@/lib/api";
 import { PageHeading } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { SectionArt } from "@/components/Art";
+import { makeRouteLabel } from "@/lib/flow";
 import { cn } from "@/lib/utils";
 
 type Filter = "all" | Exclude<LessonTier, "both">;
@@ -154,6 +155,12 @@ export function LearnPage() {
                       Open lesson
                       <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
                     </span>
+                    {lesson.makeTemplateId ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground">
+                        <Wand2 className="size-3.5" />
+                        {makeRouteLabel(lesson.makeTemplateId)}
+                      </span>
+                    ) : null}
                     {lesson.videoUrl || lesson.videoPath ? (
                       <span className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
                         <PlayCircle className="size-4" />

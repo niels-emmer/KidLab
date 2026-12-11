@@ -92,8 +92,10 @@ and an agentic build.
   a new parent password, then each existing child gets a one-time claim code so they
   can pick a username and password without losing their work. The PIN system is
   gone — there is no `PARENT_PIN` and no PIN-gated dashboard any more.
-- **A kid-friendly Studio.** Sixteen starter templates, from a one-finger sound
-  machine to a platformer, with per-template Explorer controls where they fit.
+- **A kid-friendly Studio.** Twenty starter templates, from a one-finger sound
+  machine to a platformer and the four learning-flow sandboxes (Turtle Studio,
+  Step Sequencer, Rule Playground, Page Builder), with per-template Explorer
+  controls where they fit.
   HTML/CSS/JS editors with CodeMirror, a sandboxed live preview, a console, and
   version history with automatic snapshots (at most one per minute) plus manual
   restore.

@@ -1,4 +1,10 @@
 import type { LessonTier, ProjectFiles } from "@/lib/api";
+import {
+  pageBuilderFiles,
+  rulePlaygroundFiles,
+  stepSequencerFiles,
+  turtleStudioFiles,
+} from "./sandboxes.ts";
 
 /**
  * A single Explorer control. One schema per template keeps the panel honest:
@@ -2324,6 +2330,76 @@ const platformerKit = platformerKitFiles(PLATFORMER_DEFAULTS);
 // in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
 // and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
 export const TEMPLATES: StarterTemplate[] = [
+  /**
+   * The learning-flow sandboxes (docs/PLAN-LEARNING-FLOW.md §4). Each one is the
+   * Make half of the matching Play vocabulary: turtle, sequence, rule, page.
+   */
+  {
+    id: "turtle-studio",
+    title: "Turtle Studio",
+    description: "Tap Forward, Turn and Repeat, then watch the turtle draw.",
+    tier: "both",
+    emoji: "🐢",
+    files: turtleStudioFiles(9),
+    knobs: {
+      specs: [
+        {
+          kind: "choice",
+          id: "grid",
+          label: "Grid size",
+          hint: "A bigger grid means smaller steps.",
+          options: [
+            { value: "7", label: "7 × 7" },
+            { value: "9", label: "9 × 9" },
+            { value: "11", label: "11 × 11" },
+          ],
+          default: "9",
+        },
+      ],
+      generate: (values) => turtleStudioFiles(Number(values.grid ?? 9)),
+    },
+  },
+  {
+    id: "step-sequencer",
+    title: "Step Sequencer",
+    description: "Put steps in order, then run them one at a time.",
+    tier: "both",
+    emoji: "🔢",
+    files: stepSequencerFiles(),
+  },
+  {
+    id: "rule-playground",
+    title: "Rule Playground",
+    description: "Move a cat and a mouse, then build a WHEN … THEN rule.",
+    tier: "both",
+    emoji: "🐱",
+    files: rulePlaygroundFiles(),
+  },
+  {
+    id: "page-builder",
+    title: "Page Builder",
+    description: "Stack boxes into a real page and peek at the tags.",
+    tier: "both",
+    emoji: "🧱",
+    files: pageBuilderFiles("sunny"),
+    knobs: {
+      specs: [
+        {
+          kind: "choice",
+          id: "theme",
+          label: "Page colours",
+          hint: "Pick a palette for your page.",
+          options: [
+            { value: "sunny", label: "Sunny", swatch: "#fffbeb" },
+            { value: "night", label: "Night", swatch: "#0f172a" },
+            { value: "meadow", label: "Meadow", swatch: "#f0fdf4" },
+          ],
+          default: "sunny",
+        },
+      ],
+      generate: (values) => pageBuilderFiles(String(values.theme ?? "sunny")),
+    },
+  },
   {
     id: "blank-web-app",
     title: "Blank Web App",
@@ -3083,6 +3159,10 @@ export function getTemplate(id: string): StarterTemplate | undefined {
 // Exported so apps/web/scripts/check-templates.ts can assert every gallery id
 // has a kid-facing label (a missing entry renders "Starter project").
 export const PROJECT_KINDS: Record<string, string> = {
+  "turtle-studio": "Turtle studio",
+  "step-sequencer": "Step sequencer",
+  "rule-playground": "Rule playground",
+  "page-builder": "Page builder",
   "blank-web-app": "Web app starter",
   "canvas-arcade": "Arcade game",
   "interactive-story": "Story",
