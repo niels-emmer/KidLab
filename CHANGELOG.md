@@ -7,6 +7,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-11
+
+Every lesson is now a complete loop — **Learn → Play → Make** — with one primary
+mission and one primary Make, links that work in both directions, and two new
+Studio behaviours: Play can become a project, and every project remembers where it
+came from.
+
+### Added
+
+- **Four learning-flow sandboxes** in the Studio gallery (20 templates total):
+  Turtle Studio, Step Sequencer, Rule Playground and Page Builder. Each continues
+  the Play vocabulary it belongs to and is tap-only with an Explorer knob or two.
+- **Learn → Make for every lesson.** `lessons.make_template_id` plus
+  `alternative_template_ids`, seeded for all 19 lessons by `CONTENT_REVISION` 7.
+  Code lessons make from their own starter, unplugged lessons from a template, and
+  every lesson has "another way" links.
+- **Play → Make for every challenge.** Code challenges keep the learner's own code
+  ("Keep building"); turtle/sequence/rule/builder/choice/htmllab missions open the
+  matching sandbox ("Make your own turtle" and friends). 34/34 resolve.
+- **Project provenance.** `projects.source_kind` + `source_slug`, with an idempotent
+  backfill for existing projects, a "From lesson/challenge: <title>" line in the
+  editor and a back-link that only renders when the target still exists.
+- **Continuity UI.** The three-step path strip on a lesson, "Recommended for
+  <lesson>" in Studio, "What's next" in the editor, and "Continue your path" on
+  Home. The Learn and Play lists label each item's Make.
+- **Theme cycle button**: one 48 px Sun/Moon/Monitor button at every width,
+  replacing the three-segment control (which was hidden on narrow screens).
+- `check:flow` (CI): 19 lessons, 34 challenges, template coverage, no pending
+  sandboxes, and equality with the API's seed mirrors.
+
+### Changed
+
+- `LESSON_TEMPLATE_LINKS` retired: the flow contract (`apps/web/src/lib/flow.ts`)
+  covers all 19 lessons instead of ten, and the litmus is one Make per lesson.
+
+### Fixed
+
+- A partial `PUT /api/lessons/:id` no longer resets `summary`, `contentMd` and
+  `tier` (a zod `.default()` survived `.partial()`).
+- Turtle Studio closes its repeat scope on any row removal, and a new Repeat
+  always starts at the top level.
+- The Step Sequencer hint names the ↑/↓ buttons that actually reorder a step.
+
+### Known gaps
+
+- Sandbox state (turtle program, steps, rule, page boxes) lives in the iframe and
+  is not yet written back into the project files.
+- The lesson prose pass that names each Make in the lesson body is still to come;
+  the rendered path strip already names it.
+
 ## [1.5.2] - 2026-12-11
 
 Every lesson now knows which missions continue it, so an unplugged lesson's

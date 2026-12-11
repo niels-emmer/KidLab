@@ -1,7 +1,7 @@
 {
   "name": "kidlab",
   "private": true,
-  "version": "1.5.2",
+  "version": "1.6.0",
   "description": "KidLab — a self-hosted family coding & AI playground (convenience scripts, no workspaces)",
   "scripts": {
     "api:install": "npm --prefix apps/api install",
