@@ -183,6 +183,29 @@ function readApiMirrorIds(): string[] {
   return ids;
 }
 
+/**
+ * The API catalogue's titles. `check:content` resolves each lesson's Make name
+ * from this same list, so a title that drifts from the gallery would make the
+ * prose gate disagree with what a child actually sees.
+ */
+function readApiMirrorTitles(): Map<string, string> {
+  const configPath = fileURLToPath(
+    new URL("../../../apps/api/src/routes/config.ts", import.meta.url),
+  );
+  const source = fs.readFileSync(configPath, "utf8");
+  const start = source.indexOf("const TEMPLATES = [");
+  const end = start === -1 ? -1 : source.indexOf("];", start);
+  if (start === -1 || end === -1) {
+    throw new Error("could not locate the TEMPLATES array in apps/api/src/routes/config.ts");
+  }
+  const block = source.slice(start, end);
+  const titles = new Map<string, string>();
+  const entry = /\{\s*id:\s*'([^']+)',\s*title:\s*'([^']+)'/g;
+  let match: RegExpExecArray | null;
+  while ((match = entry.exec(block)) !== null) titles.set(match[1], match[2]);
+  return titles;
+}
+
 function main(): void {
   let failures = 0;
   const seen = new Set<string>();
@@ -232,6 +255,33 @@ function main(): void {
       }
       if (extraInApi.length > 0) {
         console.log(`     - [api-mirror] extra in config.ts: ${extraInApi.join(", ")}`);
+      }
+    }
+  }
+
+  // Titles must match too: lesson prose names the Make by the gallery title, and
+  // `check:content` resolves that title from config.ts.
+  let mirrorTitles: Map<string, string> = new Map();
+  try {
+    mirrorTitles = readApiMirrorTitles();
+  } catch (error) {
+    failures += 1;
+    console.log("FAIL api-mirror-titles");
+    console.log(`     - [api-mirror] ${String(error)}`);
+  }
+  if (mirrorTitles.size > 0) {
+    const drift = TEMPLATES.filter(
+      (template) => mirrorTitles.get(template.id) !== template.title,
+    );
+    if (drift.length === 0) {
+      console.log("OK   api-mirror-titles");
+    } else {
+      failures += drift.length;
+      console.log("FAIL api-mirror-titles");
+      for (const template of drift) {
+        console.log(
+          `     - [api-mirror] ${template.id}: web '${template.title}' != api '${mirrorTitles.get(template.id)}'`,
+        );
       }
     }
   }

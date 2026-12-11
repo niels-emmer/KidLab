@@ -5,6 +5,12 @@ export interface ProjectFiles {
   html: string;
   css: string;
   js: string;
+  /**
+   * Persisted sandbox model (Turtle program, Step list, Rule, Page tree).
+   * Optional and backward-compatible: old projects simply have no state. The
+   * server caps it (docs/INVARIANTS.md INV-25), so treat it as untrusted data.
+   */
+  state?: Record<string, unknown> | null;
 }
 
 export interface Profile {
@@ -595,7 +601,7 @@ export interface AgentPlanStep {
 
 export interface AgentDiff {
   id: string;
-  file: keyof ProjectFiles;
+  file: Exclude<keyof ProjectFiles, "state">;
   summary: string;
   unifiedDiff: string;
   newContent: string;

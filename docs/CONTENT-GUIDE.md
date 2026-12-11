@@ -45,7 +45,10 @@ Seeding runs on every boot and is idempotent, in two mechanisms:
 `seeded_v2` added the eight logic modules and `CONTENT_REVISION` 4 moved them
 ahead of markup; revision 5 inserted the HTML-is-boxes bridge; revision 6 added
 the lesson → challenge links (`lessons.challenge_slugs`), backfilled for existing
-databases. The current seed is 19 lessons / 34 challenges.
+databases. Revision 7 added the Make half (`make_template_id` +
+`alternative_template_ids`); revision 8 rewrote every lesson body to name its
+linked mission(s) and primary Make. The current seed is 19 lessons / 34
+challenges.
 
 **`CONTENT_REVISION`** guards *authored text*, which has to overwrite rows that
 already exist. Inserting a row that is already present is a no-op, so without
@@ -103,6 +106,12 @@ content has to match it, or the page and the prose disagree.
 - **Naming rules.** Use the mission title as it appears in `challenges.title` and
   the template title as it appears in `TEMPLATES[].title`. A lesson body that says
   "build a weather window" is right; "build the weather project" is not.
+- **The gate.** `npm --prefix apps/api run check:content` resolves those titles
+  from the seed (`CHALLENGE_SEEDS`, `LESSON_SEEDS.starter.title`) and the API
+  template catalogue (`apps/api/src/routes/config.ts`), then fails if a lesson
+  names none of its linked missions, omits its Make title, or names a challenge it
+  does not link to. `check:templates` keeps the web and API template titles equal,
+  so the prose cannot drift from the gallery.
 - **No generic hand-offs.** Never write "go to Play" or "open the Studio" as the
   next step; the page's path strip already offers the exact mission and Make, and
   `check:flow` keeps those links valid.
@@ -169,6 +178,31 @@ trio, plus (optionally) a `knobs` schema and a kid-facing label. To add one:
   fragment/JS.
 - Add the `TEMPLATES` entry, a `PROJECT_KINDS` label, and a matching entry in
   `apps/api/src/routes/config.ts`.
+
+### Sandbox state model
+
+A sandbox template may persist its model in `files.state` (optional,
+`Record<string, unknown>`, capped at 64 KiB — INV-25). The loop is:
+
+1. The child changes something in the sandbox; it calls `KIDLAB.saveState(obj)`.
+2. The prelude posts `{ type: 'kidlab-state', state }`; `SandboxPreview` accepts
+   it only from its own iframe and calls `onStateChange`.
+3. `StudioEditor` throttles that into `files.state`; the normal autosave and
+   Time Machine then store it with the project.
+4. On a fresh document, `buildSrcdoc` injects the saved state as
+   `KIDLAB.initialState`; the sandbox sanitises it and restores. Reset writes an
+   empty model back.
+
+Each sandbox owns its shape; the others must ignore it:
+
+| Sandbox | State |
+|---|---|
+| Turtle Studio | `{ program: Command[], drawn: boolean }` (replayed on load) |
+| Step Sequencer | `{ steps: { label, icon }[], loop: boolean }` |
+| Rule Playground | `{ where, rule, picked }` — object rooms, conditions/joiner/action |
+| Page Builder | `{ page: { header|main|footer: kind[] } }` — the built box tree |
+
+The page style (palette) stays in `files.css`; state stores the tree, not styling.
 
 `npm --prefix apps/web run check:templates` (also a CI step) enforces every rule
 above, the API mirror and retired-id labelling. Two other gates cover the learning
@@ -388,7 +422,7 @@ checklist.
 ```bash
 cd apps/api && npx tsc --noEmit && npm run build
 cd apps/web && npx tsc --noEmit && npm run build
-npm --prefix apps/api run check:content   # lesson → challenge links resolve
+npm --prefix apps/api run check:content   # links resolve; each lesson names its mission + Make
 npm --prefix apps/web run check:templates # gallery, API mirror, retired ids
 npm --prefix apps/web run check:flow      # Learn → Play → Make contract
 ```

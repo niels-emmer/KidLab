@@ -181,7 +181,8 @@ Read the middle out loud:
 - THEN the page says the cat goes outside
 - ELSE the page says the cat stays inside
 
-That is if / else. You met it as "Otherwise". This is the same idea wearing
+That is if / else. You met it as "otherwise" in an earlier module. This is the
+same idea wearing
 different clothes.
 
 ## 2. What the punctuation is for
@@ -246,6 +247,8 @@ a 1990s spreadsheet. You can ignore all of it.
    inside." and run it again.
 3. When that feels easy, take the **Add a Rain Button** challenge: a third
    button, and a third case your rule has to handle.
+
+Then make it your own in **Cat and the Weather**.
 
 ## Remember
 
@@ -570,6 +573,8 @@ Change one, run it, look. That is most of a game designer's job.
 
 Then take on **Count Your Bounces**.
 
+Then make it your own in **Breakout Mini-Game**.
+
 ## Remember
 
 - A game is REPEAT FOREVER: update, draw, again.
@@ -761,8 +766,10 @@ expect.
 
 ## Try This Now
 
-Open each **Bug Hunt** challenge. Each one ships broken on purpose. Read the
+Try **Bug 1 — The Fair Judge**, **Bug 2 — The Greedy Branch**, and **Bug 3 — The Missing Element**. Each one ships broken on purpose. Read the
 clue, run it, and fix it. When every check is green, you have debugged for real.
+
+Then make it your own in **Bug Hunt Dashboard**.
 
 ## Remember
 
@@ -1080,6 +1087,8 @@ AI engineering is teaching a model — or a wrapper around it — to say
 3. Predict something outside the pattern and notice the note never warns you.
 
 Then fix it in **Teach It Doubt**.
+
+Then make it your own in **Pattern Lab**.
 `,
   diagram: {
     kind: 'flow',
@@ -1264,6 +1273,8 @@ afterthought.
 3. Aim for 3 / 3.
 
 Then take on **Rewrite the Prompt**.
+
+Then make it your own in **Prompt Doctor**.
 `,
   diagram: {
     kind: 'steps',
@@ -1500,6 +1511,8 @@ Spec  ->  Plan  ->  Diff  ->  Test
 The starter is a Star Catcher arcade game. Use the built-in **Agent Stages**
 panel (Plan, Diff, Test) on this lesson to see each stage, then take on
 **Power-Ups & Scoreboard** and make the changes yourself.
+
+Then make it your own in **Star Catcher Arcade**.
 `,
   diagram: {
     kind: 'cycle',

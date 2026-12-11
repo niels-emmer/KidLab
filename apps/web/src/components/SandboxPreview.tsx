@@ -21,9 +21,18 @@ interface SandboxPreviewProps {
   onConsole?: (entry: ConsoleEntry) => void;
   /** Fired when a new document is loaded into the iframe, so callers can reset their console. */
   onRun?: () => void;
+  /**
+   * Fired when sandbox code calls `KIDLAB.saveState(...)`. The parent debounces
+   * this into `files.state`; the iframe is never reloaded by a state-only change,
+   * so the child's live work is not interrupted.
+   */
+  onStateChange?: (state: Record<string, unknown>) => void;
 }
 
 let consoleId = 0;
+
+/** Mirrors `MAX_STATE_BYTES` in apps/api/src/lib/validate.ts. */
+export const MAX_SANDBOX_STATE_BYTES = 64 * 1024;
 
 /**
  * Injected into the sandboxed document before the user's script. It forwards
@@ -138,8 +147,14 @@ const SOUND_BRIDGE = `
       );
     } catch (err) {}
   }
+  function saveState(state) {
+    try {
+      parent.postMessage({ type: "kidlab-state", state: state }, "*");
+    } catch (err) {}
+  }
   window.KIDLAB = {
     soundOn: soundOn,
+    initialState: __INITIAL_STATE__,
     unlockAudio: unlockAudio,
     tone: tone,
     beep: beep,
@@ -147,7 +162,8 @@ const SOUND_BRIDGE = `
     rand: rand,
     pick: pick,
     shuffle: shuffle,
-    exportPng: exportPng
+    exportPng: exportPng,
+    saveState: saveState
   };
 })();
 `;
@@ -157,10 +173,22 @@ function escapeCloser(source: string, tag: "script" | "style"): string {
   return source.replace(pattern, `<\\/${tag}`);
 }
 
+/**
+ * Serializes sandbox state for injection into the KIDLAB prelude. `\u003c`
+ * prevents a value containing `</script>` from closing the injected script tag;
+ * replacing with a function keeps `$` sequences in the JSON literal.
+ */
+function embedState(state: ProjectFiles["state"]): string {
+  return JSON.stringify(state ?? null).replace(/</g, "\\u003c");
+}
+
 export function buildSrcdoc(files: ProjectFiles, soundOn = false): string {
   const js = escapeCloser(files.js, "script");
   const css = escapeCloser(files.css, "style");
-  const soundBridge = SOUND_BRIDGE.replace("__SOUND_ON__", soundOn ? "true" : "false");
+  const soundBridge = SOUND_BRIDGE.replace("__SOUND_ON__", soundOn ? "true" : "false").replace(
+    "__INITIAL_STATE__",
+    () => embedState(files.state),
+  );
   return [
     "<!doctype html><html><head>",
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:;">`,
@@ -176,16 +204,22 @@ export function SandboxPreview({
   soundOn = false,
   onConsole,
   onRun,
+  onStateChange,
 }: SandboxPreviewProps) {
   const iframeRef = React.useRef<HTMLIFrameElement>(null);
   const onConsoleRef = React.useRef(onConsole);
   onConsoleRef.current = onConsole;
   const onRunRef = React.useRef(onRun);
   onRunRef.current = onRun;
+  const onStateChangeRef = React.useRef(onStateChange);
+  onStateChangeRef.current = onStateChange;
 
+  // `state` is a dependency so a Time Machine restore that only changes state
+  // rebuilds the document. Callers must not feed live iframe state back into
+  // `files` (see StudioEditor), or every save would reload the iframe.
   const srcdoc = React.useMemo(
     () => buildSrcdoc(files, soundOn),
-    [files.html, files.css, files.js, soundOn],
+    [files.html, files.css, files.js, files.state, soundOn],
   );
 
   // Reset the caller's console before a fresh document starts logging.
@@ -204,11 +238,23 @@ export function SandboxPreview({
             args?: unknown;
             dataUrl?: unknown;
             filename?: unknown;
+            state?: unknown;
           }
         | undefined;
       if (!data) return;
       if (data.type === "kidlab-save") {
         handleKidlabSave(data.dataUrl, data.filename);
+        return;
+      }
+      if (data.type === "kidlab-state") {
+        const state = data.state;
+        if (!state || typeof state !== "object" || Array.isArray(state)) return;
+        try {
+          if (JSON.stringify(state).length > MAX_SANDBOX_STATE_BYTES) return;
+        } catch {
+          return;
+        }
+        onStateChangeRef.current?.(state as Record<string, unknown>);
         return;
       }
       if (data.type !== "kidlab-console") return;

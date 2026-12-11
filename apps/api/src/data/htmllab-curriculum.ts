@@ -90,6 +90,8 @@ When it looks right, press Check. The page preview updates as you build.
 If you are a Builder, turn on **Peek at the tags** to see the real HTML you just
 made. Explorers can keep the friendly names.
 
+Try **Build a Simple Page**, **Make a Card**, **Make a List**, and **Make It Look Right** in Play, then build your own in **Page Builder**.
+
 ## Remember
 
 - A page is boxes inside boxes.

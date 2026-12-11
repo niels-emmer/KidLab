@@ -1,9 +1,12 @@
 # PLAN — Learning Flow: Learn ↔ Play ↔ Make
 
 **Status:** phases 0–7 implemented. PR A (merged) delivered the contract, the data
-and Learn/Play → Make; PR B delivers the four sandboxes, puzzle routing, UI
-continuity and the content pass. Phase 8 — release, deploy and the kid test — is
-still to come.
+and Learn/Play → Make; PR B delivered the four sandboxes, puzzle routing, UI
+continuity and the first content pass. The two remaining learning-flow gaps are
+closed: sandbox work now persists in `files.state` (INV-25), and all 19 lesson
+bodies name their linked mission(s) and primary Make, enforced by `check:content`.
+Phase 8's automated verification is green; the human kid test — a child doing
+Learn → Play → Make without coaching — is still to come.
 **Target release:** 1.6.0.
 **Goal:** every lesson is a complete learning loop — a concept (Learn), a practice
 mission (Play), and a creation (Make) — with links that work in both directions and
@@ -106,6 +109,13 @@ All four shipped in PR B, so `PENDING_GALLERY_TEMPLATES` is empty and every less
 opens its real primary Make. `check:flow` keeps the mechanism for the next sandbox:
 a lesson may name an id that is not live yet only if it is listed there, and the
 list must be pruned when it ships.
+
+**Persistence (closed).** Each sandbox keeps its model in the project, not just
+the iframe: it calls `KIDLAB.saveState(...)`, `StudioEditor` throttles that into
+`files.state`, and the normal autosave / Time Machine stores it. On load the saved
+state is injected as `KIDLAB.initialState` and the sandbox restores itself. State
+is optional, capped at 64 KiB, and source-checked (INV-25). The shape per sandbox
+is documented in `CONTENT-GUIDE.md` §3 ("Sandbox state model").
 
 ## 5. Play → Make routing
 
