@@ -43,6 +43,7 @@ import { AgentWorkflow } from "@/components/AgentWorkflow";
 import { MentorDrawer } from "@/components/MentorDrawer";
 import { ErrorState, LoadingState } from "@/components/States";
 import { formatDateTime, cn } from "@/lib/utils";
+import { useSoundEnabled } from "@/lib/storage";
 
 type EditorMode = "builder" | "explorer" | "agent";
 
@@ -82,6 +83,7 @@ export function StudioEditorPage() {
     css: "",
     js: "",
   });
+  const soundOn = useSoundEnabled();
 
   const [mentorOpen, setMentorOpen] = React.useState(false);
   const [versionOpen, setVersionOpen] = React.useState(false);
@@ -407,6 +409,7 @@ export function StudioEditorPage() {
             <SandboxPreview
               files={previewFiles}
               title="Live preview"
+              soundOn={soundOn}
               onRun={() => setConsoleLines([])}
               onConsole={(entry) => setConsoleLines((prev) => [...prev.slice(-199), entry])}
             />

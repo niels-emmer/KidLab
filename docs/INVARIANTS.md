@@ -54,6 +54,8 @@ column as the place to check first.
 
   Console output reaches the parent only through `postMessage` sent *from* the
   iframe; the parent accepts a message only when `event.source === iframe.contentWindow`.
+  `allow="autoplay"` is granted deliberately so a tap inside the preview can
+  start synthesised audio; the `sandbox` attribute and the CSP string are unchanged.
 - **Why.** `allow-same-origin` combined with `allow-scripts` lets the frame reach the
   parent origin and defeats the sandbox. The CSP blocks network egress from child code.
 - **Where.** `apps/web/src/components/SandboxPreview.tsx` (`buildSrcdoc`,
