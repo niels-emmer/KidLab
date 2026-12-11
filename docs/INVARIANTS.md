@@ -419,8 +419,10 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
   `CHALLENGE_MAKE`, never from per-row data, except `challenges.make_template_id`
   as an explicit override. Every `POST /api/projects` carries
   `sourceKind`/`sourceSlug`; a `lesson`/`challenge` slug must name a real row
-  (`400` otherwise) so the back-link can never 404, and the seed never stores a
-  `starter` Make on an unplugged lesson.
+  (`400` otherwise), the provenance backfill only records `lesson` for a lesson
+  that still exists, and Studio renders the back-link only after the slug
+  resolves — a deleted module shows plain text, never a 404. The seed never
+  stores a `starter` Make on an unplugged lesson.
 - **Why.** The lesson → mission link already had one mapping and one gate; the
   Make half drifted because each page guessed (two competing CTAs on the six
   Stage-2 lessons, nine lessons with none). Provenance is only useful if it is

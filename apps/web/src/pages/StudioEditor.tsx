@@ -67,11 +67,15 @@ export function StudioEditorPage() {
   const { toast } = useToast();
 
   const [project, setProject] = React.useState<Project | null>(null);
-  /** Where this project came from, with the lesson/challenge title once resolved. */
+  /**
+   * Where this project came from. `title` stays null until the lesson/challenge
+   * lookup confirms the target still exists: a deleted lesson must never become a
+   * dead "From lesson" link, so the slug is shown as plain text instead.
+   */
   const [origin, setOrigin] = React.useState<{
     kind: "lesson" | "challenge";
     slug: string;
-    title: string;
+    title: string | null;
   } | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -115,18 +119,18 @@ export function StudioEditorPage() {
       savedRef.current = snapshot(data.title, data.files);
       setSaveState("saved");
 
-      // Provenance: show the slug immediately, then swap in the real title.
+      // Provenance: show the slug immediately, link to it only once it resolves.
       if (data.sourceKind !== "template" && data.sourceSlug) {
         const kind = data.sourceKind;
         const originSlug = data.sourceSlug;
-        setOrigin({ kind, slug: originSlug, title: originSlug });
+        setOrigin({ kind, slug: originSlug, title: null });
         const lookup = kind === "challenge" ? api.listChallenges() : api.listLessons();
         void lookup
           .then((rows) => {
             const match = rows.find((row) => row.slug === originSlug);
-            if (match) setOrigin({ kind, slug: originSlug, title: match.title });
+            setOrigin({ kind, slug: originSlug, title: match ? match.title : null });
           })
-          .catch(() => undefined);
+          .catch(() => setOrigin({ kind, slug: originSlug, title: null }));
       } else {
         setOrigin(null);
       }
@@ -418,13 +422,20 @@ export function StudioEditorPage() {
           </p>
         </div>
         {origin ? (
-          <Link
-            to={`/${origin.kind === "lesson" ? "learn" : "challenges"}/${origin.slug}`}
-            className="focus-ring mt-1 inline-flex min-h-9 items-center gap-1.5 pl-14 text-sm font-bold text-primary hover:underline"
-          >
-            <BookOpen className="size-4" />
-            From {origin.kind}: {origin.title}
-          </Link>
+          origin.title ? (
+            <Link
+              to={`/${origin.kind === "lesson" ? "learn" : "challenges"}/${origin.slug}`}
+              className="focus-ring mt-1 inline-flex min-h-9 items-center gap-1.5 pl-14 text-sm font-bold text-primary hover:underline"
+            >
+              <BookOpen className="size-4" />
+              From {origin.kind}: {origin.title}
+            </Link>
+          ) : (
+            <p className="mt-1 flex min-h-9 items-center gap-1.5 pl-14 text-sm font-bold text-muted-foreground">
+              <BookOpen className="size-4" />
+              From {origin.kind}: {origin.slug}
+            </p>
+          )
         ) : null}
       </header>
 

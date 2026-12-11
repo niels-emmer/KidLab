@@ -308,7 +308,13 @@ function backfillProjectProvenance(db: DB): void {
   for (const project of rows) {
     if (project.sourceSlug) continue;
     const lessonSlug = project.template.startsWith('lesson:') ? project.template.slice(7) : '';
-    if (lessonSlug && KEBAB_ID.test(lessonSlug)) {
+    // Only claim lesson provenance for a lesson that still exists; a stale
+    // `lesson:<slug>` template must not become a back-link to a deleted module.
+    const lessonExists =
+      lessonSlug !== '' &&
+      KEBAB_ID.test(lessonSlug) &&
+      db.select({ slug: schema.lessons.slug }).from(schema.lessons).where(eq(schema.lessons.slug, lessonSlug)).all().length > 0;
+    if (lessonExists) {
       db.update(schema.projects)
         .set({ sourceKind: 'lesson', sourceSlug: lessonSlug })
         .where(eq(schema.projects.id, project.id))
