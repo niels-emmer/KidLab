@@ -48,6 +48,14 @@ magnifier, lightbulb, medal, gem) in section headers and trophies. Artwork is
 bundled as hashed WebP, so there is no CDN or external asset request. Preparation
 and placement decisions are recorded in [`docs/UI-SPEC.md`](./UI-SPEC.md) §4.4.
 
+**Lesson ↔ mission continuity — done.** Every lesson now carries
+`challengeSlugs`, so an unplugged lesson's "Do this one together" panel lists its
+real missions (title + kind) and "Go to Play" opens the primary one instead of the
+generic Play list. The challenge page shows a "From lesson" link back, and
+`/challenges?lesson=<slug>` filters Play to that lesson's missions. The mapping is
+validated at boot and in CI (`check:content`); existing databases upgrade via
+`CONTENT_REVISION` 6.
+
 ---
 
 ## Curriculum status
@@ -80,8 +88,8 @@ no lesson of its own).
 Totals: **19 lessons, 34 challenges** (8 code, 7 rule world, 4 choice, 3 builder,
 5 turtle, 3 sequence, 4 htmllab). Modules 1–13 are unplugged or no-typing: no
 editor, no starter project. The HTML-is-boxes bridge shipped as
-`CONTENT_REVISION` 5 in 1.3.0; the three Stage 2 AI modules (17–19) are the open
-review item below.
+`CONTENT_REVISION` 5 in 1.3.0 and lesson → challenge links as revision 6; the
+three Stage 2 AI modules (17–19) are the open review item below.
 
 ---
 

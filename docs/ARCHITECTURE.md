@@ -119,7 +119,7 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | `password_resets` | `id` PK · `account_id` (idx) · `token_hash` (unique) · `created_at` · `expires_at` · `used_at` |
 | `login_attempts` | `id` PK · `username` · `ip` · `success` INT · `at` (idx on username+ip+at) |
 | `progress` | `id` PK · `profile_id` · `kind` CHECK(challenge,lesson) · `slug` · `created_at` — unique `(profile_id, kind, slug)` |
-| `lessons` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` CHECK(explorer,builder,both) · `ord` (idx) · `content_md` · `diagram` JSON null · `video_url` null · `video_path` null · `starter` JSON · `kind` CHECK(code,unplugged) default `code` · `created_at` |
+| `lessons` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` CHECK(explorer,builder,both) · `ord` (idx) · `content_md` · `diagram` JSON null · `video_url` null · `video_path` null · `starter` JSON · `kind` CHECK(code,unplugged) default `code` · `challenge_slugs` JSON default `[]` (lesson → mission) · `created_at` |
 | `challenges` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` · `ord` (idx) · `instructions_md` · `starter_files` JSON · `hints` JSON · `checks` JSON · `kind` (`code,ruleworld,choice,turtle,builder,sequence,htmllab`) default `code` · `puzzle` JSON null · `created_at` |
 | `projects` | `id` PK · `profile_id` (idx) · `title` · `template` · `files` JSON · `created_at` · `updated_at` |
 | `project_versions` | `id` PK · `project_id` (idx) · `label` · `files` JSON · `created_at` |
@@ -170,9 +170,9 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | GET | `/api/progress` | `{challenges,lessons}` for the session profile | session |
 | POST | `/api/progress` | `{kind,slug}` mark | session |
 | POST | `/api/progress/import` | One-time localStorage import | session |
-| GET | `/api/lessons` | `?tier=` filter (includes `both`) | — |
-| GET | `/api/lessons/:slug` | Full lesson incl. `starter` | — |
-| POST/PUT/DELETE | `/api/lessons[/:id]` | Write lessons | **Parent** |
+| GET | `/api/lessons` | `?tier=` filter (includes `both`); each row has `challengeSlugs` | — |
+| GET | `/api/lessons/:slug` | Full lesson incl. `starter` and `challengeSlugs` | — |
+| POST/PUT/DELETE | `/api/lessons[/:id]` | Write lessons; optional `challengeSlugs` validated against real challenges | **Parent** |
 | GET | `/api/challenges` | `?tier=` filter; includes `completed` | — |
 | GET | `/api/challenges/:slug` | Full challenge; answer keys stripped | — |
 | POST | `/api/challenges/:slug/simulate` | Body per kind; ungraded trace/state preview | — |
@@ -238,7 +238,9 @@ grading. `TurtleCommand` is `{op:'forward',steps} | {op:'turn',dir} | {op:'repea
      revision never appears. `CONTENT_REVISION` 4 inserts the Stage 0 "Before
      Code" track (4 lessons, 12 puzzles) and shifts the older modules up.
      `CONTENT_REVISION` 5 inserts the HTML-is-boxes bridge (1 lesson, 4 `htmllab`
-     puzzles) between Stage 0 and the markup modules.
+     puzzles) between Stage 0 and the markup modules. `CONTENT_REVISION` 6 fills
+     `lessons.challenge_slugs` so an unplugged lesson's "Go to Play" opens its own
+     mission.
    - **demo top-up**: if demo mode is on and no parent account exists, link the
      Alex/Sam profiles to demo accounts so an older dev database can log in.
    Total seed: **19 lessons, 34 challenges** (8 code, 7 rule world, 4 choice,

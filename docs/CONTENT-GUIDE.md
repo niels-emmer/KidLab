@@ -43,8 +43,9 @@ Seeding runs on every boot and is idempotent, in two mechanisms:
 - `seeded_v2` — the eight Stage 1 logic modules and the re-slotted ordering.
 
 `seeded_v2` added the eight logic modules and `CONTENT_REVISION` 4 moved them
-ahead of markup; revision 5 inserted the HTML-is-boxes bridge. The current seed is
-19 lessons / 34 challenges.
+ahead of markup; revision 5 inserted the HTML-is-boxes bridge; revision 6 added
+the lesson → challenge links (`lessons.challenge_slugs`), backfilled for existing
+databases. The current seed is 19 lessons / 34 challenges.
 
 **`CONTENT_REVISION`** guards *authored text*, which has to overwrite rows that
 already exist. Inserting a row that is already present is a no-op, so without
@@ -60,6 +61,27 @@ To change a lesson or challenge body:
 **Order inside a revision matters:** insert → overwrite → retire. An earlier
 version of this code only updated, so a challenge *introduced* by a revision was
 never inserted and silently went missing. New rows must be inserted first.
+
+### Lesson → challenge links
+
+Every `LessonSeed` carries `challengeSlugs?: string[]`, stored as the JSON column
+`lessons.challenge_slugs` (default `[]`). The first slug is the lesson's primary
+mission; the rest are secondary. An unplugged lesson's "Go to Play" therefore
+opens `/challenges/<first slug>` instead of the generic Play list, and the
+challenge page shows a "From lesson" link back.
+
+- The mapping lives in **one** place: `LESSON_CHALLENGE_LINKS` in
+  `apps/api/src/data/curriculum.ts`, keyed by lesson slug. The exported
+  `LESSON_SEEDS` copies it onto every lesson.
+- `apps/api/src/lib/contentLinks.ts` validates it: every slug must exist in
+  `CHALLENGE_SEEDS`, no lesson may list a mission twice, and no mission may be
+  claimed by two lessons. The seed **throws at boot** on a broken link, and
+  `npm --prefix apps/api run check:content` runs the same gate in CI.
+- An empty array is allowed and keeps the `/challenges` fallback. When adding a
+  lesson, add its key to `LESSON_CHALLENGE_LINKS`; the check flags a lesson that
+  is missing from the table.
+- Parent CRUD (`POST/PUT /api/lessons`) accepts an optional `challengeSlugs`
+  array and rejects unknown slugs with `400`.
 
 ---
 
@@ -333,6 +355,8 @@ checklist.
 ```bash
 cd apps/api && npx tsc --noEmit && npm run build
 cd apps/web && npx tsc --noEmit && npm run build
+npm --prefix apps/api run check:content   # lesson → challenge links resolve
+npm --prefix apps/web run check:templates
 ```
 
 **Fresh install + assertion matrix** — boot against a throwaway `DATA_DIR` and

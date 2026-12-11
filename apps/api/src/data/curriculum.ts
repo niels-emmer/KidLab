@@ -64,6 +64,13 @@ export interface LessonSeed {
   starter: { title: string; files: StarterFiles };
   /** 'unplugged' hides the editor and starter project entirely. */
   kind?: LessonKind;
+  /**
+   * Challenge slugs that continue this lesson. The first is the primary
+   * "Go to Play" target; the rest are secondary missions. Empty means the
+   * lesson falls back to the general Play list. Every slug must exist in
+   * CHALLENGE_SEEDS — `lib/contentLinks.ts` enforces it at seed time and in CI.
+   */
+  challengeSlugs?: string[];
 }
 
 export interface ChallengeSeed {
@@ -1590,6 +1597,38 @@ const HTMLLAB_CHALLENGE_COUNT = HTMLLAB_CHALLENGES.length;
 const BRIDGE_LESSON_COUNT = STAGE0_LESSON_COUNT + HTMLLAB_LESSON_COUNT;
 const BRIDGE_CHALLENGE_COUNT = STAGE0_CHALLENGE_COUNT + HTMLLAB_CHALLENGE_COUNT;
 
+/**
+ * Lesson → challenge continuity, keyed by lesson slug. This is the single
+ * source for the mapping so the tables are easy to review in one place; the
+ * seed copies it onto every `LessonSeed` and the content check validates it.
+ * Keep the order: the first slug is the primary "Go to Play" mission.
+ */
+export const LESSON_CHALLENGE_LINKS: Record<string, string[]> = {
+  'rules-around-you': ['rule-cat-and-mouse', 'rule-sun-or-lamp', 'rule-not-raining'],
+  'turtle-first-steps': ['turtle-reach-star', 'turtle-around-wall', 'turtle-two-apples'],
+  'turtle-repeat': ['turtle-draw-square', 'turtle-draw-staircase'],
+  'order-matters': ['order-morning-routine', 'order-make-a-sandwich', 'order-dance-moves'],
+  'html-is-boxes': ['boxes-basic', 'boxes-card', 'boxes-list', 'boxes-style'],
+  'truth-and-rules': ['rules-of-the-world'],
+  'when-then': ['cat-and-the-door'],
+  otherwise: ['otherwise'],
+  'and-or-not': ['both-at-once', 'badge-day'],
+  'step-by-step': ['order-the-steps'],
+  'when-it-happens': ['when-it-happens'],
+  'again-and-again': ['again-and-again'],
+  'remembering-things': ['remembering-things'],
+  'how-apps-work': ['add-a-rain-button'],
+  'game-loop-physics': ['count-your-bounces'],
+  'logic-state-debugging': [
+    'bug-hunt-1-fair-judge',
+    'bug-hunt-2-greedy-branch',
+    'bug-hunt-3-missing-element',
+  ],
+  'how-ai-learns': ['teach-it-doubt'],
+  'prompt-engineering': ['rewrite-the-prompt'],
+  'first-agentic-build': ['power-ups-and-scoreboard'],
+};
+
 export const LESSON_SEEDS: LessonSeed[] = [
   ...STAGE0_LESSONS,
   ...HTMLLAB_LESSONS.map((l, index) => ({ ...l, ord: STAGE0_LESSON_COUNT + index + 1 })),
@@ -1597,7 +1636,10 @@ export const LESSON_SEEDS: LessonSeed[] = [
     ...l,
     ord: l.ord + BRIDGE_LESSON_COUNT,
   })),
-];
+].map((l) => ({
+  ...l,
+  challengeSlugs: LESSON_CHALLENGE_LINKS[l.slug] ?? [],
+}));
 
 export const CHALLENGE_SEEDS: ChallengeSeed[] = [
   ...STAGE0_CHALLENGES,

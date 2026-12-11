@@ -19,7 +19,24 @@ function toLesson(l: typeof schema.lessons.$inferSelect) {
     videoPath: l.videoPath ?? null,
     starter: l.starter,
     kind: l.kind ?? 'code',
+    challengeSlugs: (l.challengeSlugs as string[] | null) ?? [],
   };
+}
+
+/**
+ * Parent CRUD may attach missions, but only real ones: a dead slug would make
+ * the lesson's "Go to Play" button 404. Returns the unknown slugs (empty = ok).
+ */
+function unknownChallengeSlugs(slugs: string[] | undefined): string[] {
+  if (!slugs || slugs.length === 0) return [];
+  const known = new Set(
+    getDb()
+      .select({ slug: schema.challenges.slug })
+      .from(schema.challenges)
+      .all()
+      .map((c) => c.slug),
+  );
+  return slugs.filter((slug) => !known.has(slug));
 }
 
 export async function lessonRoutes(app: FastifyInstance): Promise<void> {
@@ -49,6 +66,11 @@ export async function lessonRoutes(app: FastifyInstance): Promise<void> {
     const db = getDb();
     const data = parsed.data;
 
+    const unknown = unknownChallengeSlugs(data.challengeSlugs);
+    if (unknown.length > 0) {
+      return badRequest(reply, `Unknown challenge slug(s): ${unknown.join(', ')}`);
+    }
+
     const maxOrd = db
       .select()
       .from(schema.lessons)
@@ -68,6 +90,7 @@ export async function lessonRoutes(app: FastifyInstance): Promise<void> {
       videoPath: data.videoPath ?? null,
       starter: data.starter ?? { title: 'Starter', files: { html: '', css: '', js: '' } },
       kind: data.kind ?? 'code',
+      challengeSlugs: data.challengeSlugs ?? [],
       createdAt: Date.now(),
     };
     db.insert(schema.lessons).values(row).run();
@@ -85,6 +108,10 @@ export async function lessonRoutes(app: FastifyInstance): Promise<void> {
     if (rows.length === 0) return notFound(reply, 'Lesson not found');
 
     const d = parsed.data;
+    const unknown = unknownChallengeSlugs(d.challengeSlugs);
+    if (unknown.length > 0) {
+      return badRequest(reply, `Unknown challenge slug(s): ${unknown.join(', ')}`);
+    }
     const ord = d.order ?? d.ord;
     db.update(schema.lessons)
       .set({
@@ -98,6 +125,7 @@ export async function lessonRoutes(app: FastifyInstance): Promise<void> {
         ...(d.videoUrl !== undefined ? { videoUrl: d.videoUrl } : {}),
         ...(d.videoPath !== undefined ? { videoPath: d.videoPath } : {}),
         ...(d.starter !== undefined ? { starter: d.starter } : {}),
+        ...(d.challengeSlugs !== undefined ? { challengeSlugs: d.challengeSlugs } : {}),
       })
       .where(eq(schema.lessons.id, id))
       .run();

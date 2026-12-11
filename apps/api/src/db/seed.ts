@@ -9,6 +9,7 @@ import {
   DEFAULT_DAILY_AI_LIMIT,
   LESSON_SEEDS,
 } from '../data/curriculum';
+import { validateLessonChallengeLinks } from '../lib/contentLinks';
 
 const SEED_SENTINEL = 'seeded_v1';
 /** v2 = Stage 1 logic curriculum (ord 1-8) + rule-world / choice challenges. */
@@ -25,7 +26,7 @@ const SEED_V2_SENTINEL = 'seeded_v2';
  * Bump CONTENT_REVISION whenever a lesson or challenge body changes, and add the
  * slug to one of the lists below. Nothing else is needed.
  */
-const CONTENT_REVISION = 5;
+const CONTENT_REVISION = 6;
 const CONTENT_REVISION_KEY = 'content_revision';
 
 /** Lessons whose authored fields are overwritten on upgrade. */
@@ -135,6 +136,7 @@ function insertLessons(db: DB, now: number): void {
         videoPath: l.videoPath,
         starter: l.starter,
         kind: l.kind ?? 'code',
+        challengeSlugs: l.challengeSlugs ?? [],
         createdAt: now,
       })
       .onConflictDoNothing()
@@ -213,6 +215,16 @@ function applyContentRevisions(db: DB, now: number): void {
       .run();
   }
 
+  // Lesson → challenge links are additive data, so every seed row is refreshed
+  // (not just the rewritten ones). This is how an existing database gains the
+  // column's values on upgrade without touching profiles or progress.
+  for (const seed of LESSON_SEEDS) {
+    db.update(schema.lessons)
+      .set({ challengeSlugs: seed.challengeSlugs ?? [] })
+      .where(eq(schema.lessons.slug, seed.slug))
+      .run();
+  }
+
   for (const slug of REFRESHED_CHALLENGE_SLUGS) {
     const seed = CHALLENGE_SEEDS.find((c) => c.slug === slug);
     if (!seed) continue;
@@ -246,12 +258,24 @@ function applyContentRevisions(db: DB, now: number): void {
  *   ord shift that puts it in front of the logic track.
  *   content_revision 5 — the "HTML is boxes" bridge (1 lesson, 4 htmllab
  *   puzzles) between Stage 0 and the markup modules, with the matching ord shift.
+ *   content_revision 6 — lesson → challenge links (`lessons.challenge_slugs`),
+ *   so an unplugged lesson's "Go to Play" opens its own mission.
  *
  * Safe to run on every boot. Fresh installs get every generation in one pass;
  * existing installs get only the generations they are missing.
  */
 export function seedIfNeeded(db: DB = getDb()): void {
   const now = Date.now();
+
+  // The mapping is hand-authored; a typo must stop the boot rather than ship a
+  // dead link. CI runs the same check (`npm --prefix apps/api run check:content`).
+  const linkProblems = validateLessonChallengeLinks(
+    LESSON_SEEDS,
+    CHALLENGE_SEEDS.map((challenge) => challenge.slug),
+  );
+  if (linkProblems.length > 0) {
+    throw new Error(`Lesson/challenge links are invalid:\n  ${linkProblems.join('\n  ')}`);
+  }
 
   if (!hasSentinel(db, SEED_SENTINEL)) {
     // --- Profiles -----------------------------------------------------

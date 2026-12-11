@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Link, useParams } from "react-router-dom";
 import {
+  BookOpen,
   CheckCircle2,
   ChevronRight,
   Lightbulb,
@@ -45,6 +46,8 @@ export function ChallengeDetailPage() {
   const { toast } = useToast();
 
   const [challenge, setChallenge] = React.useState<Challenge | null>(null);
+  /** The lesson this mission continues, if any (reverse of lesson.challengeSlugs). */
+  const [fromLesson, setFromLesson] = React.useState<{ slug: string; title: string } | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -66,8 +69,13 @@ export function ChallengeDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.getChallenge(slug);
+      const [data, lessons] = await Promise.all([
+        api.getChallenge(slug),
+        api.listLessons().catch(() => []),
+      ]);
       setChallenge(data);
+      const owner = lessons.find((lesson) => (lesson.challengeSlugs ?? []).includes(data.slug));
+      setFromLesson(owner ? { slug: owner.slug, title: owner.title } : null);
       setFiles(data.starterFiles);
       setPreviewFiles(data.starterFiles);
       setActive("html");
@@ -185,6 +193,15 @@ export function ChallengeDetailPage() {
           <h1 className="mt-2 text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">
             {challenge.title}
           </h1>
+          {fromLesson ? (
+            <Link
+              to={`/learn/${fromLesson.slug}`}
+              className="focus-ring mt-2 inline-flex min-h-12 items-center gap-1.5 text-sm font-bold text-primary hover:underline"
+            >
+              <BookOpen className="size-4" />
+              From lesson: {fromLesson.title}
+            </Link>
+          ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <details className={cn("relative", isPuzzle && "hidden")}>

@@ -38,6 +38,9 @@ jobs:
       - name: Check Studio templates
         run: npm --prefix apps/web run check:templates
 
+      - name: Check lesson → challenge links
+        run: npm --prefix apps/api run check:content
+
       - name: Build API
         run: npm --prefix apps/api run build
 

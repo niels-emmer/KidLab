@@ -76,6 +76,8 @@ export interface Lesson {
   videoPath: string | null;
   starter: LessonStarter;
   kind?: LessonKind;
+  /** Challenge slugs that continue this lesson; the first is the primary mission. */
+  challengeSlugs?: string[];
 }
 
 export interface ChallengeSummary {

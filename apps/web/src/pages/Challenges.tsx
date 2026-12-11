@@ -1,7 +1,7 @@
 import * as React from "react";
-import { Link } from "react-router-dom";
-import { ArrowRight, CheckCircle2, Circle, Swords } from "lucide-react";
-import { api, type ChallengeSummary, type LessonTier } from "@/lib/api";
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowRight, BookOpen, CheckCircle2, Circle, Swords } from "lucide-react";
+import { api, type ChallengeSummary, type Lesson, type LessonTier } from "@/lib/api";
 import { PageHeading } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
@@ -18,7 +18,10 @@ const FILTERS: { value: Filter; label: string }[] = [
 ];
 
 export function ChallengesPage() {
+  const [searchParams] = useSearchParams();
+  const lessonFilter = searchParams.get("lesson");
   const [challenges, setChallenges] = React.useState<ChallengeSummary[]>([]);
+  const [lessons, setLessons] = React.useState<Lesson[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState<Filter>("all");
@@ -26,7 +29,15 @@ export function ChallengesPage() {
     setLoading(true);
     setError(null);
     try {
-      setChallenges(await api.listChallenges());
+      // Lessons are read too so `?lesson=<slug>` can show only that lesson's
+      // missions and the banner can name it. If they fail, the full list still
+      // renders instead of blocking Play.
+      const [nextChallenges, nextLessons] = await Promise.all([
+        api.listChallenges(),
+        api.listLessons().catch(() => [] as Lesson[]),
+      ]);
+      setChallenges(nextChallenges);
+      setLessons(nextLessons);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load challenges.");
     } finally {
@@ -38,13 +49,21 @@ export function ChallengesPage() {
     void load();
   }, [load]);
 
+  const activeLesson = lessonFilter
+    ? lessons.find((lesson) => lesson.slug === lessonFilter)
+    : undefined;
+
   const visible = React.useMemo(() => {
-    const sorted = [...challenges].sort((a, b) => a.order - b.order);
-    if (filter === "all") return sorted;
-    return sorted.filter(
-      (challenge) => challenge.tier === "both" || challenge.tier === filter,
-    );
-  }, [challenges, filter]);
+    let list = [...challenges].sort((a, b) => a.order - b.order);
+    if (filter !== "all") {
+      list = list.filter((challenge) => challenge.tier === "both" || challenge.tier === filter);
+    }
+    if (lessonFilter) {
+      const missionSlugs = new Set(activeLesson?.challengeSlugs ?? []);
+      list = list.filter((challenge) => missionSlugs.has(challenge.slug));
+    }
+    return list;
+  }, [challenges, filter, lessonFilter, activeLesson]);
 
   return (
     <div>
@@ -54,6 +73,23 @@ export function ChallengesPage() {
         icon={<SectionArt name="beaker" tone="bg-accent-bubblegum-soft" />}
         description="Read the goal, make the checks pass, and use a clue when you want one. No timer, no rush."
       />
+
+      {lessonFilter ? (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-border bg-accent-sky-soft px-4 py-3">
+          <p className="flex min-w-0 items-center gap-2 text-[15px] font-bold">
+            <BookOpen className="size-5 shrink-0" />
+            <span className="min-w-0 truncate">
+              Missions from {activeLesson ? activeLesson.title : "this lesson"}
+            </span>
+          </p>
+          <Link
+            to="/challenges"
+            className="focus-ring inline-flex min-h-12 items-center text-sm font-bold text-primary hover:underline"
+          >
+            Show all missions
+          </Link>
+        </div>
+      ) : null}
 
       <div
         role="group"
@@ -84,8 +120,12 @@ export function ChallengesPage() {
         <ErrorState message={error} onRetry={() => void load()} />
       ) : visible.length === 0 ? (
         <EmptyState
-          title="No challenges here yet"
-          message="A parent can add challenges in the Grown-ups area."
+          title={lessonFilter ? "No missions for this lesson yet" : "No challenges here yet"}
+          message={
+            lessonFilter
+              ? "Show all missions to pick another one."
+              : "A parent can add challenges in the Grown-ups area."
+          }
         />
       ) : (
         <ul className="grid gap-5 md:grid-cols-2">

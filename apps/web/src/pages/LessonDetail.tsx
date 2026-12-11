@@ -1,7 +1,8 @@
 import * as React from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { FlaskConical, Loader2, PlayCircle, Sparkles, Wand2 } from "lucide-react";
-import { api, type Lesson } from "@/lib/api";
+import { api, type ChallengeSummary, type Lesson } from "@/lib/api";
+import { challengeKindLabel } from "@/lib/challengeMeta";
 import { getTemplate, LESSON_TEMPLATE_LINKS } from "@/lib/templates";
 import { useProfile } from "@/contexts/ProfileProvider";
 import { useToast } from "@/components/ui/toast";
@@ -93,6 +94,7 @@ export function LessonDetailPage() {
   const { profile } = useProfile();
   const { toast } = useToast();
   const [lesson, setLesson] = React.useState<Lesson | null>(null);
+  const [challenges, setChallenges] = React.useState<ChallengeSummary[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [creating, setCreating] = React.useState(false);
@@ -102,8 +104,14 @@ export function LessonDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.getLesson(slug);
+      // The mission titles/kinds come from the Play list; if it fails, the
+      // lesson still renders and the primary link falls back to the raw slug.
+      const [data, allChallenges] = await Promise.all([
+        api.getLesson(slug),
+        api.listChallenges().catch(() => [] as ChallengeSummary[]),
+      ]);
       setLesson(data);
+      setChallenges(allChallenges);
       void api.markProgress("lesson", data.slug).catch(() => undefined);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load this lesson.");
@@ -193,6 +201,17 @@ export function LessonDetailPage() {
   const isUnplugged = lesson.kind === "unplugged";
   const readText = `${lesson.title}. ${lesson.summary}`;
 
+  // Lesson → mission continuity. The primary slug is always linkable even if
+  // the Play list has not loaded; titles/kinds appear once it has.
+  const missionSlugs = lesson.challengeSlugs ?? [];
+  const missionBySlug = new Map(challenges.map((challenge) => [challenge.slug, challenge]));
+  const primarySlug = missionSlugs[0];
+  const primaryMission = primarySlug ? missionBySlug.get(primarySlug) : undefined;
+  const otherMissions = missionSlugs.slice(1).map((missionSlug) => ({
+    slug: missionSlug,
+    challenge: missionBySlug.get(missionSlug),
+  }));
+
   return (
     <div className="mx-auto max-w-5xl pb-40 md:pb-0">
       <Breadcrumb items={[{ label: "Learn", to: "/learn" }, { label: lesson.title }]} />
@@ -256,9 +275,55 @@ export function LessonDetailPage() {
                   Grab a grown-up and work through the cards together, then try the matching
                   challenge.
                 </p>
-                <Button asChild variant="outline" className="mt-4 w-full">
-                  <Link to="/challenges">Go to Play</Link>
-                </Button>
+                {primarySlug ? (
+                  <div className="mt-4">
+                    {primaryMission ? (
+                      <div className="mb-2 flex flex-wrap items-center gap-2">
+                        <span className="text-[15px] font-bold">{primaryMission.title}</span>
+                        <Badge variant="outline">{challengeKindLabel(primaryMission.kind)}</Badge>
+                      </div>
+                    ) : null}
+                    <Button asChild size="lg" className="w-full">
+                      <Link to={`/challenges/${primarySlug}`}>
+                        <PlayCircle className="size-5" />
+                        Go to Play
+                      </Link>
+                    </Button>
+                    {otherMissions.length > 0 ? (
+                      <div className="mt-4 space-y-2">
+                        <p className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground">
+                          More missions for this lesson
+                        </p>
+                        {otherMissions.map(({ slug: missionSlug, challenge }) => (
+                          <Link
+                            key={missionSlug}
+                            to={`/challenges/${missionSlug}`}
+                            className="focus-ring flex min-h-12 items-center justify-between gap-2 rounded-xl border-2 border-border bg-background px-3 text-[15px] font-bold transition-colors hover:border-accent-coral/40"
+                          >
+                            <span className="min-w-0 truncate">
+                              {challenge?.title ?? missionSlug}
+                            </span>
+                            {challenge ? (
+                              <Badge variant="outline" className="shrink-0">
+                                {challengeKindLabel(challenge.kind)}
+                              </Badge>
+                            ) : null}
+                          </Link>
+                        ))}
+                        <Link
+                          to={`/challenges?lesson=${encodeURIComponent(lesson.slug)}`}
+                          className="focus-ring inline-flex min-h-12 items-center text-sm font-bold text-primary hover:underline"
+                        >
+                          See all {missionSlugs.length} missions
+                        </Link>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : (
+                  <Button asChild variant="outline" className="mt-4 w-full">
+                    <Link to="/challenges">Go to Play</Link>
+                  </Button>
+                )}
               </>
             ) : (
               <>
