@@ -1080,6 +1080,145 @@ console.log("Dress-up ready.");`;
 
 const dressUpDoll = dressUpDollFiles(DRESS_UP_DEFAULTS);
 
+const STICKER_SCENE_DEFAULTS = {
+  scene: "sky",
+  tray: "space",
+  stickerSize: 48,
+  allowRepeats: true,
+};
+
+function stickerSceneFiles(values: Record<string, string | number | boolean>): ProjectFiles {
+  const scene = String(values.scene ?? "sky");
+  const tray = String(values.tray ?? "space");
+  const stickerSize = Math.min(72, Math.max(24, Number(values.stickerSize ?? 48)));
+  const allowRepeats = Boolean(values.allowRepeats ?? true);
+
+  const html = `<main class="wrap">
+  <header class="bar">
+    <div id="tray" class="tray" role="group" aria-label="Stickers"></div>
+    <div class="tools">
+      <button id="eraser" class="tool" type="button" aria-pressed="false">🧽 Erase</button>
+      <button id="clear" class="tool" type="button">🧹 Clear</button>
+    </div>
+  </header>
+  <div id="scene" class="scene" role="application" aria-label="Sticker scene"></div>
+</main>`;
+
+  const css = `* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; color: #1e293b; }
+.wrap { min-height: 100vh; display: flex; flex-direction: column; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; background: rgba(255,255,255,0.85); border-bottom: 2px solid rgba(0,0,0,0.08); }
+.tray { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.sticker-btn { min-width: 48px; min-height: 48px; border: 2px solid transparent; border-radius: 14px; background: #f1f5f9; font-size: 26px; cursor: pointer; }
+.sticker-btn.chosen { border-color: #6366f1; background: #e0e7ff; }
+.tools { display: flex; gap: 6px; }
+.tool { min-height: 48px; padding: 0 14px; border: 2px solid #cbd5e1; border-radius: 14px; background: white; font-size: 16px; font-weight: 800; cursor: pointer; }
+.tool.on { border-color: #f59e0b; background: #fef3c7; }
+.scene { position: relative; flex: 1; min-height: 60vh; overflow: hidden; cursor: crosshair; }
+.sticker { position: absolute; line-height: 1; user-select: none; }
+@media (prefers-reduced-motion: reduce) { .sticker { transition: none; } }`;
+
+  const js = `var K = window.KIDLAB || {};
+var TRAYS = {
+  space: ["⭐", "🌈", "🚀", "🪐", "🛸", "🌙"],
+  sea: ["🐟", "🐠", "🐙", "🦀", "🐚", "🫧"],
+  sweets: ["🍩", "🍪", "🧁", "🍭", "🍬", "🍫"],
+  bugs: ["🐞", "🦋", "🐝", "🐌", "🦗", "🐛"]
+};
+var SCENES = {
+  sky: "linear-gradient(#bae6fd, #e0f2fe)",
+  beach: "linear-gradient(#fde68a, #7dd3fc)",
+  room: "linear-gradient(#fbcfe8, #fef3c7)",
+  space: "radial-gradient(circle at 50% 30%, #312e81, #020617)"
+};
+var trayList = TRAYS[${JSON.stringify(tray)}] || TRAYS.space;
+var size = ${stickerSize};
+var allowRepeats = ${allowRepeats ? "true" : "false"};
+var stickers = [];
+var used = {};
+var current = trayList[0];
+var eraseMode = false;
+var scene = document.getElementById("scene");
+var tray = document.getElementById("tray");
+var eraser = document.getElementById("eraser");
+var clearBtn = document.getElementById("clear");
+scene.style.background = SCENES[${JSON.stringify(scene)}] || SCENES.sky;
+function renderStickers() {
+  var old = scene.querySelectorAll(".sticker");
+  for (var i = 0; i < old.length; i = i + 1) old[i].remove();
+  for (var j = 0; j < stickers.length; j = j + 1) {
+    (function (sticker, idx) {
+      var el = document.createElement("span");
+      el.className = "sticker";
+      el.textContent = sticker.emoji;
+      el.setAttribute("data-index", String(idx));
+      el.style.left = sticker.x + "%";
+      el.style.top = sticker.y + "%";
+      el.style.fontSize = sticker.size + "px";
+      el.style.transform = "translate(-50%, -50%) rotate(" + sticker.rot + "deg)";
+      el.addEventListener("pointerdown", function (event) {
+        event.stopPropagation();
+        if (!eraseMode) return;
+        stickers.splice(Number(event.currentTarget.getAttribute("data-index")), 1);
+        renderStickers();
+      });
+      scene.appendChild(el);
+    })(stickers[j], j);
+  }
+}
+function buildTray() {
+  tray.innerHTML = "";
+  for (var i = 0; i < trayList.length; i = i + 1) {
+    (function (emoji) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "sticker-btn" + (current === emoji ? " chosen" : "");
+      btn.textContent = emoji;
+      btn.setAttribute("aria-label", "Sticker " + emoji);
+      btn.disabled = !allowRepeats && !!used[emoji];
+      btn.addEventListener("click", function () {
+        current = emoji;
+        eraseMode = false;
+        updateErase();
+        buildTray();
+      });
+      tray.appendChild(btn);
+    })(trayList[i]);
+  }
+}
+function updateErase() {
+  eraser.setAttribute("aria-pressed", String(eraseMode));
+  eraser.classList.toggle("on", eraseMode);
+}
+function stamp(event) {
+  if (eraseMode) return;
+  if (!allowRepeats && used[current]) return;
+  var rect = scene.getBoundingClientRect();
+  var x = ((event.clientX - rect.left) / rect.width) * 100;
+  var y = ((event.clientY - rect.top) / rect.height) * 100;
+  var spin = (K.rand ? K.rand(41) : Math.floor(Math.random() * 41)) - 20;
+  stickers.push({ emoji: current, x: x, y: y, rot: spin, size: size });
+  if (!allowRepeats) used[current] = true;
+  renderStickers();
+  buildTray();
+}
+scene.addEventListener("pointerdown", stamp);
+eraser.addEventListener("click", function () { eraseMode = !eraseMode; updateErase(); });
+clearBtn.addEventListener("click", function () {
+  stickers = [];
+  used = {};
+  renderStickers();
+  buildTray();
+});
+buildTray();
+renderStickers();
+console.log("Sticker scene ready.");`;
+
+  return { html, css, js };
+}
+
+const stickerScene = stickerSceneFiles(STICKER_SCENE_DEFAULTS);
+
 // The gallery list. `apps/web/scripts/check-templates.ts` gates its invariants
 // in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
 // and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
@@ -1435,6 +1574,62 @@ export const TEMPLATES: StarterTemplate[] = [
       generate: dressUpDollFiles,
     },
   },
+  {
+    id: "sticker-scene",
+    title: "Sticker Scene",
+    description: "Pick a sticker. Tap the sky. Make a picture.",
+    tier: "explorer",
+    emoji: "⭐",
+    files: stickerScene,
+    knobs: {
+      specs: [
+        {
+          kind: "choice",
+          id: "scene",
+          label: "Scene",
+          hint: "Choose your background.",
+          options: [
+            { value: "sky", label: "Sky", swatch: "#bae6fd" },
+            { value: "beach", label: "Beach", swatch: "#fde68a" },
+            { value: "room", label: "Room", swatch: "#fbcfe8" },
+            { value: "space", label: "Space", swatch: "#312e81" },
+          ],
+          default: "sky",
+        },
+        {
+          kind: "choice",
+          id: "tray",
+          label: "Sticker tray",
+          hint: "Pick a set of stickers.",
+          options: [
+            { value: "space", label: "Space" },
+            { value: "sea", label: "Sea" },
+            { value: "sweets", label: "Sweets" },
+            { value: "bugs", label: "Bugs" },
+          ],
+          default: "space",
+        },
+        {
+          kind: "slider",
+          id: "stickerSize",
+          label: "Sticker size",
+          hint: "How big each sticker is.",
+          min: 24,
+          max: 72,
+          step: 4,
+          default: 48,
+        },
+        {
+          kind: "toggle",
+          id: "allowRepeats",
+          label: "Allow repeats",
+          hint: "Use the same sticker more than once.",
+          default: true,
+        },
+      ],
+      generate: stickerSceneFiles,
+    },
+  },
 ];
 
 /**
@@ -1467,6 +1662,7 @@ export const PROJECT_KINDS: Record<string, string> = {
   "tap-pet": "Tap pet",
   "pop-the-bubbles": "Bubble pop",
   "dress-up-doll": "Dress-up doll",
+  "sticker-scene": "Sticker scene",
 };
 
 /** Human label for a project's template id — never show `lesson:*` to a child. */

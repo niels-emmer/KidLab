@@ -57,6 +57,12 @@ const TEMPLATES = [
     description: 'Change the hair, the top, and the shoes.',
     tier: 'explorer',
   },
+  {
+    id: 'sticker-scene',
+    title: 'Sticker Scene',
+    description: 'Pick a sticker. Tap the sky. Make a picture.',
+    tier: 'explorer',
+  },
 ];
 
 export async function configRoutes(app: FastifyInstance): Promise<void> {
