@@ -1,6 +1,6 @@
 {
   "name": "@kidlab/api",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "KidLab API — Fastify + SQLite backend",
   "main": "dist/index.js",

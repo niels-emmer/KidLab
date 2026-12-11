@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-11
+
+Zero-env installs, one-command installers, and first-run setup-token hardening.
+
 ### Added
 
 - **Zero-env install and one-command installers.** `docker/docker-compose.yml`
