@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "check:templates": "node --experimental-strip-types scripts/check-templates.ts"
+    "check:templates": "node --experimental-strip-types scripts/check-templates.ts",
+    "check:flow": "node --experimental-strip-types scripts/check-flow.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.4",
