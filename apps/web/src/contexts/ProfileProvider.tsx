@@ -1,6 +1,11 @@
 import * as React from "react";
 import { api, ApiError, type AccountInfo, type AuthState, type Profile, type Tier } from "@/lib/api";
-import { clearLegacyProgress, getCompletedChallenges, getOpenedLessons } from "@/lib/storage";
+import {
+  clearLegacyProgress,
+  getCompletedChallenges,
+  getOpenedLessons,
+  setLastTier,
+} from "@/lib/storage";
 
 interface ProfileContextValue {
   profiles: Profile[];
@@ -53,6 +58,7 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
   const applyAuth = React.useCallback((state: AuthState) => {
     setAccount(state.account);
     setProfile(state.profile);
+    if (state.profile) setLastTier(state.profile.tier);
   }, []);
 
   const refresh = React.useCallback(async () => {

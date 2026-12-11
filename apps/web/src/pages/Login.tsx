@@ -7,8 +7,9 @@ import { ThemeToggle } from "@/contexts/ThemeProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Byte } from "@/components/Byte";
+import { FrontDoorBackdrop, Mascot } from "@/components/Art";
 import { ReadAloud } from "@/components/ReadAloud";
+import { getLastTier } from "@/lib/storage";
 
 export function LoginScreen() {
   const { login } = useProfile();
@@ -60,28 +61,31 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="sunny-shell relative flex min-h-screen flex-col overflow-x-clip">
-      <header className="container flex items-center justify-between gap-3 py-4">
+    <div className="relative flex min-h-screen flex-col overflow-x-clip">
+      <FrontDoorBackdrop tier={getLastTier() ?? "explorer"} />
+      <header className="container relative z-10 flex items-center justify-between gap-3 py-4">
         <span className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
           <span className="flex size-11 items-center justify-center rounded-2xl bg-accent-coral text-2xl shadow-[0_3px_0_hsl(var(--primary-strong))]">
             🧪
           </span>
           KidLab
         </span>
-        <ThemeToggle />
+        <ThemeToggle className="bg-card/90 backdrop-blur-sm" />
       </header>
 
-      <main className="container flex flex-1 items-center justify-center py-8 sm:py-12">
+      <main className="container relative z-10 flex flex-1 items-center justify-center py-8 sm:py-12">
         <div className="w-full max-w-md">
           <div className="flex flex-col items-center text-center">
-            <Byte className="size-20 sm:size-24" />
+            <Mascot mood="hi" priority className="size-20 sm:size-24" />
             <div className="mt-2 inline-flex items-center gap-2 rounded-full border-2 border-border bg-card px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.14em] text-primary shadow-sticker">
               <Sparkles className="size-4" />
               Welcome back
             </div>
             <h1 className="mt-4 text-3xl font-extrabold tracking-tight">Log in to KidLab</h1>
             <div className="mt-2 flex items-center gap-2">
-              <p className="text-[17px] text-muted-foreground">Everyone logs in here — kids and grown-ups.</p>
+              <p className="text-[17px] font-medium text-foreground">
+                Everyone logs in here — kids and grown-ups.
+              </p>
               <ReadAloud compact text="Log in to KidLab. Type your username and password." />
             </div>
           </div>
@@ -176,11 +180,13 @@ export function LoginScreen() {
             </div>
           ) : null}
 
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            Got an invite code?{" "}
-            <Link to="/join" className="font-bold text-primary underline-offset-4 hover:underline">
-              Join KidLab
-            </Link>
+          <p className="mt-6 flex flex-wrap items-center justify-center gap-1 text-center text-sm text-muted-foreground">
+            <span className="inline-flex items-center gap-1 rounded-full border-2 border-border bg-card px-4 py-2">
+              Got an invite code?{" "}
+              <Link to="/join" className="font-bold text-primary underline-offset-4 hover:underline">
+                Join KidLab
+              </Link>
+            </span>
           </p>
         </div>
       </main>

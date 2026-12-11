@@ -28,7 +28,7 @@ import { PageHeading } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { ReadAloud } from "@/components/ReadAloud";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
-import { Byte } from "@/components/Byte";
+import { ArtIcon, Mascot } from "@/components/Art";
 import { cn } from "@/lib/utils";
 
 const WINDOWS: { value: ScoreWindow; label: string; short: string }[] = [
@@ -157,8 +157,11 @@ function ChampionBanner({ champion, me }: { champion: NonNullable<Scoreboard["ch
       aria-label="Weekly champion"
       className="flex flex-wrap items-center gap-4 rounded-3xl border-[3px] border-accent-sunshine/60 bg-accent-sunshine-soft p-5 shadow-[0_6px_0_hsl(var(--accent-sunshine)/.35)] sm:p-6"
     >
-      <span className="flex size-16 items-center justify-center rounded-2xl bg-accent-sunshine text-3xl" aria-hidden>
-        👑
+      <span
+        className="flex size-16 shrink-0 items-center justify-center rounded-full bg-card shadow-e1 ring-2 ring-accent-sunshine/60"
+        aria-hidden
+      >
+        <ArtIcon name="medal" className="size-12" />
       </span>
       <div className="min-w-0 flex-1 basis-56">
         <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#5A3B00] dark:text-accent-sunshine">
@@ -380,6 +383,7 @@ function BadgeShelf({
   return (
     <section aria-label="Badge shelf" className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
+        <ArtIcon name="gem" className="size-8" />
         <h2 className="text-2xl font-extrabold tracking-tight">Badge shelf</h2>
         <Badge variant="mint">
           <Medal className="size-4" />
@@ -459,7 +463,7 @@ function Celebration({ name }: { name: string }) {
         ))}
       </div>
       <div className="absolute inset-x-4 bottom-6 mx-auto flex max-w-md items-center gap-3 rounded-3xl border-[3px] border-accent-sunshine bg-card p-4 shadow-e3">
-        <Byte state="cheer" className="size-16 shrink-0" />
+        <Mascot mood="happy" className="size-16 shrink-0" />
         <div>
           <p className="text-lg font-extrabold">You made it to number one!</p>
           <p className="text-sm text-muted-foreground">{name}, the whole family can see your trophy glow.</p>

@@ -2,6 +2,7 @@ import type * as React from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Byte } from "@/components/Byte";
+import { Mascot } from "@/components/Art";
 import { cn } from "@/lib/utils";
 
 export function LoadingState({
@@ -19,7 +20,7 @@ export function LoadingState({
       )}
       role="status"
     >
-      <Byte state="think" className="size-20" />
+      <Mascot mood="smile" className="size-20" />
       <div className="flex items-center gap-2 text-[15px] font-bold">
         <Loader2 className="size-5 animate-spin text-primary" />
         {label}
@@ -80,7 +81,7 @@ export function EmptyState({
         className,
       )}
     >
-      <Byte className="size-20" />
+      <Mascot mood="smile" className="size-20" />
       <p className="text-lg font-extrabold">{title}</p>
       {message ? <p className="max-w-sm text-[15px] text-muted-foreground">{message}</p> : null}
       {action ? <div className="mt-2">{action}</div> : null}

@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HelpCircle, Lightbulb, Loader2, MessageCircleQuestion, Sparkles } from "lucide-react";
-import { Byte } from "@/components/Byte";
+import { HelpCircle, Lightbulb, Loader2, Sparkles } from "lucide-react";
+import { ArtIcon, SectionArt } from "@/components/Art";
 import {
   api,
   ApiError,
@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 
 const CHIPS: { mode: MentorMode; label: string; icon: React.ReactNode }[] = [
   { mode: "explain", label: "Explain what this code does", icon: <HelpCircle className="size-5" /> },
-  { mode: "debug", label: "Why didn't that work?", icon: <MessageCircleQuestion className="size-5" /> },
+  { mode: "debug", label: "Why didn't that work?", icon: <ArtIcon name="magnifier" className="size-7" /> },
   { mode: "hint", label: "Give me a small hint", icon: <Lightbulb className="size-5" /> },
   { mode: "challenge", label: "Challenge me to improve this", icon: <Sparkles className="size-5" /> },
 ];
@@ -77,7 +77,7 @@ export function MentorDrawer({
       <DialogContent className="left-auto right-0 top-0 flex h-[100dvh] max-h-[100dvh] w-full max-w-md translate-x-0 translate-y-0 flex-col gap-0 rounded-none rounded-l-2xl p-0 sm:max-w-md">
         <div className="shrink-0 border-b border-border p-5 pr-16">
           <DialogTitle className="flex items-center gap-3">
-            <Byte className="size-12" />
+            <SectionArt name="lightbulb" tone="bg-card ring-2 ring-accent-sunshine/50" />
             Ask Byte
           </DialogTitle>
           <DialogDescription>

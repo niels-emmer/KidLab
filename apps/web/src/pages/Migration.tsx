@@ -6,7 +6,8 @@ import { useProfile } from "@/contexts/ProfileProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Byte } from "@/components/Byte";
+import { FrontDoorBackdrop, Mascot } from "@/components/Art";
+import { getLastTier } from "@/lib/storage";
 import { PasswordLesson } from "@/components/PasswordLesson";
 
 interface Claim {
@@ -68,11 +69,12 @@ export function MigrationScreen() {
 
   if (claims) {
     return (
-      <div className="sunny-shell relative flex min-h-screen flex-col overflow-x-clip">
-        <main className="container flex flex-1 items-center justify-center py-10">
+      <div className="relative flex min-h-screen flex-col overflow-x-clip">
+        <FrontDoorBackdrop tier={getLastTier() ?? "explorer"} />
+        <main className="container relative z-10 flex flex-1 items-center justify-center py-10">
           <div className="w-full max-w-lg rounded-[28px] border-[3px] border-border bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))] sm:p-8">
             <div className="flex flex-col items-center text-center">
-              <Byte state="cheer" className="size-20" />
+              <Mascot mood="happy" className="size-20" />
               <h1 className="mt-2 text-2xl font-extrabold tracking-tight">You're upgraded!</h1>
               <p className="mt-1 text-[15px] text-muted-foreground">
                 Give each child their own code. They use it once to pick a username and password.
@@ -120,8 +122,9 @@ export function MigrationScreen() {
   }
 
   return (
-    <div className="sunny-shell relative flex min-h-screen flex-col overflow-x-clip">
-      <header className="container flex items-center justify-between gap-3 py-4">
+    <div className="relative flex min-h-screen flex-col overflow-x-clip">
+      <FrontDoorBackdrop tier={getLastTier() ?? "explorer"} />
+      <header className="container relative z-10 flex items-center justify-between gap-3 py-4">
         <span className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
           <span className="flex size-11 items-center justify-center rounded-2xl bg-accent-coral text-2xl shadow-[0_3px_0_hsl(var(--primary-strong))]">
             🧪
@@ -134,13 +137,13 @@ export function MigrationScreen() {
         </span>
       </header>
 
-      <main className="container flex flex-1 items-center justify-center py-8">
+      <main className="container relative z-10 flex flex-1 items-center justify-center py-8">
         <form
           onSubmit={submit}
           className="w-full max-w-lg rounded-[28px] border-[3px] border-border bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))] sm:p-8"
         >
           <div className="flex flex-col items-center text-center">
-            <Byte className="size-20" />
+            <Mascot mood="hi" className="size-20" />
             <h1 className="mt-2 text-2xl font-extrabold tracking-tight">Add real logins</h1>
             <p className="mt-1 text-[15px] text-muted-foreground">
               KidLab now uses usernames and passwords. Enter your old parent PIN once, then choose a
