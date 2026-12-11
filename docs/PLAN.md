@@ -1,9 +1,10 @@
 # KidLab — Project Plan
 
-**Last updated:** 10 December 2026
+**Last updated:** 11 December 2026
 **Legend:** ✅ done · 🟡 partly done · ⬜ not started · ⏸ deferred on purpose
 
-> Studio template expansion is planned and specified in [`docs/PLAN-STUDIO.md`](./PLAN-STUDIO.md).
+> Studio template expansion and the 1.5.0 illustration pass are shipped; see
+> [`docs/PLAN-STUDIO.md`](./PLAN-STUDIO.md) for the template plan.
 
 ---
 
@@ -38,6 +39,14 @@ with per-template Explorer knobs, a sound preference, a PNG export bridge and
 honest tier/input labels. Ten lessons now link to the template that continues
 them. The full plan is [`docs/PLAN-STUDIO.md`](./PLAN-STUDIO.md) and the research
 is [`docs/RESEARCH-STUDIO-TEMPLATES.md`](./RESEARCH-STUDIO-TEMPLATES.md).
+
+**Illustration pass — done (1.5.0).** The UI now has a painted, tier-aware
+identity: Explorer classroom and Builder workshop rooms in day and night for the
+launch and Home screens; three Byte mascot poses for loading, empty, success and
+onboarding states; and eight artefact icons (notebook, beaker, palette, rocket,
+magnifier, lightbulb, medal, gem) in section headers and trophies. Artwork is
+bundled as hashed WebP, so there is no CDN or external asset request. Preparation
+and placement decisions are recorded in [`docs/UI-SPEC.md`](./UI-SPEC.md) §4.4.
 
 ---
 

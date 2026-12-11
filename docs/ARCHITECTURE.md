@@ -79,6 +79,7 @@ apps/web/
   src/main.tsx            ErrorBoundary > ThemeProvider > ToastProvider > Router > Profile.
   src/App.tsx             Routes; lazy-loads ChallengeDetail and StudioEditor (CodeMirror).
   src/components/AppShell.tsx  Header nav, profile chip, theme toggle, footer, PageHeading.
+  src/components/Art.tsx       Tier room backdrops, mascot poses, artefact icons.
   src/components/SandboxPreview.tsx  buildSrcdoc + console/sound/export bridges + message-source check.
   src/components/EditorWorkspace.tsx Code/Preview/Console panes, resizable split (lg+).
   src/components/CodeEditor.tsx      CodeMirror 6, oneDark, JS lint via parse-only.
@@ -99,6 +100,7 @@ apps/web/
   src/lib/api.ts          Typed fetch client, ApiError, session cookie.
   src/lib/templates.ts    16 starter templates with per-template knob schemas.
   src/lib/storage.ts      Legacy completed-challenge import, theme/reading prefs.
+  src/assets/             Bundled illustrations: illustrations/, mascot/, icons/ (hashed WebP).
   src/index.css           HSL design tokens, .touch-target, prose styles.
 ```
 

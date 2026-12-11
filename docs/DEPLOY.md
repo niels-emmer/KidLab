@@ -243,9 +243,9 @@ git merge --ff-only <release-branch>
 git push origin main
 
 # 3. Tag the release commit and publish notes.
-git tag -a v1.4.0 -m "KidLab 1.4.0"
-git push origin v1.4.0
-gh release create v1.4.0 --notes-from-tag
+git tag -a v1.5.0 -m "KidLab 1.5.0"
+git push origin v1.5.0
+gh release create v1.5.0 --notes-from-tag
 ```
 
 Do not tag from an unmerged branch, and do not move an existing tag. The

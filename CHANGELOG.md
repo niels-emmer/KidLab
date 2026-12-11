@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Studio grows from 5 templates to 16, with a per-template Explorer panel, a family
 sound preference and a PNG export path. Ten lessons now have a make-side project.
+The release also ships the illustrated Sunny UI: tier-aware room backdrops, a
+painted Byte mascot and hand-drawn artefact icons, all bundled locally.
 
 ### Added
 
@@ -38,6 +40,13 @@ sound preference and a PNG export path. Ten lessons now have a make-side project
   `when-it-happens`, `again-and-again`, `remembering-things`,
   `logic-state-debugging`, `how-ai-learns`, `prompt-engineering`,
   `first-agentic-build`, `truth-and-rules`).
+- **Illustrated Sunny UI** — day/night Explorer classroom and Builder workshop
+  backdrops for the launch, first-run setup, migration and Home screens; a painted
+  three-pose Byte mascot for loading, empty, success, celebration and onboarding;
+  and eight artefact icons (`notebook`, `beaker`, `palette`, `rocket`, `magnifier`,
+  `lightbulb`, `medal`, `gem`) in section headers, the mentor and trophies. All
+  artwork is bundled as hashed WebP with no CDN or external URL, and night art is
+  used only in dark mode.
 
 ### Changed
 

@@ -40,18 +40,18 @@ and an agentic build.
 ## 2. Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/launch.png" alt="KidLab sign-in screen with username and password" width="860">
+  <img src="docs/screenshots/launch.png" alt="KidLab sign-in on an illustrated Explorer classroom backdrop" width="860">
 </p>
 
 <p align="center"><em>Sign in with a username and password — every kid gets their own account, progress, projects, and AI limits.</em></p>
 
 | Home base | Learn |
 | --- | --- |
-| <img src="docs/screenshots/home.png" alt="KidLab home page with Learn, Play and Make destinations" width="420"> | <img src="docs/screenshots/learn.png" alt="The KidLab curriculum across three stages" width="420"> |
+| <img src="docs/screenshots/home.png" alt="Alex's Builder home with the illustrated workshop hero, trophies and recent project" width="420"> | <img src="docs/screenshots/learn.png" alt="The illustrated KidLab curriculum across three stages" width="420"> |
 
 | Play | Make |
 | --- | --- |
-| <img src="docs/screenshots/challenge-ruleworld.png" alt="A rule-world logic puzzle, The Cat and the Door" width="420"> | <img src="docs/screenshots/studio-editor.png" alt="The KidLab Studio editor with live preview and console" width="420"> |
+| <img src="docs/screenshots/challenge-ruleworld.png" alt="A rule-world logic puzzle, The Cat and the Door, on the illustrated Play screen" width="420"> | <img src="docs/screenshots/studio-editor.png" alt="The KidLab Studio editor with live preview and console" width="420"> |
 
 <p align="center">
   <img src="docs/screenshots/parent.png" alt="The parent-only grown-ups dashboard with profiles, lessons, mentor logs and settings" width="860">
@@ -92,9 +92,15 @@ and an agentic build.
   a new parent password, then each existing child gets a one-time claim code so they
   can pick a username and password without losing their work. The PIN system is
   gone — there is no `PARENT_PIN` and no PIN-gated dashboard any more.
-- **A kid-friendly Studio.** Five starter templates, HTML/CSS/JS editors with
-  CodeMirror, a sandboxed live preview, a console, and version history with
-  automatic snapshots (at most one per minute) plus manual restore.
+- **A kid-friendly Studio.** Sixteen starter templates, from a one-finger sound
+  machine to a platformer, with per-template Explorer controls where they fit.
+  HTML/CSS/JS editors with CodeMirror, a sandboxed live preview, a console, and
+  version history with automatic snapshots (at most one per minute) plus manual
+  restore.
+- **An illustrated Sunny UI.** Tier-aware Explorer classroom and Builder workshop
+  backdrops that follow day/night, a painted three-pose Byte mascot, and hand-drawn
+  artefact icons for lessons, puzzles, the Studio, the mentor and trophies. All
+  artwork is bundled locally — no CDN, external fonts, or runtime third-party calls.
 - **A mentor that hints, never spoils.** Works fully offline with deterministic,
   rule-based hints. Point it at Ollama, LM Studio, OpenAI, or any compatible API and
   it replies with what is happening, one guiding question, and only a small snippet
@@ -366,7 +372,7 @@ environment-only.
 | `NODE_ENV` | `development` | `production` disables CORS (env only) |
 | `WEB_ORIGIN` | `http://localhost:5173` | Allowed CORS origin in development (env only) |
 | `WEB_DIST` | *(empty)* | Override the built SPA directory; empty auto-probes `apps/web/dist` (env only) |
-| `APP_VERSION` | `1.4.0` | Version reported by `/api/health` and `/api/config` (env only) |
+| `APP_VERSION` | `1.5.0` | Version reported by `/api/health` and `/api/config` (env only) |
 | `APP_URL` | *(empty)* | Public base URL used in invite and reset links, e.g. `https://kidlab.example.org` |
 | `SESSION_TTL_DAYS` | `30` | Rolling session-cookie lifetime |
 | `COOKIE_SECURE` | `false` | Force the `Secure` cookie flag (auto-on when `APP_URL` is https) |
