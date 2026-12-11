@@ -93,6 +93,12 @@ const TEMPLATES = [
     description: 'Tap the sky and blow up a firework.',
     tier: 'builder',
   },
+  {
+    id: 'beat-machine',
+    title: 'Beat Machine',
+    description: 'Tap squares. Press play. Make a beat.',
+    tier: 'builder',
+  },
 ];
 
 export async function configRoutes(app: FastifyInstance): Promise<void> {

@@ -1960,6 +1960,153 @@ console.log("Fireworks ready.");`;
 
 const fireworksLab = fireworksLabFiles(FIREWORKS_DEFAULTS);
 
+const BEAT_MACHINE_DEFAULTS = { kit: "drums", grid: "4x8", tempo: 100, swing: false };
+
+function beatMachineFiles(values: Record<string, string | number | boolean>): ProjectFiles {
+  const kit = String(values.kit ?? "drums");
+  const grid = String(values.grid ?? "4x8");
+  const tempo = Math.min(160, Math.max(60, Number(values.tempo ?? 100)));
+  const swing = Boolean(values.swing ?? false);
+  const [rows, cols] = grid.split("x").map((part) => Math.max(1, Number(part)));
+
+  const html = `<main class="beat">
+  <header class="bar">
+    <h1>Beat Machine</h1>
+    <button id="play" class="play" type="button" aria-pressed="false">▶ Play</button>
+    <span id="tempo" class="tempo"></span>
+  </header>
+  <div id="grid" class="grid" role="group" aria-label="Beat grid"></div>
+  <p class="hint">Tap squares to build a beat, then press play.</p>
+</main>`;
+
+  const css = `* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; background: #1e1b4b; color: #e0e7ff; }
+.beat { min-height: 100vh; display: flex; flex-direction: column; gap: 14px; padding: 18px; align-items: center; justify-content: center; }
+.bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+h1 { margin: 0; font-size: 22px; }
+.play { min-height: 52px; padding: 0 20px; border: 0; border-radius: 14px; background: #a78bfa; color: #1e1b4b; font: inherit; font-weight: 800; cursor: pointer; }
+.tempo { font-weight: 700; color: #c7d2fe; }
+.grid { display: grid; gap: 6px; width: min(680px, 100%); }
+.cell { aspect-ratio: 1 / 1; border: 0; border-radius: 8px; background: #312e81; cursor: pointer; }
+.cell.on { background: #a78bfa; }
+.cell.playing { box-shadow: inset 0 0 0 3px #fbbf24; }
+.hint { margin: 0; font-size: 14px; color: #c7d2fe; }
+@media (prefers-reduced-motion: reduce) { .cell { transition: none; } }`;
+
+  const js = `var K = window.KIDLAB || {};
+var KITS = {
+  drums: [
+    { f: 90, t: "sine" }, { f: 180, t: "square" }, { f: 1200, t: "square" },
+    { f: 240, t: "triangle" }, { f: 600, t: "sawtooth" }
+  ],
+  bells: [
+    { f: 523, t: "sine" }, { f: 659, t: "sine" }, { f: 784, t: "sine" },
+    { f: 1047, t: "sine" }, { f: 1319, t: "sine" }
+  ],
+  bloops: [
+    { f: 196, t: "triangle" }, { f: 247, t: "triangle" }, { f: 294, t: "triangle" },
+    { f: 392, t: "triangle" }, { f: 494, t: "triangle" }
+  ]
+};
+var ROWS = ${rows};
+var COLS = ${cols};
+var kit = KITS[${JSON.stringify(kit)}] || KITS.drums;
+var tempo = ${tempo};
+var swing = ${swing ? "true" : "false"};
+var grid = [];
+var cells = [];
+var playing = false;
+var timer = null;
+var nextTime = 0;
+var currentCol = 0;
+var playhead = -1;
+var gridEl = document.getElementById("grid");
+var playBtn = document.getElementById("play");
+var tempoEl = document.getElementById("tempo");
+gridEl.style.gridTemplateColumns = "repeat(" + COLS + ", 1fr)";
+tempoEl.textContent = tempo + " BPM";
+for (var r = 0; r < ROWS; r = r + 1) {
+  grid[r] = [];
+  cells[r] = [];
+  for (var c = 0; c < COLS; c = c + 1) {
+    grid[r][c] = false;
+    (function (row, col) {
+      var cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "cell";
+      cell.setAttribute("aria-label", "Row " + (row + 1) + " column " + (col + 1));
+      cell.setAttribute("aria-pressed", "false");
+      cell.addEventListener("click", function () {
+        grid[row][col] = !grid[row][col];
+        cell.classList.toggle("on", grid[row][col]);
+        cell.setAttribute("aria-pressed", String(grid[row][col]));
+      });
+      gridEl.appendChild(cell);
+      cells[row][col] = cell;
+    })(r, c);
+  }
+}
+function markPlayhead(col) {
+  for (var r = 0; r < ROWS; r = r + 1) {
+    for (var c = 0; c < COLS; c = c + 1) {
+      cells[r][c].classList.toggle("playing", c === col && playhead >= 0);
+    }
+  }
+}
+function fireColumn(col) {
+  playhead = col;
+  markPlayhead(col);
+  for (var r = 0; r < ROWS; r = r + 1) {
+    if (grid[r][col]) {
+      var voice = kit[r % kit.length];
+      if (K.soundOn && K.unlockAudio) K.unlockAudio();
+      if (K.tone) K.tone(voice.f, 90, voice.t);
+    }
+  }
+}
+function stepDuration(col) {
+  var base = 60 / tempo / 2;
+  if (!swing) return base;
+  return base * (col % 2 === 0 ? 1.25 : 0.75);
+}
+function tick() {
+  var now = performance.now() / 1000;
+  var guard = 0;
+  while (nextTime < now + 0.08 && guard < 4) {
+    fireColumn(currentCol);
+    nextTime = nextTime + stepDuration(currentCol);
+    currentCol = (currentCol + 1) % COLS;
+    guard = guard + 1;
+  }
+}
+function stop() {
+  playing = false;
+  if (timer) clearInterval(timer);
+  timer = null;
+  playhead = -1;
+  markPlayhead(-1);
+  playBtn.textContent = "▶ Play";
+  playBtn.setAttribute("aria-pressed", "false");
+}
+function start() {
+  playing = true;
+  currentCol = 0;
+  nextTime = performance.now() / 1000;
+  timer = setInterval(tick, 25);
+  playBtn.textContent = "■ Stop";
+  playBtn.setAttribute("aria-pressed", "true");
+}
+playBtn.addEventListener("click", function () {
+  if (playing) stop();
+  else start();
+});
+console.log("Beat machine ready: " + ROWS + "x" + COLS + " at " + tempo + " BPM.");`;
+
+  return { html, css, js };
+}
+
+const beatMachine = beatMachineFiles(BEAT_MACHINE_DEFAULTS);
+
 // The gallery list. `apps/web/scripts/check-templates.ts` gates its invariants
 // in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
 // and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
@@ -2623,6 +2770,60 @@ export const TEMPLATES: StarterTemplate[] = [
       generate: fireworksLabFiles,
     },
   },
+  {
+    id: "beat-machine",
+    title: "Beat Machine",
+    description: "Tap squares. Press play. Make a beat.",
+    tier: "builder",
+    emoji: "🥁",
+    files: beatMachine,
+    knobs: {
+      specs: [
+        {
+          kind: "choice",
+          id: "kit",
+          label: "Drum kit",
+          hint: "Pick the sounds.",
+          options: [
+            { value: "drums", label: "Drums" },
+            { value: "bells", label: "Bells" },
+            { value: "bloops", label: "Bloops" },
+          ],
+          default: "drums",
+        },
+        {
+          kind: "choice",
+          id: "grid",
+          label: "Grid",
+          hint: "How many rows and steps.",
+          options: [
+            { value: "4x8", label: "4 × 8" },
+            { value: "4x16", label: "4 × 16" },
+            { value: "5x8", label: "5 × 8" },
+          ],
+          default: "4x8",
+        },
+        {
+          kind: "slider",
+          id: "tempo",
+          label: "Tempo",
+          hint: "Beats per minute.",
+          min: 60,
+          max: 160,
+          step: 5,
+          default: 100,
+        },
+        {
+          kind: "toggle",
+          id: "swing",
+          label: "Swing",
+          hint: "Give the beat a bouncy feel.",
+          default: false,
+        },
+      ],
+      generate: beatMachineFiles,
+    },
+  },
 ];
 
 /**
@@ -2661,6 +2862,7 @@ export const PROJECT_KINDS: Record<string, string> = {
   "quiz-show": "Quiz show",
   "prompt-lab": "Prompt lab",
   "fireworks-lab": "Fireworks lab",
+  "beat-machine": "Beat machine",
 };
 
 /** Human label for a project's template id — never show `lesson:*` to a child. */
