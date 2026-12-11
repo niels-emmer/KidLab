@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-11
+
+Sandbox work now survives reloads, and lesson prose names the mission and Make a
+learner is about to use.
+
+### Added
+
+- **Sandbox persistence.** `ProjectFiles.state` (optional, capped at 64 KiB) plus
+  the `KIDLAB.saveState()` / `KIDLAB.initialState` bridge. Turtle Studio stores
+  its program and drawn flag, Step Sequencer its ordered steps and loop flag, Rule
+  Playground its object rooms and rule, and Page Builder its box tree. State
+  survives reload, Explorer knob regeneration and Time Machine restore; Reset
+  clears it.
+- **Lesson prose gate.** `check:content` now also requires every lesson body to
+  name at least one linked mission and its primary Make, resolving titles from the
+  seed and the API template catalogue. `check:templates` asserts the web and API
+  template titles match.
+
+### Changed
+
+- All 19 lesson bodies name their linked mission(s) and primary Make by their real
+  titles. `CONTENT_REVISION` 8 refreshes existing databases on upgrade.
+
+### Fixed
+
+- Mentor requests no longer copy sandbox `state` into `mentor_logs`; the payload
+  stays `{html,css,js}` and `GET /api/mentor/logs` is unchanged.
+- A crafted turtle state can no longer expand exponentially on load: repeat
+  nesting is depth-bounded and the flattened command count is capped.
+
 ## [1.6.0] - 2026-12-11
 
 Every lesson is now a complete loop — **Learn → Play → Make** — with one primary
