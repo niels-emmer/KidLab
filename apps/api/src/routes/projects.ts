@@ -24,6 +24,8 @@ function toProject(p: typeof schema.projects.$inferSelect) {
     title: p.title,
     template: p.template,
     files: p.files,
+    sourceKind: p.sourceKind ?? 'template',
+    sourceSlug: p.sourceSlug ?? null,
     createdAt: toIso(p.createdAt),
     updatedAt: toIso(p.updatedAt),
   };
@@ -73,6 +75,22 @@ export async function projectRoutes(app: FastifyInstance): Promise<void> {
     const profile = db.select().from(schema.profiles).where(eq(schema.profiles.id, data.profileId)).all();
     if (profile.length === 0) return notFound(reply, 'Profile not found');
 
+    // Provenance is a promise the UI renders as a back-link, so a lesson or
+    // challenge slug must name a real row; the gallery half is free-form because
+    // template ids live in the web bundle (and may include `lesson:<slug>`).
+    const sourceKind = data.sourceKind ?? 'template';
+    let sourceSlug = data.sourceSlug ?? null;
+    if (sourceKind === 'lesson' || sourceKind === 'challenge') {
+      if (!sourceSlug) return badRequest(reply, `sourceSlug is required for a ${sourceKind} project`);
+      const exists =
+        sourceKind === 'lesson'
+          ? db.select({ slug: schema.lessons.slug }).from(schema.lessons).where(eq(schema.lessons.slug, sourceSlug)).all()
+          : db.select({ slug: schema.challenges.slug }).from(schema.challenges).where(eq(schema.challenges.slug, sourceSlug)).all();
+      if (exists.length === 0) return badRequest(reply, `Unknown ${sourceKind} slug: ${sourceSlug}`);
+    } else {
+      sourceSlug = sourceSlug ?? null;
+    }
+
     const now = Date.now();
     const row = {
       id: 'prj_' + randomUUID(),
@@ -80,6 +98,8 @@ export async function projectRoutes(app: FastifyInstance): Promise<void> {
       title: data.title,
       template: data.template,
       files: data.files,
+      sourceKind,
+      sourceSlug,
       createdAt: now,
       updatedAt: now,
     };

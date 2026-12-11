@@ -105,8 +105,13 @@ classes/props, not impressions. The palette is calm and competent — the proble
 
 - `.prose-kidlab` sets body at **15 px**, inline code at 13 px, code blocks at 13 px
   (`apps/web/src/index.css`), below the proposed floor.
-- "Try This Now" appears twice (header `size="lg"` and the aside card) with identical
-  labels — two primary buttons on one screen.
+- The page opens with a **three-step path strip** (`Your lesson path`): Step 1 Learn
+  (marked done — this page), Step 2 Play (one primary mission plus a "More missions"
+  list), Step 3 Make (one primary "Try This Now" / "Open in Studio" plus a small
+  "Another way: …" row). Exactly one primary action per step; the header no longer
+  repeats them (it used to show two competing Make buttons). The strip is
+  `md:grid-cols-3`, stacked on tablet/phone, and the mobile sticky bar repeats one
+  Play and one Make action.
 - Back link is `text-sm` at ~20 px tall.
 - Video is either a local `<video>` or a YouTube iframe; the local path is printed as
   raw text under the player ("Local video from your home server: /media/…").
@@ -131,6 +136,10 @@ classes/props, not impressions. The palette is calm and competent — the proble
 - Hint reveal is a button that *grows the list*; there is no "I'm stuck" escalation
   beyond hints.
 - The mission text is Markdown at 15 px.
+- After a pass, a code challenge shows an inline "Keep building" card action that
+  opens a Studio project made from the learner's own code, so the work continues
+  instead of restarting from the starter. Studio shows "From challenge: <title>"
+  (and "From lesson: <title>") with a working back-link.
 
 ### 3.8 `/studio` — `apps/web/src/pages/Studio.tsx`
 

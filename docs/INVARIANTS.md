@@ -406,3 +406,28 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
 - **Where.** `docker/docker-compose.yml`, `docker/docker-compose.homeserver.yml`,
   `.env.example`, `docker/.env.example`, `install.sh`, `install.ps1`,
   `README.md` §4, `docs/DEPLOY.md`.
+
+### INV-24 — Learn/Play → Make is one contract, and every project says where it came from
+
+- **Rule.** Every lesson has exactly **one** primary Make: its own starter
+  (`make_template_id = 'starter'`) for a code lesson, one gallery template for an
+  unplugged lesson, plus optional "another way" template ids. That mapping is
+  authored once in `apps/web/src/lib/flow.ts`, mirrored for the seed in
+  `apps/api/src/data/flow.ts` + `lesson-make.json`, and gated by `check:flow`
+  (19 lessons, 34 challenges, template coverage, the exact pending-sandbox set,
+  mirror equality). Play → Make resolves from `challenges.kind` via
+  `CHALLENGE_MAKE`, never from per-row data, except `challenges.make_template_id`
+  as an explicit override. Every `POST /api/projects` carries
+  `sourceKind`/`sourceSlug`; a `lesson`/`challenge` slug must name a real row
+  (`400` otherwise), the provenance backfill only records `lesson` for a lesson
+  that still exists, and Studio renders the back-link only after the slug
+  resolves — a deleted module shows plain text, never a 404. The seed never
+  stores a `starter` Make on an unplugged lesson.
+- **Why.** The lesson → mission link already had one mapping and one gate; the
+  Make half drifted because each page guessed (two competing CTAs on the six
+  Stage-2 lessons, nine lessons with none). Provenance is only useful if it is
+  always present and always resolvable — a stale slug turns "From lesson" into a
+  dead end.
+- **Where.** `apps/web/src/lib/flow.ts`, `apps/web/scripts/check-flow.ts`,
+  `apps/api/src/data/flow.ts`, `apps/api/src/db/seed.ts` (`validateLessonMake`,
+  `backfillProjectProvenance`), `apps/api/src/routes/projects.ts`.

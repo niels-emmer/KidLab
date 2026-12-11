@@ -558,6 +558,11 @@ Fireworks first (smallest, teaches array removal), Beat Machine second (reuses t
 
 **Goal:** close the orphaned-lesson gap without touching curriculum content, `contentMd`, or `CONTENT_REVISION`.
 
+> **Superseded (1.6.0, PR A).** `LESSON_TEMPLATE_LINKS` was replaced by
+> `apps/web/src/lib/flow.ts` (`LESSON_FLOW`) plus the `check:flow` gate, which
+> covers all 19 lessons instead of ten. This section is kept as the record of the
+> 1.4 phase that shipped it.
+
 **Files:** `apps/web/src/lib/templates.ts` (the map), `apps/web/src/pages/LessonDetail.tsx` (render + create).
 
 **Work:** add `LESSON_TEMPLATE_LINKS: Record<string, string>` and, where a lesson has an entry, a second button beside "Try This Now": **"Open in Studio"** → `api.createProject({ profileId, title: template.title, template: template.id, files: template.files })` → navigate. Reuse the existing `tryThisNow` shape; do not duplicate the error handling.
@@ -579,7 +584,7 @@ Fireworks first (smallest, teaches array removal), Beat Machine second (reuses t
 
 **Deliberately absent:** `rules-around-you`, `turtle-first-steps`, `turtle-repeat`, `order-matters`, `html-is-boxes`, `when-then`, `otherwise`, `and-or-not`, `step-by-step`. They are puzzle lessons and no template honestly continues them. **Do not invent a link to fill the table** — a dishonest link is the anti-pattern this whole plan is built to avoid. Note the omission in the PR body.
 
-**Verification:** `/learn/when-it-happens` shows "Open in Studio" and lands in a working soundboard; `/learn/turtle-repeat` shows only the original button; `check:templates` asserts every mapped slug exists in the lesson list and every mapped template id exists in `TEMPLATES`.
+**Verification:** `/learn/when-it-happens` shows "Open in Studio" and lands in a working soundboard; `/learn/turtle-repeat` shows only the original button; `check:templates` asserts every mapped slug exists in the lesson list and every mapped template id exists in `TEMPLATES` (since 1.6.0 that assertion lives in `check:flow`).
 
 **Commit:** `feat(web): link lessons to the templates that continue them`
 

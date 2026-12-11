@@ -1,0 +1,30 @@
+{
+  "rules-around-you": { "makeTemplateId": "rule-playground", "alternativeTemplateIds": ["quiz-show"] },
+  "turtle-first-steps": { "makeTemplateId": "turtle-studio", "alternativeTemplateIds": [] },
+  "turtle-repeat": { "makeTemplateId": "turtle-studio", "alternativeTemplateIds": [] },
+  "order-matters": { "makeTemplateId": "step-sequencer", "alternativeTemplateIds": ["interactive-story"] },
+  "html-is-boxes": {
+    "makeTemplateId": "page-builder",
+    "alternativeTemplateIds": ["sticker-scene", "blank-web-app"]
+  },
+  "truth-and-rules": { "makeTemplateId": "quiz-show", "alternativeTemplateIds": [] },
+  "when-then": { "makeTemplateId": "weather-window", "alternativeTemplateIds": ["tap-pet"] },
+  "otherwise": { "makeTemplateId": "weather-window", "alternativeTemplateIds": ["quiz-show"] },
+  "and-or-not": { "makeTemplateId": "rule-playground", "alternativeTemplateIds": [] },
+  "step-by-step": { "makeTemplateId": "step-sequencer", "alternativeTemplateIds": ["interactive-story"] },
+  "when-it-happens": { "makeTemplateId": "silly-sound-machine", "alternativeTemplateIds": ["tap-pet"] },
+  "again-and-again": { "makeTemplateId": "beat-machine", "alternativeTemplateIds": ["fireworks-lab"] },
+  "remembering-things": { "makeTemplateId": "pop-the-bubbles", "alternativeTemplateIds": ["dress-up-doll"] },
+  "how-apps-work": {
+    "makeTemplateId": "starter",
+    "alternativeTemplateIds": ["weather-window", "blank-web-app"]
+  },
+  "game-loop-physics": { "makeTemplateId": "starter", "alternativeTemplateIds": ["canvas-arcade"] },
+  "logic-state-debugging": { "makeTemplateId": "starter", "alternativeTemplateIds": ["bug-hunt-fixer"] },
+  "how-ai-learns": { "makeTemplateId": "starter", "alternativeTemplateIds": ["prompt-lab"] },
+  "prompt-engineering": { "makeTemplateId": "starter", "alternativeTemplateIds": ["prompt-lab"] },
+  "first-agentic-build": {
+    "makeTemplateId": "starter",
+    "alternativeTemplateIds": ["platformer-kit", "pixel-art"]
+  }
+}

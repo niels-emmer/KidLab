@@ -143,7 +143,12 @@ trio, plus (optionally) a `knobs` schema and a kid-facing label. To add one:
   `apps/api/src/routes/config.ts`.
 
 `npm --prefix apps/web run check:templates` (also a CI step) enforces every rule
-above, the API mirror, retired-id labelling and the lesson-link map.
+above, the API mirror and retired-id labelling. Two other gates cover the learning
+flow: `npm --prefix apps/api run check:content` owns the canonical lesson → mission
+map (`LESSON_CHALLENGE_LINKS` in `apps/api/src/data/curriculum.ts`), and
+`npm --prefix apps/web run check:flow` owns lesson → Make / Play → Make
+(`apps/web/src/lib/flow.ts`), which also proves every gallery template is
+referenced by a lesson.
 
 ### Answer keys never reach the browser
 
@@ -356,7 +361,8 @@ checklist.
 cd apps/api && npx tsc --noEmit && npm run build
 cd apps/web && npx tsc --noEmit && npm run build
 npm --prefix apps/api run check:content   # lesson → challenge links resolve
-npm --prefix apps/web run check:templates
+npm --prefix apps/web run check:templates # gallery, API mirror, retired ids
+npm --prefix apps/web run check:flow      # Learn → Play → Make contract
 ```
 
 **Fresh install + assertion matrix** — boot against a throwaway `DATA_DIR` and

@@ -128,6 +128,13 @@ export const lessons = sqliteTable(
     kind: text('kind', { enum: ['code', 'unplugged'] }).notNull().default('code'),
     /** Challenge slugs that continue this lesson; first is the primary mission. */
     challengeSlugs: text('challenge_slugs', { mode: 'json' }).$type<string[]>().notNull().default([]),
+    /** The lesson's one primary Make: a gallery template id, or 'starter'. */
+    makeTemplateId: text('make_template_id'),
+    /** Extra "another way" Make projects, in display order. */
+    alternativeTemplateIds: text('alternative_template_ids', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     createdAt: integer('created_at').notNull(),
   },
   (t) => ({
@@ -155,6 +162,8 @@ export const challenges = sqliteTable(
       .notNull()
       .default('code'),
     puzzle: text('puzzle', { mode: 'json' }),
+    /** Overrides the kind default from lib/flow: a gallery template id or 'starter'. */
+    makeTemplateId: text('make_template_id'),
     createdAt: integer('created_at').notNull(),
   },
   (t) => ({
@@ -171,6 +180,12 @@ export const projects = sqliteTable(
     title: text('title').notNull(),
     template: text('template').notNull(),
     files: text('files', { mode: 'json' }).notNull(),
+    /** Where the project came from: a lesson, a challenge, or the gallery. */
+    sourceKind: text('source_kind', { enum: ['lesson', 'challenge', 'template'] })
+      .notNull()
+      .default('template'),
+    /** The lesson/challenge slug, or the gallery template id. */
+    sourceSlug: text('source_slug'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },

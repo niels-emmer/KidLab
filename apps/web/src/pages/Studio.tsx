@@ -64,6 +64,8 @@ export function StudioPage() {
         title: template.title,
         template: template.id,
         files: template.files,
+        sourceKind: "template",
+        sourceSlug: template.id,
       });
       navigate(`/studio/${project.id}`);
     } catch (err) {

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   BookOpen,
   CheckCircle2,
@@ -9,6 +9,7 @@ import {
   MoreHorizontal,
   RefreshCw,
   Sparkles,
+  Wand2,
   XCircle,
 } from "lucide-react";
 import {
@@ -18,6 +19,7 @@ import {
   type ChallengeCheckResponse,
   type ProjectFiles,
 } from "@/lib/api";
+import { useProfile } from "@/contexts/ProfileProvider";
 import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,6 +45,8 @@ const EMPTY_FILES: ProjectFiles = { html: "", css: "", js: "" };
 
 export function ChallengeDetailPage() {
   const { slug = "" } = useParams();
+  const navigate = useNavigate();
+  const { profile } = useProfile();
   const { toast } = useToast();
 
   const [challenge, setChallenge] = React.useState<Challenge | null>(null);
@@ -64,6 +68,7 @@ export function ChallengeDetailPage() {
   const [earnedHint, setEarnedHint] = React.useState<string | null>(null);
   /** Bumped to ask an embedded puzzle component to run its own check. */
   const [checkSignal, setCheckSignal] = React.useState(0);
+  const [creatingProject, setCreatingProject] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -153,6 +158,43 @@ export function ChallengeDetailPage() {
       toast({ title: "Check failed", description: message, variant: "error" });
     } finally {
       setChecking(false);
+    }
+  }
+
+  /**
+   * Play → Make. The project starts from the code the learner just fixed (their
+   * working copy of the challenge starter), and remembers the mission it came from
+   * so Studio can link back. Never created without this click.
+   */
+  async function keepBuilding() {
+    if (!challenge) return;
+    if (!profile) {
+      toast({
+        title: "Pick a profile first",
+        description: "Choose who is learning, then come back to your project.",
+        variant: "warning",
+      });
+      navigate("/");
+      return;
+    }
+    setCreatingProject(true);
+    try {
+      const project = await api.createProject({
+        profileId: profile.id,
+        title: challenge.title,
+        template: `challenge:${challenge.slug}`,
+        files,
+        sourceKind: "challenge",
+        sourceSlug: challenge.slug,
+      });
+      navigate(`/studio/${project.id}`);
+    } catch (err) {
+      toast({
+        title: "Couldn't open your project",
+        description: err instanceof Error ? err.message : "Please try again.",
+        variant: "error",
+      });
+      setCreatingProject(false);
     }
   }
 
@@ -250,9 +292,16 @@ export function ChallengeDetailPage() {
                 <ChevronRight className="size-5" />
               </Link>
             </Button>
-            <Button asChild>
-              <Link to="/studio">Open Studio</Link>
-            </Button>
+            {challenge.kind === "code" ? (
+              <Button onClick={() => void keepBuilding()} disabled={creatingProject}>
+                {creatingProject ? <Loader2 className="size-5 animate-spin" /> : <Wand2 className="size-5" />}
+                Keep building
+              </Button>
+            ) : (
+              <Button asChild>
+                <Link to="/studio">Open Studio</Link>
+              </Button>
+            )}
           </div>
         </div>
       ) : null}

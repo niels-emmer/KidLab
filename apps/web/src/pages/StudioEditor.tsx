@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowLeft,
+  BookOpen,
   Check,
   Clock,
   Code2,
@@ -66,6 +67,16 @@ export function StudioEditorPage() {
   const { toast } = useToast();
 
   const [project, setProject] = React.useState<Project | null>(null);
+  /**
+   * Where this project came from. `title` stays null until the lesson/challenge
+   * lookup confirms the target still exists: a deleted lesson must never become a
+   * dead "From lesson" link, so the slug is shown as plain text instead.
+   */
+  const [origin, setOrigin] = React.useState<{
+    kind: "lesson" | "challenge";
+    slug: string;
+    title: string | null;
+  } | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -107,6 +118,25 @@ export function StudioEditorPage() {
       setPreviewFiles(data.files);
       savedRef.current = snapshot(data.title, data.files);
       setSaveState("saved");
+
+      // Provenance: show the slug immediately, link to it only once it resolves.
+      if (data.sourceKind !== "template" && data.sourceSlug) {
+        const kind = data.sourceKind;
+        const originSlug = data.sourceSlug;
+        setOrigin({ kind, slug: originSlug, title: null });
+        // `listLessons` returns full bodies (there is no summary endpoint); one
+        // request per opened project is acceptable, and the link renders as plain
+        // text until it resolves anyway.
+        const lookup = kind === "challenge" ? api.listChallenges() : api.listLessons();
+        void lookup
+          .then((rows) => {
+            const match = rows.find((row) => row.slug === originSlug);
+            setOrigin({ kind, slug: originSlug, title: match ? match.title : null });
+          })
+          .catch(() => setOrigin({ kind, slug: originSlug, title: null }));
+      } else {
+        setOrigin(null);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load this project.");
     } finally {
@@ -394,6 +424,22 @@ export function StudioEditorPage() {
             Saves automatically · {tierLabel(profile.tier)} mode
           </p>
         </div>
+        {origin ? (
+          origin.title ? (
+            <Link
+              to={`/${origin.kind === "lesson" ? "learn" : "challenges"}/${origin.slug}`}
+              className="focus-ring mt-1 inline-flex min-h-9 items-center gap-1.5 pl-14 text-sm font-bold text-primary hover:underline"
+            >
+              <BookOpen className="size-4" />
+              From {origin.kind}: {origin.title}
+            </Link>
+          ) : (
+            <p className="mt-1 flex min-h-9 items-center gap-1.5 pl-14 text-sm font-bold text-muted-foreground">
+              <BookOpen className="size-4" />
+              From {origin.kind}: {origin.slug}
+            </p>
+          )
+        ) : null}
       </header>
 
       <div className="min-h-0 flex-1 p-3">

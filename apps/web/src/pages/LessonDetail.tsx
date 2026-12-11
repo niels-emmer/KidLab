@@ -1,9 +1,17 @@
 import * as React from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { FlaskConical, Loader2, PlayCircle, Sparkles, Wand2 } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronRight,
+  FlaskConical,
+  Loader2,
+  PlayCircle,
+  Wand2,
+} from "lucide-react";
 import { api, type ChallengeSummary, type Lesson } from "@/lib/api";
 import { challengeKindLabel } from "@/lib/challengeMeta";
-import { getTemplate, LESSON_TEMPLATE_LINKS } from "@/lib/templates";
+import { getTemplate, type StarterTemplate } from "@/lib/templates";
+import { LESSON_FLOW, MAKE_FROM_STARTER, isPendingTemplate } from "@/lib/flow";
 import { useProfile } from "@/contexts/ProfileProvider";
 import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
@@ -88,6 +96,100 @@ function VideoSection({ lesson }: { lesson: Lesson }) {
   return null;
 }
 
+/** The one Make a lesson offers, after resolving the contract against the gallery. */
+type MakeTarget =
+  | { state: "starter" }
+  | { state: "template"; template: StarterTemplate }
+  | { state: "pending"; templateId: string }
+  | { state: "none" };
+
+interface LessonMake {
+  primary: MakeTarget;
+  /** Live "another way" templates, in declared order. */
+  alternatives: StarterTemplate[];
+}
+
+/**
+ * Resolve Learn → Make from the lesson payload (seeded from
+ * apps/api/src/data/flow.ts), falling back to the web contract for an older
+ * server. A pending sandbox never becomes a dead button: the lesson shows its
+ * declared secondary instead, or a quiet note when it has none.
+ */
+function resolveLessonMake(lesson: Lesson): LessonMake {
+  const isCode = (lesson.kind ?? "code") !== "unplugged";
+  const flow = LESSON_FLOW[lesson.slug];
+  const declared =
+    lesson.makeTemplateId !== undefined ? lesson.makeTemplateId : flow?.makeTemplateId ?? null;
+  // The API always returns an array, so an empty one is a real value: a parent who
+  // clears the column must not get the seeded "Another way" buttons back. Only an
+  // absent field (an older server) falls back to the web copy.
+  const alternativeIds = lesson.alternativeTemplateIds ?? flow?.alternativeTemplateIds ?? [];
+  // "Another way" only offers projects that can actually be opened: an
+  // alternative that names a Phase-4 sandbox (or any unknown id) is filtered out
+  // rather than rendered as a button that does nothing. check:flow validates the
+  // ids themselves, so a missing entry is a gate failure, not a silent drop.
+  const liveAlternatives = alternativeIds
+    .map((id) => getTemplate(id))
+    .filter((template): template is StarterTemplate => Boolean(template));
+
+  // A code lesson always has a Make — its own starter files — even when no
+  // template was declared: `POST /api/lessons` defaults `kind:'code'` and
+  // `makeTemplateId:null`, and the starter is the project that lesson is built
+  // around. Only an unplugged lesson can be genuinely Make-less.
+  const starterFallback: MakeTarget = isCode
+    ? { state: "starter" }
+    : { state: "none" };
+
+  if (declared === MAKE_FROM_STARTER) {
+    return { primary: { state: "starter" }, alternatives: liveAlternatives };
+  }
+  if (!declared) return { primary: starterFallback, alternatives: liveAlternatives };
+
+  const template = getTemplate(declared);
+  if (template) {
+    return {
+      primary: { state: "template", template },
+      alternatives: liveAlternatives.filter((option) => option.id !== template.id),
+    };
+  }
+  if (isPendingTemplate(declared)) {
+    const [first, ...rest] = liveAlternatives;
+    if (first) {
+      // The declared sandbox has not shipped yet: the live alternative stands in,
+      // so the lesson still has exactly one Make button and no dead end.
+      return { primary: { state: "template", template: first }, alternatives: rest };
+    }
+    return { primary: { state: "pending", templateId: declared }, alternatives: [] };
+  }
+  // An id that is neither live nor a declared sandbox cannot be opened, so fall
+  // back to the starter rather than stranding a code lesson without a Make.
+  return { primary: starterFallback, alternatives: liveAlternatives };
+}
+
+function StepCard({
+  step,
+  title,
+  done,
+  children,
+}: {
+  step: number;
+  title: string;
+  done?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col rounded-3xl border-[3px] border-border bg-card p-4 shadow-[0_6px_0_hsl(var(--secondary))]">
+      <p className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground">
+        Step {step} · {title}
+      </p>
+      <div className="mt-2 flex min-w-0 flex-1 flex-col">{children}</div>
+      {done ? (
+        <span className="sr-only">This step is done.</span>
+      ) : null}
+    </div>
+  );
+}
+
 export function LessonDetailPage() {
   const { slug = "" } = useParams();
   const navigate = useNavigate();
@@ -124,17 +226,21 @@ export function LessonDetailPage() {
     void load();
   }, [load]);
 
+  function needsProfile(): boolean {
+    if (profile) return false;
+    toast({
+      title: "Pick a profile first",
+      description: "Choose who is learning, then come back to this lesson.",
+      variant: "warning",
+    });
+    navigate("/");
+    return true;
+  }
+
+  /** Make from the lesson's own starter files (the code-lesson Make). */
   async function tryThisNow() {
-    if (!lesson) return;
-    if (!profile) {
-      toast({
-        title: "Pick a profile first",
-        description: "Choose who is learning, then come back to this lesson.",
-        variant: "warning",
-      });
-      navigate("/");
-      return;
-    }
+    if (!lesson || needsProfile()) return;
+    if (!profile) return;
     setCreating(true);
     try {
       const project = await api.createProject({
@@ -142,6 +248,8 @@ export function LessonDetailPage() {
         title: lesson.starter?.title || lesson.title,
         template: `lesson:${lesson.slug}`,
         files: lesson.starter?.files ?? { html: "", css: "", js: "" },
+        sourceKind: "lesson",
+        sourceSlug: lesson.slug,
       });
       navigate(`/studio/${project.id}`);
     } catch (err) {
@@ -154,18 +262,10 @@ export function LessonDetailPage() {
     }
   }
 
-  async function openInStudio(templateId: string) {
-    if (!profile) {
-      toast({
-        title: "Pick a profile first",
-        description: "Choose who is learning, then come back to this lesson.",
-        variant: "warning",
-      });
-      navigate("/");
-      return;
-    }
-    const template = getTemplate(templateId);
-    if (!template) return;
+  /** Make from a gallery template (the unplugged Make, or "another way"). */
+  async function openInStudio(template: StarterTemplate) {
+    if (!lesson || needsProfile()) return;
+    if (!profile) return;
     setCreatingStudio(true);
     try {
       const project = await api.createProject({
@@ -173,6 +273,8 @@ export function LessonDetailPage() {
         title: template.title,
         template: template.id,
         files: template.files,
+        sourceKind: "lesson",
+        sourceSlug: lesson.slug,
       });
       navigate(`/studio/${project.id}`);
     } catch (err) {
@@ -194,9 +296,6 @@ export function LessonDetailPage() {
     );
   if (!lesson) return null;
 
-  const linkedTemplateId = LESSON_TEMPLATE_LINKS[lesson.slug];
-  const linkedTemplate = linkedTemplateId ? getTemplate(linkedTemplateId) : undefined;
-
   const hasVideo = Boolean(lesson.videoPath || lesson.videoUrl);
   const isUnplugged = lesson.kind === "unplugged";
   const readText = `${lesson.title}. ${lesson.summary}`;
@@ -212,11 +311,33 @@ export function LessonDetailPage() {
     challenge: missionBySlug.get(missionSlug),
   }));
 
+  const make = resolveLessonMake(lesson);
+  const starterTitle = lesson.starter?.title || lesson.title;
+  const primaryTemplate = make.primary.state === "template" ? make.primary.template : null;
+
+  const makeButton =
+    make.primary.state === "starter" ? (
+      <Button size="lg" className="mt-3 w-full" onClick={() => void tryThisNow()} disabled={creating}>
+        {creating ? <Loader2 className="size-5 animate-spin" /> : <FlaskConical className="size-5" />}
+        Try This Now
+      </Button>
+    ) : primaryTemplate ? (
+      <Button
+        size="lg"
+        className="mt-3 w-full"
+        onClick={() => void openInStudio(primaryTemplate)}
+        disabled={creatingStudio}
+      >
+        {creatingStudio ? <Loader2 className="size-5 animate-spin" /> : <Wand2 className="size-5" />}
+        Open in Studio
+      </Button>
+    ) : null;
+
   return (
     <div className="mx-auto max-w-5xl pb-40 md:pb-0">
       <Breadcrumb items={[{ label: "Learn", to: "/learn" }, { label: lesson.title }]} />
 
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <header className="flex flex-col gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={tierBadgeTone(lesson.tier)}>{tierName(lesson.tier)}</Badge>
@@ -236,151 +357,196 @@ export function LessonDetailPage() {
             <ReadAloud text={readText} />
           </div>
         </div>
-        <div className="hidden shrink-0 gap-2 sm:flex">
-          {isUnplugged ? null : (
-            <Button size="lg" onClick={() => void tryThisNow()} disabled={creating}>
-              {creating ? <Loader2 className="size-5 animate-spin" /> : <FlaskConical className="size-5" />}
-              Try This Now
-            </Button>
-          )}
-          {linkedTemplate ? (
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={() => void openInStudio(linkedTemplate.id)}
-              disabled={creatingStudio}
-            >
-              {creatingStudio ? <Loader2 className="size-5 animate-spin" /> : <Wand2 className="size-5" />}
-              Open in Studio
-            </Button>
-          ) : null}
-        </div>
       </header>
+
+      {/* One primary action per step: Learn (this page) → Play → Make. */}
+      <section aria-label="Your lesson path" className="mt-6 grid items-start gap-3 md:grid-cols-3">
+        <StepCard step={1} title="Learn" done>
+          <p className="flex items-center gap-2 text-lg font-extrabold">
+            <CheckCircle2 className="size-5 shrink-0 text-success" />
+            You're here
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isUnplugged
+              ? "Read this together with a grown-up — no screen needed for the lesson itself."
+              : "Read the idea, then try it for real."}
+          </p>
+        </StepCard>
+
+        <StepCard step={2} title="Play">
+          {primarySlug ? (
+            <>
+              <p className="min-w-0 truncate text-lg font-extrabold">
+                {primaryMission?.title ?? primarySlug}
+              </p>
+              {primaryMission ? (
+                <Badge variant="outline" className="mt-1 self-start">
+                  {challengeKindLabel(primaryMission.kind)}
+                </Badge>
+              ) : null}
+              <Button asChild size="lg" className="mt-3 w-full">
+                <Link to={`/challenges/${primarySlug}`}>
+                  <PlayCircle className="size-5" />
+                  Go to Play
+                </Link>
+              </Button>
+              {otherMissions.length > 0 ? (
+                <div className="mt-3 space-y-1.5">
+                  <p className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground">
+                    More missions
+                  </p>
+                  {otherMissions.map(({ slug: missionSlug, challenge }) => (
+                    <Link
+                      key={missionSlug}
+                      to={`/challenges/${missionSlug}`}
+                      className="focus-ring flex min-h-11 items-center justify-between gap-2 rounded-xl border-2 border-border bg-background px-3 text-[15px] font-bold transition-colors hover:border-accent-coral/40"
+                    >
+                      <span className="min-w-0 truncate">{challenge?.title ?? missionSlug}</span>
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                    </Link>
+                  ))}
+                  <Link
+                    to={`/challenges?lesson=${encodeURIComponent(lesson.slug)}`}
+                    className="focus-ring inline-flex min-h-11 items-center text-sm font-bold text-primary hover:underline"
+                  >
+                    See all {missionSlugs.length} missions
+                  </Link>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <p className="text-lg font-extrabold">No mission yet</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                This lesson is reading only for now.
+              </p>
+            </>
+          )}
+        </StepCard>
+
+        <StepCard step={3} title="Make">
+          {make.primary.state === "starter" ? (
+            <>
+              <p className="min-w-0 truncate text-lg font-extrabold">{starterTitle}</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                A real project with HTML, CSS and JavaScript — ready for you to change.
+              </p>
+            </>
+          ) : null}
+          {make.primary.state === "template" ? (
+            <>
+              <p className="min-w-0 truncate text-lg font-extrabold">
+                <span aria-hidden className="mr-1">
+                  {make.primary.template.emoji}
+                </span>
+                {make.primary.template.title}
+              </p>
+              <p className="mt-1 line-clamp-3 text-sm text-muted-foreground">
+                {make.primary.template.description}
+              </p>
+            </>
+          ) : null}
+          {make.primary.state === "pending" ? (
+            <>
+              <p className="text-lg font-extrabold">A new Make is on its way</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                This lesson gets its own Make project with the next update. Try the mission in
+                Play for now.
+              </p>
+            </>
+          ) : null}
+          {make.primary.state === "none" ? (
+            <>
+              <p className="text-lg font-extrabold">Nothing to make yet</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                This one is about thinking and talking, not typing.
+              </p>
+            </>
+          ) : null}
+
+          {makeButton}
+
+          {make.alternatives.length > 0 ? (
+            <div className="mt-3 flex flex-wrap items-baseline gap-x-1 gap-y-1 text-sm">
+              <span className="font-bold text-muted-foreground">Another way:</span>
+              {make.alternatives.map((alternative, index) => (
+                <React.Fragment key={alternative.id}>
+                  {index > 0 ? <span className="text-muted-foreground">·</span> : null}
+                  <button
+                    type="button"
+                    onClick={() => void openInStudio(alternative)}
+                    disabled={creatingStudio}
+                    className="focus-ring inline-flex min-h-11 items-center font-bold text-primary underline-offset-2 hover:underline disabled:opacity-60"
+                  >
+                    <span aria-hidden className="mr-1">
+                      {alternative.emoji}
+                    </span>
+                    {alternative.title}
+                  </button>
+                </React.Fragment>
+              ))}
+            </div>
+          ) : null}
+        </StepCard>
+      </section>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <article className="min-w-0">
           <Markdown>{stripLeadingHeading(lesson.contentMd)}</Markdown>
         </article>
 
-        <aside className="space-y-5">
-          <section className="rounded-3xl border-[3px] border-border bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))]">
-            <h2 className="flex items-center gap-2 text-xl font-extrabold">
-              <Sparkles className="size-5 text-[hsl(var(--accent-grape))]" />
-              {isUnplugged ? "Do this one together" : "What you'll build"}
-            </h2>
-            {isUnplugged ? (
-              <>
-                <p className="mt-2 text-[17px] font-bold">No screen needed for this one.</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Grab a grown-up and work through the cards together, then try the matching
-                  challenge.
-                </p>
-                {primarySlug ? (
-                  <div className="mt-4">
-                    {primaryMission ? (
-                      <div className="mb-2 flex flex-wrap items-center gap-2">
-                        <span className="text-[15px] font-bold">{primaryMission.title}</span>
-                        <Badge variant="outline">{challengeKindLabel(primaryMission.kind)}</Badge>
-                      </div>
-                    ) : null}
-                    <Button asChild size="lg" className="w-full">
-                      <Link to={`/challenges/${primarySlug}`}>
-                        <PlayCircle className="size-5" />
-                        Go to Play
-                      </Link>
-                    </Button>
-                    {otherMissions.length > 0 ? (
-                      <div className="mt-4 space-y-2">
-                        <p className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground">
-                          More missions for this lesson
-                        </p>
-                        {otherMissions.map(({ slug: missionSlug, challenge }) => (
-                          <Link
-                            key={missionSlug}
-                            to={`/challenges/${missionSlug}`}
-                            className="focus-ring flex min-h-12 items-center justify-between gap-2 rounded-xl border-2 border-border bg-background px-3 text-[15px] font-bold transition-colors hover:border-accent-coral/40"
-                          >
-                            <span className="min-w-0 truncate">
-                              {challenge?.title ?? missionSlug}
-                            </span>
-                            {challenge ? (
-                              <Badge variant="outline" className="shrink-0">
-                                {challengeKindLabel(challenge.kind)}
-                              </Badge>
-                            ) : null}
-                          </Link>
-                        ))}
-                        <Link
-                          to={`/challenges?lesson=${encodeURIComponent(lesson.slug)}`}
-                          className="focus-ring inline-flex min-h-12 items-center text-sm font-bold text-primary hover:underline"
-                        >
-                          See all {missionSlugs.length} missions
-                        </Link>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : (
-                  <Button asChild variant="outline" className="mt-4 w-full">
-                    <Link to="/challenges">Go to Play</Link>
-                  </Button>
-                )}
-              </>
-            ) : (
-              <>
-                <p className="mt-2 text-[17px] font-bold">{lesson.starter?.title || lesson.title}</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  A real project with HTML, CSS and JavaScript — ready for you to change.
-                </p>
-                <p className="mt-3 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
-                  Use <strong className="text-foreground">Try This Now</strong> at the top to make it yours.
-                </p>
-              </>
-            )}
-          </section>
+        {hasVideo || lesson.diagram ? (
+          <aside className="space-y-5">
+            {hasVideo ? (
+              <section aria-label="Lesson video">
+                <h2 className="mb-2 text-sm font-extrabold uppercase tracking-widest text-muted-foreground">
+                  Watch
+                </h2>
+                <VideoSection lesson={lesson} />
+              </section>
+            ) : null}
 
-          {hasVideo ? (
-            <section aria-label="Lesson video">
-              <h2 className="mb-2 text-sm font-extrabold uppercase tracking-widest text-muted-foreground">
-                Watch
-              </h2>
-              <VideoSection lesson={lesson} />
-            </section>
-          ) : null}
-
-          {lesson.diagram ? (
-            <section aria-label="Lesson diagram">
-              <h2 className="mb-2 text-sm font-extrabold uppercase tracking-widest text-muted-foreground">
-                How it works
-              </h2>
-              <Diagram diagram={lesson.diagram} />
-            </section>
-          ) : null}
-        </aside>
+            {lesson.diagram ? (
+              <section aria-label="Lesson diagram">
+                <h2 className="mb-2 text-sm font-extrabold uppercase tracking-widest text-muted-foreground">
+                  How it works
+                </h2>
+                <Diagram diagram={lesson.diagram} />
+              </section>
+            ) : null}
+          </aside>
+        ) : null}
       </div>
 
-      {/* Sticky Explorer-friendly action on small screens */}
-      {isUnplugged && !linkedTemplate ? null : (
+      {/* Sticky Explorer-friendly actions on small screens: one per step. */}
+      {primarySlug || makeButton ? (
         <div className="fixed inset-x-0 bottom-[62px] z-30 flex gap-2 border-t border-border bg-card/95 p-3 backdrop-blur md:hidden">
-          {isUnplugged ? null : (
+          {primarySlug ? (
+            <Button asChild variant="outline" size="lg" className="flex-1">
+              <Link to={`/challenges/${primarySlug}`}>
+                <PlayCircle className="size-5" />
+                Play
+              </Link>
+            </Button>
+          ) : null}
+          {make.primary.state === "starter" ? (
             <Button className="flex-1" size="lg" onClick={() => void tryThisNow()} disabled={creating}>
               {creating ? <Loader2 className="size-5 animate-spin" /> : <FlaskConical className="size-5" />}
-              Try This Now
+              Make it
             </Button>
-          )}
-          {linkedTemplate ? (
+          ) : primaryTemplate ? (
             <Button
               className="flex-1"
               size="lg"
-              variant="outline"
-              onClick={() => void openInStudio(linkedTemplate.id)}
+              onClick={() => void openInStudio(primaryTemplate)}
               disabled={creatingStudio}
             >
               {creatingStudio ? <Loader2 className="size-5 animate-spin" /> : <Wand2 className="size-5" />}
-              Open in Studio
+              Make it
             </Button>
           ) : null}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
