@@ -143,8 +143,10 @@ trio, plus (optionally) a `knobs` schema and a kid-facing label. To add one:
   `apps/api/src/routes/config.ts`.
 
 `npm --prefix apps/web run check:templates` (also a CI step) enforces every rule
-above, the API mirror and retired-id labelling. The lesson → mission and lesson →
-Make links are a separate gate, `npm --prefix apps/web run check:flow`
+above, the API mirror and retired-id labelling. Two other gates cover the learning
+flow: `npm --prefix apps/api run check:content` owns the canonical lesson → mission
+map (`LESSON_CHALLENGE_LINKS` in `apps/api/src/data/curriculum.ts`), and
+`npm --prefix apps/web run check:flow` owns lesson → Make / Play → Make
 (`apps/web/src/lib/flow.ts`), which also proves every gallery template is
 referenced by a lesson.
 

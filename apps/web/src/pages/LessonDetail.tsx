@@ -124,6 +124,10 @@ function resolveLessonMake(lesson: Lesson): LessonMake {
   // clears the column must not get the seeded "Another way" buttons back. Only an
   // absent field (an older server) falls back to the web copy.
   const alternativeIds = lesson.alternativeTemplateIds ?? flow?.alternativeTemplateIds ?? [];
+  // "Another way" only offers projects that can actually be opened: an
+  // alternative that names a Phase-4 sandbox (or any unknown id) is filtered out
+  // rather than rendered as a button that does nothing. check:flow validates the
+  // ids themselves, so a missing entry is a gate failure, not a silent drop.
   const liveAlternatives = alternativeIds
     .map((id) => getTemplate(id))
     .filter((template): template is StarterTemplate => Boolean(template));

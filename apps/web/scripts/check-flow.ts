@@ -15,7 +15,16 @@
 //   6. every live gallery template is referenced by at least one lesson;
 //   7. the seed mirror in apps/api/src/data/lesson-make.json matches this table;
 //   8. the pending list is exactly the set of referenced ids that have not shipped
-//      (so adding a sandbox to the gallery forces the list to be pruned).
+//      (so adding a sandbox to the gallery forces the list to be pruned);
+//   9. the API mirrors agree with this table — lesson makes
+//      (apps/api/src/data/lesson-make.json) and challenge kinds
+//      (apps/api/src/data/challenge-kinds.json), the latter also asserted against
+//      CHALLENGE_SEEDS at boot.
+//
+// Note: the canonical lesson → mission mapping stays in
+// apps/api/src/data/curriculum.ts (LESSON_CHALLENGE_LINKS) and is gated by
+// `check:content`. This table's mission lists are the review copy, so a mission
+// edit belongs in curriculum.ts first.
 //
 // Exit code 1 on any failure.
 
