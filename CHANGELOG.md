@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-11
+
+Every lesson now knows which missions continue it, so an unplugged lesson's
+"Do this one together" panel opens the real puzzle instead of the general Play
+list.
+
+### Added
+
+- `lessons.challenge_slugs` (`challengeSlugs` on the lesson API), seeded for all
+  19 lessons and backfilled on existing databases by `CONTENT_REVISION` 6.
+- "Go to Play" on an unplugged lesson links to its primary mission; the panel
+  lists the mission title and kind plus any secondary missions.
+- "From lesson: <title>" back-link in the challenge header.
+- `/challenges?lesson=<slug>` filters Play to one lesson's missions, with a
+  banner naming the lesson.
+- `check:content` (seed-time and CI) rejects unknown, duplicate, or
+  multiply-claimed challenge slugs.
+
 ## [1.5.1] - 2026-12-11
 
 ### Changed
