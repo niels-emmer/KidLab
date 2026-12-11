@@ -3,6 +3,8 @@
 **Last updated:** 10 December 2026
 **Legend:** ✅ done · 🟡 partly done · ⬜ not started · ⏸ deferred on purpose
 
+> Studio template expansion is planned and specified in [`docs/PLAN-STUDIO.md`](./PLAN-STUDIO.md).
+
 ---
 
 ## Where we are
