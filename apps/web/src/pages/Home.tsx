@@ -5,7 +5,7 @@ import { api, type ProjectSummary, type Scoreboard } from "@/lib/api";
 import { useProfile } from "@/contexts/ProfileProvider";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/Progress";
-import { ArtIcon, Mascot, useTierBackground } from "@/components/Art";
+import { ArtIcon, useTierBackground } from "@/components/Art";
 import { ReadAloud } from "@/components/ReadAloud";
 import { templateLabel } from "@/lib/templates";
 import { formatRelative } from "@/lib/utils";
@@ -123,11 +123,6 @@ export function HomePage() {
           />
           <div className="absolute inset-0 bg-gradient-to-t from-background/55 via-background/10 to-transparent sm:hidden" />
           <div className="absolute inset-0 hidden bg-gradient-to-r from-background/95 via-background/60 to-background/10 dark:from-background/95 dark:via-background/75 dark:to-background/35 sm:block" />
-          <Mascot
-            mood="hi"
-            priority
-            className="absolute bottom-1 right-3 size-16 drop-shadow-md sm:hidden"
-          />
         </div>
         <div className="relative p-4 sm:flex sm:min-h-[264px] sm:items-end sm:gap-4 sm:p-6">
           <div className="w-full max-w-xl rounded-2xl border-2 border-border bg-card p-5 shadow-e1 sm:p-6">
@@ -143,10 +138,6 @@ export function HomePage() {
               <ReadAloud text={greetingText} compact />
             </div>
           </div>
-          <Mascot
-            mood="hi"
-            className="mb-1 ml-auto hidden size-24 shrink-0 drop-shadow-md sm:block lg:size-32"
-          />
         </div>
       </section>
 
