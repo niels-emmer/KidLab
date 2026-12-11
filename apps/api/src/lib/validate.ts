@@ -57,11 +57,15 @@ export const lessonBodySchema = z.object({
   slug: z.string().min(1).max(120),
   kind: z.enum(['code', 'unplugged']).optional(),
   title: z.string().min(1).max(160),
-  summary: z.string().max(400).optional().default(''),
-  tier: lessonTierSchema.optional().default('both'),
+  // No `.default()` on the optional fields: `lessonUpdateSchema` is derived with
+  // `.partial()`, and a default survives that, so a PATCH-style PUT would arrive
+  // carrying `summary: ''` / `contentMd: ''` / `tier: 'both'` and wipe the row.
+  // The create route applies its own fallbacks with `??`.
+  summary: z.string().max(400).optional(),
+  tier: lessonTierSchema.optional(),
   order: z.number().int().optional(),
   ord: z.number().int().optional(),
-  contentMd: z.string().optional().default(''),
+  contentMd: z.string().optional(),
   diagram: z.any().optional().nullable(),
   videoUrl: z.string().nullable().optional(),
   videoPath: z.string().nullable().optional(),
