@@ -33,6 +33,12 @@ In response the curriculum was rebuilt in stages — now three:
 Nothing was deleted. The original soundboard, game, bug hunts and AI modules all
 survive, in a position that makes sense.
 
+**Studio template expansion — done (1.5.0).** The 5-template gallery grew to 16
+with per-template Explorer knobs, a sound preference, a PNG export bridge and
+honest tier/input labels. Ten lessons now link to the template that continues
+them. The full plan is [`docs/PLAN-STUDIO.md`](./PLAN-STUDIO.md) and the research
+is [`docs/RESEARCH-STUDIO-TEMPLATES.md`](./RESEARCH-STUDIO-TEMPLATES.md).
+
 ---
 
 ## Curriculum status

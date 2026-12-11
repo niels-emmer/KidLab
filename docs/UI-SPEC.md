@@ -562,13 +562,24 @@ height × padding; "kid" = Explorer variant.
   15 px, additions `success-soft` background, deletions `danger-soft`, max height 240 px
   with "Show all" expand. Checkbox is a full-row tap target, not a 20 px box.
 
+### 6.16 Template builder — `apps/web/src/components/TemplateBuilder.tsx`
+
+- **Anatomy:** header ("Make it your own" + Start over + Show code) · one card per
+  `KnobSpec` (choice swatches / slider / toggle) · a one-line safety note.
+- **States:** no-schema (friendly "This project doesn't have any settings. Open
+  Builder to change the code."), snapshotting, ready, error.
+- **Kid mode:** controls are ≥64 px, identical to the old Explorer panel. A template
+  with no `knobs` shows the no-schema card and never another template's controls.
+  The first change saves a "Before make-it-your-own" Time Machine version; if that
+  save fails the code is not replaced.
+
 ---
 
 ## 7. Explorer vs Builder adaptations
 
 | Dimension | Explorer (≈6–8) | Builder (≈9–11) |
 | --- | --- | --- |
-| Default studio mode | **Explorer builder** (guided blocks) | **Builder** (code editor) |
+| Default studio mode | **Template builder** (guided controls) | **Builder** (code editor) |
 | Controls | 64 px primary, 48 px minimum, icon + label | 48 px, icon optional if label present |
 | Navigation | 3 bottom tabs, icon 24 px + word | 3 top tabs, icon 20 px + word |
 | Decisions per screen | 1 | 2–3 |
@@ -715,8 +726,13 @@ Hi Alex!  [avatar]
 ### 8.7 `/studio` — goal: *start or resume a project*
 
 - Two sections: **Continue** (up to 3 recent projects, large cards) then **Start
-  something new** (5 templates).
-- Template card: emoji 48 px, title, one-line, tier chip, `Create` 48 px.
+  something new** (16 templates).
+- Template card: emoji 48 px, title, one-line, tier chip, `Create` 48 px. The tier
+  chip reads **Explorer / Builder / All ages** (`both` is not "Builder"). Templates
+  with `needsKeyboard` carry a "Needs a keyboard" chip.
+- Ordering only, never filtering (INV-12): Explorer sees explorer → both → builder
+  and gets "Start at the top. The bigger ones need a keyboard."; Builder sees the
+  reverse. Declaration order within each group.
 - Project card: display title only; the raw `template` id is mapped to a human label
   ("Lesson starter", "Arcade game") — no `lesson:` strings visible.
 - Delete moves into a per-card overflow menu (`⋯`) with a confirm dialog that names
@@ -738,7 +754,7 @@ Hi Alex!  [avatar]
 
 - Header: back 48 px · title input 48 px · mode segmented control (tier default) ·
   save state text · Time Machine · Mentor. "Save version" moves into the `⋯` menu.
-- Default mode = tier (Explorer → Explorer builder). Switching is one tap and labelled.
+- Default mode = tier (Explorer → Template builder). Switching is one tap and labelled.
 - Editor 16 px (Builder) / 18 px read-only (Explorer); console 15 px with a drawer
   handle 44 px.
 - Autosave indicator stays; on failure it is a `warning` chip with a retry, not silent.
@@ -888,7 +904,7 @@ Phases are cumulative; each ends with a shippable state. All work is inside
   header simplification, overflow menu.
 - `components/CodeEditor.tsx`: light token theme, 16 px, 48 px tabs.
 - `components/ConsolePanel.tsx`: drawer, 15 px, clear button.
-- `components/ExplorerBuilder.tsx`: 64 px swatches/avatars, ± buttons on sliders.
+- `components/TemplateBuilder.tsx`: 64 px swatches/avatars, ± buttons on sliders.
 - `components/AgentWorkflow.tsx`: 4-step stepper, 48 px row checkboxes, 15 px diff.
 
 ### Phase 6 — Parent & polish (1 PR)
@@ -908,7 +924,7 @@ Phases are cumulative; each ends with a shippable state. All work is inside
 | New components | `components/{Byte,ReadAloud,Sheet,Breadcrumb}.tsx` |
 | Shell | `components/AppShell.tsx`, `contexts/ProfileProvider.tsx` (expose tier default), `contexts/ThemeProvider.tsx` (motion pref) |
 | Pages | `pages/{Launch,Home,Learn,LessonDetail,Challenges,ChallengeDetail,Studio,StudioEditor,Parent}.tsx`, `pages/parent/*` |
-| Editor | `components/{CodeEditor,ConsolePanel,EditorWorkspace,ExplorerBuilder,AgentWorkflow,MentorDrawer}.tsx` |
+| Editor | `components/{CodeEditor,ConsolePanel,EditorWorkspace,TemplateBuilder,AgentWorkflow,MentorDrawer}.tsx` |
 
 ### Risks
 

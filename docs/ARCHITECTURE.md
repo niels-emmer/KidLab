@@ -79,10 +79,10 @@ apps/web/
   src/main.tsx            ErrorBoundary > ThemeProvider > ToastProvider > Router > Profile.
   src/App.tsx             Routes; lazy-loads ChallengeDetail and StudioEditor (CodeMirror).
   src/components/AppShell.tsx  Header nav, profile chip, theme toggle, footer, PageHeading.
-  src/components/SandboxPreview.tsx  buildSrcdoc + console bridge + message-source check.
+  src/components/SandboxPreview.tsx  buildSrcdoc + console/sound/export bridges + message-source check.
   src/components/EditorWorkspace.tsx Code/Preview/Console panes, resizable split (lg+).
   src/components/CodeEditor.tsx      CodeMirror 6, oneDark, JS lint via parse-only.
-  src/components/ExplorerBuilder.tsx Guided block builder -> generated files.
+  src/components/TemplateBuilder.tsx Per-template Explorer knob panel (KnobSpec + generate).
   src/components/AgentWorkflow.tsx   Spec -> Plan -> Diff -> Approve -> Test.
   src/components/MentorDrawer.tsx    Radix Dialog side sheet, 4 mentor modes.
   src/components/TurtlePuzzle.tsx    Command-block turtle player (no typing).
@@ -97,7 +97,7 @@ apps/web/
                           StudioEditor, Scoreboard, Parent (+ parent/ tabs:
                           Profiles, Stats, Invites, Lessons, Logs, Settings).
   src/lib/api.ts          Typed fetch client, ApiError, session cookie.
-  src/lib/templates.ts    5 starter templates + explorer template generator.
+  src/lib/templates.ts    16 starter templates with per-template knob schemas.
   src/lib/storage.ts      Legacy completed-challenge import, theme/reading prefs.
   src/index.css           HSL design tokens, .touch-target, prose styles.
 ```
