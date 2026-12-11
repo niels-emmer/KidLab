@@ -33,11 +33,11 @@ browser ──HTTPS──▶ Nginx Proxy Manager ──HTTP──▶ kidlab:3000
 | Piece | Value |
 | --- | --- |
 | Container name | `kidlab` |
-| Image | `kidlab:local` (built from `docker/Dockerfile`) |
+| Image | `${KIDLAB_IMAGE:-kidlab:local}` (built from `docker/Dockerfile`) |
 | Internal port | `3000` (never published to the host) |
 | Docker network | `${PROXY_NETWORK:-proxy-net}` (external, shared with the proxy) |
 | Reverse-proxy target | `http://kidlab:3000` |
-| Data volume | named volume `${KIDLAB_VOLUME:-kidlab-data}`, mounted at `/data` |
+| Data volume | **external** named volume `${KIDLAB_VOLUME:-kidlab-data}`, mounted at `/data` (create it first) |
 | Environment file | optional `.env` at the repo root (installer writes `TRUST_PROXY=1`); `docker/.env` also works |
 | Restart policy | `unless-stopped` |
 | Healthcheck | `GET /api/health` every 30 s |
@@ -59,8 +59,9 @@ The installer does all of this in one step:
 ```
 
 It verifies the network (or creates it with `--create-network`), writes an
-optional `.env` with `TRUST_PROXY=1`, `PROXY_NETWORK`, and `KIDLAB_VOLUME`,
-starts the container, and prints the first-run setup token.
+optional `.env` with `TRUST_PROXY=1`, `PROXY_NETWORK`, `KIDLAB_VOLUME` and
+`KIDLAB_IMAGE` when set, creates the external data volume, starts the container,
+and prints the first-run setup token.
 
 Manual equivalent:
 
@@ -68,17 +69,22 @@ Manual equivalent:
 # 1. Confirm the proxy network exists (create it once if it does not).
 docker network inspect proxy-net >/dev/null 2>&1 || docker network create proxy-net
 
-# 2. Build and start. No .env needed; the defaults are proxy-net + kidlab-data.
+# 2. Create the external data volume once. Compose never creates or deletes it.
+docker volume create kidlab-data
+
+# 3. Build and start. No .env needed; the defaults are proxy-net + kidlab-data.
 docker compose -f docker/docker-compose.homeserver.yml up -d --build
 
-# Override the network or volume without a file:
+# Override the network, volume or image without a file:
 #   PROXY_NETWORK=my-proxy docker compose -f docker/docker-compose.homeserver.yml up -d --build
+#   KIDLAB_VOLUME=kidlab-data-2 docker volume create kidlab-data-2
 #   KIDLAB_VOLUME=kidlab-data-2 docker compose -f docker/docker-compose.homeserver.yml up -d --build
+#   KIDLAB_IMAGE=kidlab:1.5.0 docker compose -f docker/docker-compose.homeserver.yml up -d --build
 
-# 3. Read the first-run setup token from the log.
+# 4. Read the first-run setup token from the log.
 docker compose -f docker/docker-compose.homeserver.yml logs kidlab | grep 'KIDLAB FIRST-RUN SETUP TOKEN'
 
-# 4. Check health and logs.
+# 5. Check health and logs.
 docker compose -f docker/docker-compose.homeserver.yml ps
 docker exec kidlab node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>r.text()).then(console.log)"
 ```
@@ -91,13 +97,19 @@ entirely optional and contain infrastructure only:
 TRUST_PROXY=1
 PROXY_NETWORK=proxy-net
 KIDLAB_VOLUME=kidlab-data
+KIDLAB_IMAGE=kidlab:local
 ```
 
 Set `APP_URL`, `COOKIE_SECURE`, the LLM and SMTP values in **Grown-ups →
 Settings** after setup (or in `.env`, then restart). Leave `SEED_DEMO_PROFILES`
 unset/`false` for a real family install. When you start compose yourself with a
-root `.env`, pass `--env-file .env` so `PROXY_NETWORK` and `KIDLAB_VOLUME`
-interpolate (the installer already does).
+root `.env`, pass `--env-file .env` so `PROXY_NETWORK`, `KIDLAB_VOLUME` and
+`KIDLAB_IMAGE` interpolate (the installer already does).
+
+The data volume is declared `external: true`, so Compose will not create it on a
+fresh host and will not delete it on `docker compose down -v`. Create it once
+(`docker volume create kidlab-data`, or let the installer do it) and treat it as
+the family's data — back it up before upgrades.
 
 Publishing no host port means `curl localhost:3000` on the host will *not*
 reach it. Use `docker exec kidlab node -e
@@ -185,8 +197,9 @@ a wrong volume name is indistinguishable from data loss.
 
 ## Backup and restore
 
-The whole state is the `kidlab-data` volume: `kidlab.sqlite` (plus `-wal`/`-shm`
-while running) and `media/`.
+The whole state is the external `kidlab-data` volume: `kidlab.sqlite` (plus
+`-wal`/`-shm` while running) and `media/`. Because Compose treats it as external,
+`docker compose down -v` will not remove it; that is deliberate.
 
 ### Consistent backup (container stopped)
 

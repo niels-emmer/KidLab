@@ -196,12 +196,14 @@ Nginx Proxy Manager (or Caddy/Traefik) terminate TLS:
 
 The script checks that the external network exists (creating it only with
 `--create-network`), writes an optional `.env` with `TRUST_PROXY=1`,
-`PROXY_NETWORK=<name>`, and `KIDLAB_VOLUME=kidlab-data`, and starts the
-home-server compose file. It publishes **no host port**.
+`PROXY_NETWORK=<name>`, and `KIDLAB_VOLUME=kidlab-data`, creates the external
+data volume, and starts the home-server compose file. It publishes **no host
+port**.
 
 - Reverse-proxy target: **`http://kidlab:3000`**
-- Data volume: `kidlab-data` (override with `KIDLAB_VOLUME`)
+- Data volume: external `kidlab-data` (override with `KIDLAB_VOLUME`)
 - Network: `proxy-net` (override with `--proxy-network` / `PROXY_NETWORK`)
+- Image: `${KIDLAB_IMAGE:-kidlab:local}` (set e.g. `KIDLAB_IMAGE=kidlab:1.5.0`)
 
 After setup, set **APP_URL** (e.g. `https://kidlab.example.org`) and
 **COOKIE_SECURE** in **Grown-ups → Settings**; `APP_URL=https://…` turns on Secure
@@ -239,7 +241,7 @@ token returns `401 {"error":{"code":"bad_setup_token"}}`; after setup it stays
 Everything KidLab stores lives in one place:
 
 - **LAN mode:** the data directory from `--data` (default `<dir>/data`).
-- **Proxy mode:** the `kidlab-data` named volume (override with `KIDLAB_VOLUME`).
+- **Proxy mode:** the external `kidlab-data` named volume (override with `KIDLAB_VOLUME`).
 
 Stop the container and archive that directory or volume; restore it to the same
 place and start the same compose file. The WAL-safe live-backup and restore
@@ -261,7 +263,8 @@ Only infrastructure keys are read there:
 KIDLAB_PORT=3000          # LAN host port
 KIDLAB_DATA=./data        # LAN host data directory
 PROXY_NETWORK=proxy-net   # proxy mode external network
-KIDLAB_VOLUME=kidlab-data # proxy mode named volume
+KIDLAB_VOLUME=kidlab-data # proxy mode external data volume
+KIDLAB_IMAGE=kidlab:local # proxy mode image (e.g. kidlab:1.5.0)
 # SETUP_TOKEN=...         # optional headless first-run token
 ```
 
@@ -290,8 +293,9 @@ Open **http://localhost:3000**. The local compose publishes
 `${KIDLAB_PORT:-3000}` and bind-mounts `${KIDLAB_DATA:-./data}` (which resolves to
 `docker/data`). For the home-server shape use
 `docker/docker-compose.homeserver.yml`; it has no published port, joins the
-external `${PROXY_NETWORK:-proxy-net}` network, and mounts the
-`${KIDLAB_VOLUME:-kidlab-data}` volume.
+external `${PROXY_NETWORK:-proxy-net}` network, and mounts the external
+`${KIDLAB_VOLUME:-kidlab-data}` volume (create it first with
+`docker volume create kidlab-data`). Set `KIDLAB_IMAGE` to choose a release tag.
 
 The image builds the SPA, builds the API, prunes dev dependencies, installs
 `python3` for the Python sandbox, and runs as the non-root `node` user. A
@@ -365,7 +369,8 @@ environment-only.
 | `KIDLAB_PORT` | `3000` | Host port published by the local compose file (not an app setting) |
 | `KIDLAB_DATA` | `./data` (relative to `docker/`) | Host data directory for local compose |
 | `PROXY_NETWORK` | `proxy-net` | External network joined by the home-server compose file |
-| `KIDLAB_VOLUME` | `kidlab-data` | Named data volume used by the home-server compose file |
+| `KIDLAB_VOLUME` | `kidlab-data` | External data volume used by the home-server compose file (must exist) |
+| `KIDLAB_IMAGE` | `kidlab:local` | Image run by the home-server compose file, e.g. `kidlab:1.5.0` |
 | `SETUP_TOKEN` | *(empty)* | Optional headless first-run token; used and printed while setup is pending |
 | `PORT` | `3000` | HTTP port (env only) |
 | `DATA_DIR` | `./data` (`/data` in Docker) | SQLite database + media location (env only) |

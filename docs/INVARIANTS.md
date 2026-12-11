@@ -391,7 +391,9 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
   `${KIDLAB_PORT:-3000}`, bind-mounts `${KIDLAB_DATA:-./data}`, and keeps the
   image defaults `PORT=3000`, `DATA_DIR=/data`, `NODE_ENV=production`. The
   home-server file publishes **no host port**, joins the external
-  `${PROXY_NETWORK:-proxy-net}` network, and mounts `${KIDLAB_VOLUME:-kidlab-data}`.
+  `${PROXY_NETWORK:-proxy-net}` network, runs `${KIDLAB_IMAGE:-kidlab:local}`, and
+  mounts the **external** `${KIDLAB_VOLUME:-kidlab-data}` volume (Compose never
+  creates or deletes it; the installers create it before starting).
   An optional `.env` carries infrastructure overrides only; LLM, SMTP, `APP_URL`,
   session, sandbox and rate-limit values belong in Grown-ups → Settings (INV-19).
   The installers must be idempotent and must never delete a data directory or
