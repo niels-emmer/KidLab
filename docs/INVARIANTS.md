@@ -54,10 +54,33 @@ column as the place to check first.
 
   Console output reaches the parent only through `postMessage` sent *from* the
   iframe; the parent accepts a message only when `event.source === iframe.contentWindow`.
+  `allow="autoplay"` is granted deliberately so a tap inside the preview can
+  start synthesised audio; the `sandbox` attribute and the CSP string are unchanged.
 - **Why.** `allow-same-origin` combined with `allow-scripts` lets the frame reach the
   parent origin and defeats the sandbox. The CSP blocks network egress from child code.
 - **Where.** `apps/web/src/components/SandboxPreview.tsx` (`buildSrcdoc`,
   `CONSOLE_BRIDGE`, the `handleMessage` source check).
+
+#### PNG export bridge
+
+Downloads are blocked inside the sandbox (no `allow-downloads`), so a template
+that wants to keep what it made posts to the parent instead:
+
+```js
+parent.postMessage(
+  { type: "kidlab-save", dataUrl: canvas.toDataURL("image/png"), filename: "my-sprite" },
+  "*",
+);
+```
+
+`apps/web/src/lib/export.ts` is the only reader. It keeps the
+`event.source === iframe.contentWindow` check, then requires `dataUrl` to start
+with exactly `data:image/png;base64,`, decodes it and rejects anything over
+2 MiB, and sanitises `filename` to `[a-z0-9-_]{1,60}` (default
+`kidlab-artwork`). Anything that fails is dropped with one `console.warn` on the
+parent — never an exception into the child. `KIDLAB.exportPng(canvas, name)` in
+the injected prelude is the template-facing wrapper. This is the only new
+file-write path in the app and it never loosens the `sandbox` attribute or CSP.
 
 ### INV-4 — The server runner spawns without a shell
 
@@ -161,12 +184,15 @@ column as the place to check first.
 ### INV-12 — Explorer adaptation is a first-class mode
 
 - **Rule.** An `explorer`-tier profile gets larger controls, icon+label navigation,
-  one decision per screen, and the guided `ExplorerBuilder` block editor. Builder mode
-  exposes the full code editor. Neither tier may lose functionality the other has.
+  one decision per screen, and the guided `TemplateBuilder` panel driven by the opened
+  template's own `KnobSpec[]` + `generate()`. A template with no knobs shows a
+  "no settings" card, never another template's controls. Builder mode exposes the full
+  code editor. Neither tier may lose functionality the other has.
 - **Why.** The youngest users may not read fluently or type quickly; a wall of code is
   a hard stop. Tier is a presentation adaptation, not a permission system.
 - **Where.** `apps/web/src/contexts/ProfileProvider.tsx` (`big`, `isExplorer`),
-  `apps/web/src/components/ExplorerBuilder.tsx`,
+  `apps/web/src/components/TemplateBuilder.tsx` (per-template `KnobSpec` + `generate`),
+  `apps/web/src/lib/templates.ts` (`TemplateKnobs`),
   `apps/web/src/pages/StudioEditor.tsx` (`MODES`).
 
 ### INV-13 — `/api/*` and `/media/*` are never shadowed by the SPA fallback

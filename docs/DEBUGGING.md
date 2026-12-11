@@ -523,3 +523,34 @@ docker compose -f docker/docker-compose.yml logs kidlab | grep 'KIDLAB FIRST-RUN
 For a headless install, set `SETUP_TOKEN` before boot. If `GET /api/config`
 reports `needsSetup:false`, setup is already done — do not reset the database to
 get a token back.
+
+## 28. No sound from a Studio template
+
+**Cause.** Sound is a family preference and starts **off**. A template that calls
+`KIDLAB.tone()` is silent while `KIDLAB.soundOn` is false, and it must stay silent
+so the toy still works without sound.
+
+**Fix.** Turn sound on with the speaker icon in the header and reload the preview. Confirm `localStorage["kidlab.sound"] === "true"`. If it is
+on and still silent, the template probably created its `AudioContext` before a
+gesture: call `KIDLAB.unlockAudio()` on the first `pointerdown`.
+
+## 29. A project shows "Starter project" instead of a name
+
+**Cause.** `templateLabel()` falls back to "Starter project" when the project's
+`template` id has no `PROJECT_KINDS` entry in `apps/web/src/lib/templates.ts`.
+
+**Fix.** Add the missing label. Retired ids keep their labels on purpose
+(`ai-prompt-tester` → "Prompt tester", `mini-chatbot` → "Chatbot") so old projects
+still read correctly. `npm --prefix apps/web run check:templates` asserts coverage.
+
+## 30. "Save PNG" does nothing
+
+**Cause.** Exports cross a validated bridge: the sandbox posts
+`{type:"kidlab-save"}`, and the parent only accepts a `data:image/png;base64,`
+payload under 2 MiB with a sanitised filename. Anything else is dropped with one
+`console.warn` on the parent page — by design, never an error in the child.
+
+**Fix.** Open the browser console and look for `KidLab export ignored: …`. Confirm
+the template calls `KIDLAB.exportPng(canvas, "name")` on a real canvas, and that the
+canvas is not larger than 2 MiB when encoded. The `sandbox` attribute must not gain
+`allow-downloads`; the bridge is the supported path.

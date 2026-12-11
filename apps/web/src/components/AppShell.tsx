@@ -14,6 +14,8 @@ import {
   Sparkles,
   Swords,
   Trophy,
+  Volume2,
+  VolumeX,
   Wand2,
 } from "lucide-react";
 import { ThemeToggle } from "@/contexts/ThemeProvider";
@@ -27,6 +29,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { setSoundEnabled, useSoundEnabled } from "@/lib/storage";
 
 const NAV_ITEMS = [
   { to: "/learn", label: "Learn", icon: BookOpen, accent: "sky" },
@@ -90,6 +93,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ) : null}
 
           <div className="ml-auto flex items-center gap-2">
+            <SoundToggle />
             <ThemeToggle className={isPreview ? "hidden lg:inline-flex" : "hidden md:inline-flex"} />
             {isParent || isPreview ? (
               <GrownupsMenu onSignOut={signOut} />
@@ -245,6 +249,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function SoundToggle() {
+  const soundOn = useSoundEnabled();
+  return (
+    <button
+      type="button"
+      onClick={() => setSoundEnabled(!soundOn)}
+      aria-pressed={soundOn}
+      aria-label={soundOn ? "Turn sound off" : "Turn sound on"}
+      title={soundOn ? "Sound is on" : "Sound is off"}
+      className="focus-ring flex min-h-12 items-center gap-2 rounded-xl border-2 border-border bg-card px-3 text-sm font-extrabold text-muted-foreground transition-colors hover:text-foreground"
+    >
+      {soundOn ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
+      <span className="hidden sm:inline">Sound</span>
+    </button>
   );
 }
 

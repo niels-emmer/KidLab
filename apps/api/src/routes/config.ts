@@ -13,6 +13,7 @@ import { onboardingState } from '../lib/onboarding';
 
 // Must stay in sync with the web template gallery (apps/web/src/lib/templates.ts):
 // these ids are what Studio sends as `project.template`.
+// apps/web/scripts/check-templates.ts enforces that the two lists match exactly.
 const TEMPLATES = [
   {
     id: 'blank-web-app',
@@ -33,15 +34,81 @@ const TEMPLATES = [
     tier: 'explorer',
   },
   {
-    id: 'ai-prompt-tester',
-    title: 'AI Prompt & Logic Tester',
-    description: 'Type prompts and watch simple keyword rules shape the reply.',
+    id: 'silly-sound-machine',
+    title: 'Silly Sound Machine',
+    description: 'Six big pads. Tap one and hear a silly noise.',
+    tier: 'explorer',
+  },
+  {
+    id: 'tap-pet',
+    title: 'Tap Pet',
+    description: 'Tap your pet to make it happy. Ignore it and it gets sleepy.',
+    tier: 'explorer',
+  },
+  {
+    id: 'pop-the-bubbles',
+    title: 'Pop the Bubbles',
+    description: 'Pop the bubbles before they float away.',
+    tier: 'explorer',
+  },
+  {
+    id: 'dress-up-doll',
+    title: 'Dress-Up Doll',
+    description: 'Change the hair, the top, and the shoes.',
+    tier: 'explorer',
+  },
+  {
+    id: 'sticker-scene',
+    title: 'Sticker Scene',
+    description: 'Pick a sticker. Tap the sky. Make a picture.',
+    tier: 'explorer',
+  },
+  {
+    id: 'weather-window',
+    title: 'Weather Window',
+    description: 'Pick the weather. Watch your friend react.',
+    tier: 'both',
+  },
+  {
+    id: 'bug-hunt-fixer',
+    title: 'Bug Hunt Fixer',
+    description: 'Three broken apps. Find the bug and fix it.',
     tier: 'builder',
   },
   {
-    id: 'mini-chatbot',
-    title: 'Mini Chatbot Simulator',
-    description: 'Make a chatty bot that answers with friendly rule-based replies.',
+    id: 'quiz-show',
+    title: 'Quiz Show',
+    description: 'Ask a question. Pick the right answer and learn why.',
+    tier: 'both',
+  },
+  {
+    id: 'prompt-lab',
+    title: 'Prompt Lab',
+    description: 'Train a tiny model and watch it get it wrong.',
+    tier: 'builder',
+  },
+  {
+    id: 'fireworks-lab',
+    title: 'Fireworks Lab',
+    description: 'Tap the sky and blow up a firework.',
+    tier: 'builder',
+  },
+  {
+    id: 'beat-machine',
+    title: 'Beat Machine',
+    description: 'Tap squares. Press play. Make a beat.',
+    tier: 'builder',
+  },
+  {
+    id: 'pixel-art',
+    title: 'Pixel Art Studio',
+    description: 'Paint a tiny grid and make a sprite.',
+    tier: 'builder',
+  },
+  {
+    id: 'platformer-kit',
+    title: 'Platformer Kit',
+    description: 'Run, jump, grab the coins, reach the flag.',
     tier: 'builder',
   },
 ];

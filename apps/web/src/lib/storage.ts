@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 const COMPLETED_KEY = "kidlab.completedChallenges";
 
 export function getCompletedChallenges(): string[] {
@@ -50,6 +52,23 @@ export function markLessonOpened(slug: string): void {
 
 export const PROFILE_STORAGE_KEY = "kidlab.profileId";
 export const THEME_STORAGE_KEY = "kidlab.theme";
+export const SOUND_STORAGE_KEY = "kidlab.sound";
+
+const SOUND_EVENT = "kidlab:sound-change";
+
+/** Family sound preference. Muted by default (UI-SPEC §4.6). */
+export function getSoundEnabled(): boolean {
+  return readLocal(SOUND_STORAGE_KEY) === "true";
+}
+
+export function setSoundEnabled(enabled: boolean): void {
+  writeLocal(SOUND_STORAGE_KEY, enabled ? "true" : "false");
+  try {
+    window.dispatchEvent(new Event(SOUND_EVENT));
+  } catch {
+    /* no window */
+  }
+}
 
 /** Remove the pre-auth progress keys after importing them to the server. */
 export function clearLegacyProgress(): void {
@@ -83,4 +102,18 @@ export function removeLocal(key: string): void {
   } catch {
     /* storage unavailable */
   }
+}
+
+function subscribeSound(onChange: () => void): () => void {
+  window.addEventListener(SOUND_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(SOUND_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+/** Live view of the family sound preference; updates across the app on toggle. */
+export function useSoundEnabled(): boolean {
+  return useSyncExternalStore(subscribeSound, getSoundEnabled, () => false);
 }

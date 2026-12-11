@@ -35,6 +35,9 @@ jobs:
       - name: Typecheck web
         run: npm --prefix apps/web run typecheck
 
+      - name: Check Studio templates
+        run: npm --prefix apps/web run check:templates
+
       - name: Build API
         run: npm --prefix apps/api run build
 

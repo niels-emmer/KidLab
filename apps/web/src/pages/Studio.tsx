@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { ErrorState, LoadingState } from "@/components/States";
 import { Byte } from "@/components/Byte";
-import { TEMPLATES, templateLabel, type StarterTemplate } from "@/lib/templates";
+import { TEMPLATES, templateLabel, tierBadge, type StarterTemplate } from "@/lib/templates";
 import { formatRelative } from "@/lib/utils";
 
 export function StudioPage() {
@@ -96,6 +96,18 @@ export function StudioPage() {
   }
 
   if (!profile) return null;
+
+  // Order, never filter (INV-12): an Explorer sees explorer → both → builder,
+  // a Builder sees the reverse, declaration order within each group.
+  const rank = (template: StarterTemplate): number => {
+    if (profile.tier === "explorer") {
+      return template.tier === "explorer" ? 0 : template.tier === "both" ? 1 : 2;
+    }
+    return template.tier === "builder" ? 0 : template.tier === "both" ? 1 : 2;
+  };
+  const orderedTemplates = TEMPLATES.map((template, index) => ({ template, index }))
+    .sort((a, b) => rank(a.template) - rank(b.template) || a.index - b.index)
+    .map(({ template }) => template);
 
   return (
     <div className="space-y-9">
@@ -181,16 +193,29 @@ export function StudioPage() {
 
       <section aria-label="Templates">
         <h2 className="mb-3 text-2xl font-extrabold tracking-tight">Start something new</h2>
+        {profile.tier === "explorer" ? (
+          <p className="mb-3 text-sm font-bold text-muted-foreground">
+            Start at the top. The bigger ones need a keyboard.
+          </p>
+        ) : null}
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {TEMPLATES.map((template) => (
+          {orderedTemplates.map((template) => (
             <li key={template.id}>
               <div className="flex h-full flex-col gap-3 rounded-3xl border-[3px] border-border bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))] transition-all hover:-translate-y-0.5 hover:border-accent-coral/30 hover:shadow-e2">
                 <div className="flex items-start justify-between gap-2">
                   <span className="flex size-14 items-center justify-center rounded-2xl bg-secondary text-3xl">
                     {template.emoji}
                   </span>
-                  <Badge variant={template.tier === "explorer" ? "mint" : "grape"}>
-                    {template.tier === "explorer" ? "Explorer" : "Builder"}
+                  <Badge
+                    variant={
+                      template.tier === "explorer"
+                        ? "mint"
+                        : template.tier === "builder"
+                          ? "grape"
+                          : "sky"
+                    }
+                  >
+                    {tierBadge(template.tier)}
                   </Badge>
                 </div>
                 <div className="min-w-0 flex-1">
@@ -198,6 +223,11 @@ export function StudioPage() {
                   <p className="mt-1 text-[15px] leading-snug text-muted-foreground">
                     {template.description}
                   </p>
+                  {template.needsKeyboard ? (
+                    <span className="mt-2 inline-flex items-center gap-1 rounded-full border-2 border-warning-fill/50 bg-accent-sunshine-soft px-2.5 py-0.5 text-xs font-extrabold text-warning">
+                      Needs a keyboard
+                    </span>
+                  ) : null}
                 </div>
                 <Button
                   onClick={() => void createFromTemplate(template)}

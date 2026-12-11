@@ -1,7 +1,8 @@
 import * as React from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { FlaskConical, Loader2, PlayCircle, Sparkles } from "lucide-react";
+import { FlaskConical, Loader2, PlayCircle, Sparkles, Wand2 } from "lucide-react";
 import { api, type Lesson } from "@/lib/api";
+import { getTemplate, LESSON_TEMPLATE_LINKS } from "@/lib/templates";
 import { useProfile } from "@/contexts/ProfileProvider";
 import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
@@ -95,6 +96,7 @@ export function LessonDetailPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [creating, setCreating] = React.useState(false);
+  const [creatingStudio, setCreatingStudio] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -144,6 +146,37 @@ export function LessonDetailPage() {
     }
   }
 
+  async function openInStudio(templateId: string) {
+    if (!profile) {
+      toast({
+        title: "Pick a profile first",
+        description: "Choose who is learning, then come back to this lesson.",
+        variant: "warning",
+      });
+      navigate("/");
+      return;
+    }
+    const template = getTemplate(templateId);
+    if (!template) return;
+    setCreatingStudio(true);
+    try {
+      const project = await api.createProject({
+        profileId: profile.id,
+        title: template.title,
+        template: template.id,
+        files: template.files,
+      });
+      navigate(`/studio/${project.id}`);
+    } catch (err) {
+      toast({
+        title: "Couldn't open Studio",
+        description: err instanceof Error ? err.message : "Please try again.",
+        variant: "error",
+      });
+      setCreatingStudio(false);
+    }
+  }
+
   if (loading) return <LoadingState label="Loading lesson…" />;
   if (error)
     return (
@@ -152,6 +185,9 @@ export function LessonDetailPage() {
       </div>
     );
   if (!lesson) return null;
+
+  const linkedTemplateId = LESSON_TEMPLATE_LINKS[lesson.slug];
+  const linkedTemplate = linkedTemplateId ? getTemplate(linkedTemplateId) : undefined;
 
   const hasVideo = Boolean(lesson.videoPath || lesson.videoUrl);
   const isUnplugged = lesson.kind === "unplugged";
@@ -181,17 +217,25 @@ export function LessonDetailPage() {
             <ReadAloud text={readText} />
           </div>
         </div>
-        {isUnplugged ? null : (
-          <Button
-            size="lg"
-            onClick={() => void tryThisNow()}
-            disabled={creating}
-            className="hidden shrink-0 sm:inline-flex"
-          >
-            {creating ? <Loader2 className="size-5 animate-spin" /> : <FlaskConical className="size-5" />}
-            Try This Now
-          </Button>
-        )}
+        <div className="hidden shrink-0 gap-2 sm:flex">
+          {isUnplugged ? null : (
+            <Button size="lg" onClick={() => void tryThisNow()} disabled={creating}>
+              {creating ? <Loader2 className="size-5 animate-spin" /> : <FlaskConical className="size-5" />}
+              Try This Now
+            </Button>
+          )}
+          {linkedTemplate ? (
+            <Button
+              size="lg"
+              variant="outline"
+              onClick={() => void openInStudio(linkedTemplate.id)}
+              disabled={creatingStudio}
+            >
+              {creatingStudio ? <Loader2 className="size-5 animate-spin" /> : <Wand2 className="size-5" />}
+              Open in Studio
+            </Button>
+          ) : null}
+        </div>
       </header>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
@@ -250,12 +294,26 @@ export function LessonDetailPage() {
       </div>
 
       {/* Sticky Explorer-friendly action on small screens */}
-      {isUnplugged ? null : (
-        <div className="fixed inset-x-0 bottom-[62px] z-30 border-t border-border bg-card/95 p-3 backdrop-blur md:hidden">
-          <Button className="w-full" size="lg" onClick={() => void tryThisNow()} disabled={creating}>
-            {creating ? <Loader2 className="size-5 animate-spin" /> : <FlaskConical className="size-5" />}
-            Try This Now
-          </Button>
+      {isUnplugged && !linkedTemplate ? null : (
+        <div className="fixed inset-x-0 bottom-[62px] z-30 flex gap-2 border-t border-border bg-card/95 p-3 backdrop-blur md:hidden">
+          {isUnplugged ? null : (
+            <Button className="flex-1" size="lg" onClick={() => void tryThisNow()} disabled={creating}>
+              {creating ? <Loader2 className="size-5 animate-spin" /> : <FlaskConical className="size-5" />}
+              Try This Now
+            </Button>
+          )}
+          {linkedTemplate ? (
+            <Button
+              className="flex-1"
+              size="lg"
+              variant="outline"
+              onClick={() => void openInStudio(linkedTemplate.id)}
+              disabled={creatingStudio}
+            >
+              {creatingStudio ? <Loader2 className="size-5 animate-spin" /> : <Wand2 className="size-5" />}
+              Open in Studio
+            </Button>
+          ) : null}
         </div>
       )}
     </div>

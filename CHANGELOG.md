@@ -7,6 +7,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-11
+
+Studio grows from 5 templates to 16, with a per-template Explorer panel, a family
+sound preference and a PNG export path. Ten lessons now have a make-side project.
+
+### Added
+
+- **Explorer Confidence pack** — `silly-sound-machine` (six big pads, synthesised
+  tones), `tap-pet` (a pet that reacts and gets sleepy), `pop-the-bubbles` (the
+  first real loop/timer/score), `dress-up-doll` (layers with `%` wrap-around) and
+  `sticker-scene` (arrays of objects, full re-render). All are one-finger, no-typing.
+- **Curriculum Alignment pack** — `weather-window` (if/else on a value),
+  `bug-hunt-fixer` (three real editable bugs: assignment-vs-comparison, unreachable
+  branch, typo'd id), `quiz-show` (questions as data) and `prompt-lab` (a real
+  nearest-feature classifier with a computed confidence and an "I'm not sure" branch).
+- **Sandbox Variety pack** — `fireworks-lab` (particle arrays, backward removal),
+  `beat-machine` (a lookahead sequencer), `pixel-art` (2D arrays, flood fill, PNG
+  export) and `platformer-kit` (levels as text, AABB physics, respawn).
+- Per-template `KnobSpec`/`generate()` schema (`TemplateBuilder.tsx`); a template
+  with no knobs shows a friendly "no settings" card instead of another template's
+  controls.
+- Family sound preference (`kidlab.sound`, default off) with a header toggle and a
+  `KIDLAB` prelude (`tone`, `beep`, `chord`, `rand`, `pick`, `shuffle`, `exportPng`).
+- Validated PNG export bridge (PNG data URL, ≤2 MiB, sanitised filename).
+- `apps/web/scripts/check-templates.ts` and a CI `check:templates` step: fragment
+  HTML, compilable JS, no banned APIs, unique ids, label coverage, API mirror,
+  retired-id labelling and the lesson-link map.
+- "Open in Studio" on ten lessons (`how-apps-work`, `game-loop-physics`,
+  `when-it-happens`, `again-and-again`, `remembering-things`,
+  `logic-state-debugging`, `how-ai-learns`, `prompt-engineering`,
+  `first-agentic-build`, `truth-and-rules`).
+
+### Changed
+
+- The Studio gallery orders templates by tier (Explorer → both → Builder for
+  Explorers, reversed for Builders) instead of ignoring tier, and explains the order.
+- `allow="autoplay"` is granted on the preview iframe so a tap can start synthesised
+  audio; the `sandbox` attribute and CSP are unchanged (recorded in INV-3).
+
+### Fixed
+
+- Explorer mode no longer overwrites an unrelated project: the old hard-coded
+  platformer panel is gone. The first knob change saves a "Before make-it-your-own"
+  Time Machine version, and nothing is replaced if that save fails.
+- The `both` tier now reads **All ages** instead of "Builder".
+- Playing templates that need arrow keys carry a "Needs a keyboard" chip.
+
+### Removed
+
+- `ai-prompt-tester` and `mini-chatbot` are retired from the gallery (superseded by
+  `prompt-lab`); their labels remain so existing projects still read correctly.
+
 ## [1.4.0] - 2026-12-11
 
 Zero-env installs, one-command installers, and first-run setup-token hardening.

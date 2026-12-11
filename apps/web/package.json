@@ -1,13 +1,14 @@
 {
   "name": "@kidlab/web",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:templates": "node --experimental-strip-types scripts/check-templates.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.4",

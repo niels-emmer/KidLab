@@ -38,11 +38,12 @@ import {
 import { CodeEditor, type EditorFile } from "@/components/CodeEditor";
 import { SandboxPreview, type ConsoleEntry } from "@/components/SandboxPreview";
 import { EditorWorkspace, type WorkspacePane } from "@/components/EditorWorkspace";
-import { ExplorerBuilder } from "@/components/ExplorerBuilder";
+import { TemplateBuilder } from "@/components/TemplateBuilder";
 import { AgentWorkflow } from "@/components/AgentWorkflow";
 import { MentorDrawer } from "@/components/MentorDrawer";
 import { ErrorState, LoadingState } from "@/components/States";
 import { formatDateTime, cn } from "@/lib/utils";
+import { useSoundEnabled } from "@/lib/storage";
 
 type EditorMode = "builder" | "explorer" | "agent";
 
@@ -82,6 +83,7 @@ export function StudioEditorPage() {
     css: "",
     js: "",
   });
+  const soundOn = useSoundEnabled();
 
   const [mentorOpen, setMentorOpen] = React.useState(false);
   const [versionOpen, setVersionOpen] = React.useState(false);
@@ -155,6 +157,13 @@ export function StudioEditorPage() {
 
   function replaceFiles(next: ProjectFiles) {
     setFiles(next);
+  }
+
+  // Called by the Explorer panel before its first regeneration, so the current
+  // project is restorable from the Time Machine (never destroy silently).
+  async function saveSafetyVersion() {
+    if (!project) return;
+    await api.createVersion(project.id, "Before make-it-your-own");
   }
 
   async function refreshVersions() {
@@ -252,7 +261,12 @@ export function StudioEditorPage() {
         onChange={updateFile}
       />
     ) : mode === "explorer" ? (
-      <ExplorerBuilder files={files} onChange={replaceFiles} />
+      <TemplateBuilder
+        templateId={project.template}
+        files={files}
+        onChange={replaceFiles}
+        onBeforeGenerate={saveSafetyVersion}
+      />
     ) : (
       <AgentWorkflow
         profileId={profile.id}
@@ -395,6 +409,7 @@ export function StudioEditorPage() {
             <SandboxPreview
               files={previewFiles}
               title="Live preview"
+              soundOn={soundOn}
               onRun={() => setConsoleLines([])}
               onConsole={(entry) => setConsoleLines((prev) => [...prev.slice(-199), entry])}
             />

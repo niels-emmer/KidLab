@@ -97,6 +97,32 @@ So a starter's `html` must **not** contain `<!doctype>`, `<html>`, `<head>`,
 trailing script leniently, but it is wrong and it teaches boilerplate before
 concepts — exactly the problem Stage 1 exists to fix.
 
+### Authoring a Studio template
+
+A template is a `StarterTemplate` in `apps/web/src/lib/templates.ts`: a `ProjectFiles`
+trio, plus (optionally) a `knobs` schema and a kid-facing label. To add one:
+
+- `html` is a fragment (above). `css` must not `@import` or `url(http…)`. `js` must
+  compile (`new Function(js)`) and must not use `alert`, `confirm`, `prompt`,
+  `localStorage`, `sessionStorage`, `indexedDB`, `fetch`, `XMLHttpRequest`,
+  `WebSocket` or dynamic `import(` — the sandbox is `sandbox="allow-scripts"` and
+  blocks all of them.
+- Sound and helpers come from the injected `KIDLAB` prelude (`soundOn`,
+  `unlockAudio()`, `tone()`, `beep()`, `chord()`, `rand()`, `pick()`, `shuffle()`,
+  `exportPng()`). Never create an `AudioContext` before a gesture, and never call
+  into audio when `KIDLAB.soundOn` is false.
+- When a template animates, add a `@media (prefers-reduced-motion: reduce)` block
+  (and check `matchMedia` in JS for programmatic motion) that replaces movement
+  with a static/instant state.
+- Add a `knobs: { specs, generate }` if the Explorer panel should drive it. Each
+  spec's `default` must be valid for its kind, and `generate()` must return a safe
+  fragment/JS.
+- Add the `TEMPLATES` entry, a `PROJECT_KINDS` label, and a matching entry in
+  `apps/api/src/routes/config.ts`.
+
+`npm --prefix apps/web run check:templates` (also a CI step) enforces every rule
+above, the API mirror, retired-id labelling and the lesson-link map.
+
 ### Answer keys never reach the browser
 
 `publicPuzzle()` in `routes/challenges.ts` strips `RWPuzzle.answer`, each

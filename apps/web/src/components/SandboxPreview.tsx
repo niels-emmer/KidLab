@@ -1,6 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import type { ProjectFiles } from "@/lib/api";
+import { handleKidlabSave } from "@/lib/export";
 
 export type ConsoleLevel = "log" | "error" | "warn" | "info";
 
@@ -15,6 +16,8 @@ interface SandboxPreviewProps {
   files: ProjectFiles;
   className?: string;
   title?: string;
+  /** Bakes the family sound preference into the injected `KIDLAB.soundOn`. */
+  soundOn?: boolean;
   onConsole?: (entry: ConsoleEntry) => void;
   /** Fired when a new document is loaded into the iframe, so callers can reset their console. */
   onRun?: () => void;
@@ -67,23 +70,113 @@ const CONSOLE_BRIDGE = `
 })();
 `;
 
+const SOUND_BRIDGE = `
+(function () {
+  var soundOn = __SOUND_ON__;
+  var ctx = null;
+  function unlockAudio() {
+    if (!ctx) {
+      try {
+        var Ctor = window.AudioContext || window.webkitAudioContext;
+        ctx = Ctor ? new Ctor() : null;
+      } catch (err) { ctx = null; }
+    }
+    if (ctx && ctx.state === "suspended") {
+      try { ctx.resume(); } catch (err) {}
+    }
+    return ctx;
+  }
+  function tone(freq, ms, type) {
+    if (!soundOn) return;
+    var ac = unlockAudio();
+    if (!ac) return;
+    var osc = ac.createOscillator();
+    var gain = ac.createGain();
+    var now = ac.currentTime;
+    var dur = (ms || 150) / 1000;
+    osc.type = type || "sine";
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.25, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  }
+  function beep() { tone(660, 140, "square"); }
+  function chord(freqs) {
+    var list = freqs || [];
+    for (var i = 0; i < list.length; i = i + 1) {
+      (function (f, delay) {
+        setTimeout(function () { tone(f, 220, "sine"); }, delay);
+      })(list[i], i * 60);
+    }
+  }
+  function rand(n) { return Math.floor(Math.random() * (n || 10)); }
+  function pick(list) { return list[rand(list.length)]; }
+  function shuffle(list) {
+    var out = list.slice();
+    for (var i = out.length - 1; i > 0; i = i - 1) {
+      var j = rand(i + 1);
+      var tmp = out[i];
+      out[i] = out[j];
+      out[j] = tmp;
+    }
+    return out;
+  }
+  function exportPng(canvas, name) {
+    try {
+      if (!canvas || typeof canvas.toDataURL !== "function") return;
+      parent.postMessage(
+        {
+          type: "kidlab-save",
+          dataUrl: canvas.toDataURL("image/png"),
+          filename: String(name || "kidlab-artwork")
+        },
+        "*"
+      );
+    } catch (err) {}
+  }
+  window.KIDLAB = {
+    soundOn: soundOn,
+    unlockAudio: unlockAudio,
+    tone: tone,
+    beep: beep,
+    chord: chord,
+    rand: rand,
+    pick: pick,
+    shuffle: shuffle,
+    exportPng: exportPng
+  };
+})();
+`;
+
 function escapeCloser(source: string, tag: "script" | "style"): string {
   const pattern = new RegExp(`</${tag}`, "gi");
   return source.replace(pattern, `<\\/${tag}`);
 }
 
-export function buildSrcdoc(files: ProjectFiles): string {
+export function buildSrcdoc(files: ProjectFiles, soundOn = false): string {
   const js = escapeCloser(files.js, "script");
   const css = escapeCloser(files.css, "style");
+  const soundBridge = SOUND_BRIDGE.replace("__SOUND_ON__", soundOn ? "true" : "false");
   return [
     "<!doctype html><html><head>",
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:;">`,
     `<style>${css}</style></head><body>${files.html}`,
-    `<script>${CONSOLE_BRIDGE}\n${js}</script></body></html>`,
+    `<script>${CONSOLE_BRIDGE}\n${soundBridge}\n${js}</script></body></html>`,
   ].join("");
 }
 
-export function SandboxPreview({ files, className, title, onConsole, onRun }: SandboxPreviewProps) {
+export function SandboxPreview({
+  files,
+  className,
+  title,
+  soundOn = false,
+  onConsole,
+  onRun,
+}: SandboxPreviewProps) {
   const iframeRef = React.useRef<HTMLIFrameElement>(null);
   const onConsoleRef = React.useRef(onConsole);
   onConsoleRef.current = onConsole;
@@ -91,8 +184,8 @@ export function SandboxPreview({ files, className, title, onConsole, onRun }: Sa
   onRunRef.current = onRun;
 
   const srcdoc = React.useMemo(
-    () => buildSrcdoc(files),
-    [files.html, files.css, files.js],
+    () => buildSrcdoc(files, soundOn),
+    [files.html, files.css, files.js, soundOn],
   );
 
   // Reset the caller's console before a fresh document starts logging.
@@ -105,9 +198,20 @@ export function SandboxPreview({ files, className, title, onConsole, onRun }: Sa
       const frame = iframeRef.current;
       if (!frame || event.source !== frame.contentWindow) return;
       const data = event.data as
-        | { type?: string; level?: ConsoleLevel; args?: unknown }
+        | {
+            type?: string;
+            level?: ConsoleLevel;
+            args?: unknown;
+            dataUrl?: unknown;
+            filename?: unknown;
+          }
         | undefined;
-      if (!data || data.type !== "kidlab-console") return;
+      if (!data) return;
+      if (data.type === "kidlab-save") {
+        handleKidlabSave(data.dataUrl, data.filename);
+        return;
+      }
+      if (data.type !== "kidlab-console") return;
       const level: ConsoleLevel =
         data.level === "error" || data.level === "warn" || data.level === "info"
           ? data.level
@@ -126,6 +230,7 @@ export function SandboxPreview({ files, className, title, onConsole, onRun }: Sa
       ref={iframeRef}
       title={title ?? "KidLab preview"}
       sandbox="allow-scripts"
+      allow="autoplay"
       srcDoc={srcdoc}
       className={cn("h-full w-full border-0 bg-white", className)}
     />
