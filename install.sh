@@ -48,7 +48,9 @@ Options:
 LAN mode publishes http://<lan-ip>:<port> and stores data in <dir>/data.
 Proxy mode publishes no host port; point Nginx Proxy Manager (or another proxy)
 at http://kidlab:3000 on the external network. It writes an optional .env with
-TRUST_PROXY=1 and PROXY_NETWORK=<name> in the install directory.
+TRUST_PROXY=1, PROXY_NETWORK=<name> and the volume name, and creates the
+external data volume before starting. Select an image with KIDLAB_IMAGE (for
+example KIDLAB_IMAGE=kidlab:1.5.0).
 
 A fresh install prints a first-run setup token (also visible in
 `docker compose logs kidlab`). Complete setup before exposing the app publicly.
@@ -413,10 +415,19 @@ ENV_FILE="$DIR/.env"
 set_env_value "$ENV_FILE" "TRUST_PROXY" "1"
 set_env_value "$ENV_FILE" "PROXY_NETWORK" "$PROXY_NETWORK"
 set_env_value "$ENV_FILE" "KIDLAB_VOLUME" "$VOLUME_NAME"
+if [ -n "${KIDLAB_IMAGE:-}" ]; then
+  set_env_value "$ENV_FILE" "KIDLAB_IMAGE" "$KIDLAB_IMAGE"
+fi
 log "Wrote proxy settings to $ENV_FILE (existing values and other keys are preserved)."
+
+log "Ensuring external data volume '$VOLUME_NAME'..."
+docker volume create "$VOLUME_NAME" >/dev/null
 
 export PROXY_NETWORK
 export KIDLAB_VOLUME="$VOLUME_NAME"
+if [ -n "${KIDLAB_IMAGE:-}" ]; then
+  export KIDLAB_IMAGE
+fi
 
 if [ "$NO_START" -eq 1 ]; then
   log ""

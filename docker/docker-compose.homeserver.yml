@@ -12,7 +12,13 @@
 # `required: false`.
 #
 #   PROXY_NETWORK   external network shared with the proxy (default proxy-net)
-#   KIDLAB_VOLUME   named data volume (default kidlab-data)
+#   KIDLAB_VOLUME   external named data volume (default kidlab-data; create it first)
+#   KIDLAB_IMAGE    image to run (default kidlab:local; set e.g. kidlab:1.5.0)
+#
+# The data volume is external on purpose: Compose never owns or deletes the
+# family's database. install.sh/install.ps1 create it before starting. For a
+# manual first deploy, create it once:
+#   docker volume create kidlab-data
 #
 # Usage from the repository root:
 #   docker compose -f docker/docker-compose.homeserver.yml up -d --build
@@ -24,7 +30,7 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile
-    image: kidlab:local
+    image: ${KIDLAB_IMAGE:-kidlab:local}
     container_name: kidlab
     env_file:
       - path: .env
@@ -56,6 +62,7 @@ services:
 
 volumes:
   kidlab-data:
+    external: true
     name: ${KIDLAB_VOLUME:-kidlab-data}
 
 networks:

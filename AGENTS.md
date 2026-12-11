@@ -63,8 +63,9 @@ docker compose -f docker/docker-compose.homeserver.yml up -d --build
 
 **No `.env` is required.** Both compose files make their env files optional and
 run on defaults. Infrastructure knobs are `KIDLAB_PORT`, `KIDLAB_DATA`,
-`PROXY_NETWORK` and `KIDLAB_VOLUME`; a repo-root `.env` (or `docker/.env`) is an
-optional override. The installers write one only for proxy mode.
+`PROXY_NETWORK`, `KIDLAB_VOLUME` and `KIDLAB_IMAGE`; a repo-root `.env` (or
+`docker/.env`) is an optional override. The installers write one only for proxy
+mode and create the external data volume.
 
 Only these are environment-only and read at startup: `PORT`, `DATA_DIR`,
 `NODE_ENV`, `WEB_ORIGIN`, `WEB_DIST`, `APP_VERSION`. Everything else — LLM base
