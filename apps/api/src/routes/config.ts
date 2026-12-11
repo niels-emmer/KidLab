@@ -63,6 +63,12 @@ const TEMPLATES = [
     description: 'Pick a sticker. Tap the sky. Make a picture.',
     tier: 'explorer',
   },
+  {
+    id: 'weather-window',
+    title: 'Weather Window',
+    description: 'Pick the weather. Watch your friend react.',
+    tier: 'both',
+  },
 ];
 
 export async function configRoutes(app: FastifyInstance): Promise<void> {

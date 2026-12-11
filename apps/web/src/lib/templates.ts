@@ -1219,6 +1219,110 @@ console.log("Sticker scene ready.");`;
 
 const stickerScene = stickerSceneFiles(STICKER_SCENE_DEFAULTS);
 
+// --- Bundle C: Curriculum Alignment ---------------------------------------
+
+const WEATHER_WINDOW_DEFAULTS = {
+  animal: "🐱",
+  palette: "day",
+  fifthState: "none",
+  captions: true,
+};
+
+function weatherWindowFiles(values: Record<string, string | number | boolean>): ProjectFiles {
+  const animal = String(values.animal ?? "🐱");
+  const palette = String(values.palette ?? "day");
+  const fifthState = String(values.fifthState ?? "none");
+  const captions = Boolean(values.captions ?? true);
+
+  const html = `<main class="window">
+  <div id="scene" class="scene palette-${palette} weather-sun">
+    <div class="weather-layer" aria-hidden="true"></div>
+    <div id="pet" class="pet">${animal}</div>
+    <div id="prop" class="prop"></div>
+  </div>
+  <p id="caption" class="caption" aria-live="polite"></p>
+  <div id="buttons" class="buttons" role="group" aria-label="Weather"></div>
+</main>`;
+
+  const css = `* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; background: #f8fafc; color: #1e293b; }
+.window { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; }
+.scene { position: relative; width: min(560px, 100%); height: 300px; border-radius: 24px; overflow: hidden; border: 6px solid #e2e8f0; background: linear-gradient(var(--sky1), var(--sky2)); transition: background 300ms ease; }
+.weather-sun { --sky1: #bae6fd; --sky2: #fef9c3; }
+.weather-rain { --sky1: #94a3b8; --sky2: #cbd5e1; }
+.weather-snow { --sky1: #dbeafe; --sky2: #f8fafc; }
+.weather-storm { --sky1: #334155; --sky2: #64748b; }
+.weather-wind { --sky1: #bfdbfe; --sky2: #e0f2fe; }
+.weather-rainbow { --sky1: #fbcfe8; --sky2: #bfdbfe; }
+.palette-dusk { filter: brightness(0.75) saturate(1.15); }
+.palette-snow { filter: brightness(1.08) saturate(0.6); }
+.weather-layer { position: absolute; inset: 0; pointer-events: none; }
+.weather-rain .weather-layer { background-image: repeating-linear-gradient(100deg, transparent 0 12px, rgba(59,130,246,0.45) 12px 14px); animation: fall 0.8s linear infinite; }
+.weather-snow .weather-layer { background-image: radial-gradient(circle, rgba(255,255,255,0.95) 2px, transparent 3px); background-size: 26px 26px; animation: fall 4s linear infinite; }
+.weather-wind .weather-layer { background-image: repeating-linear-gradient(90deg, transparent 0 40px, rgba(255,255,255,0.5) 40px 58px); }
+.weather-storm .weather-layer { background-image: repeating-linear-gradient(105deg, transparent 0 16px, rgba(148,163,184,0.7) 16px 19px); animation: fall 1.1s linear infinite; }
+@keyframes fall { from { background-position: 0 0; } to { background-position: 0 40px; } }
+.pet { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); font-size: 84px; line-height: 1; }
+.prop { position: absolute; left: 50%; bottom: 108px; transform: translateX(-50%); font-size: 40px; }
+.caption { margin: 0; min-height: 48px; font-size: 18px; font-weight: 700; text-align: center; max-width: 34ch; }
+.buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.buttons button { min-height: 64px; min-width: 84px; padding: 0 16px; border: 2px solid #cbd5e1; border-radius: 18px; background: white; font-size: 16px; font-weight: 800; cursor: pointer; }
+.buttons button[aria-pressed="true"] { border-color: #6366f1; background: #e0e7ff; }
+@media (prefers-reduced-motion: reduce) { .weather-layer { animation: none; } .scene { transition: none; } }`;
+
+  const js = `var K = window.KIDLAB || {};
+var animal = ${JSON.stringify(animal)};
+var captions = ${captions ? "true" : "false"};
+var STATES = {
+  sun: { label: "Sunny", icon: "☀️", prop: "🕶️", text: "{A} stretches out in the warm sun." },
+  rain: { label: "Rainy", icon: "🌧️", prop: "☂️", text: "It is raining, so {A} holds an umbrella." },
+  snow: { label: "Snowy", icon: "❄️", prop: "🧣", text: "It is snowing, so {A} puts on a scarf." },
+  storm: { label: "Stormy", icon: "⛈️", prop: "💡", text: "A storm is here, so {A} turns on a lamp." },
+  wind: { label: "Windy", icon: "🌬️", prop: "🎩", text: "The wind blows, so {A} holds on to a hat." },
+  rainbow: { label: "Rainbow", icon: "🌈", prop: "🌈", text: "A rainbow appears and {A} smiles." }
+};
+var order = ["sun", "rain", "snow", "storm"];
+var fifth = ${JSON.stringify(fifthState)};
+if (fifth !== "none" && STATES[fifth]) order.push(fifth);
+var scene = document.getElementById("scene");
+var petEl = document.getElementById("pet");
+var propEl = document.getElementById("prop");
+var captionEl = document.getElementById("caption");
+var buttonsEl = document.getElementById("buttons");
+petEl.textContent = animal;
+if (!captions) captionEl.style.display = "none";
+function setWeather(name) {
+  var state = STATES[name];
+  if (!state) return;
+  scene.className = scene.className.replace(/weather-\\S+/g, "").trim() + " weather-" + name;
+  propEl.textContent = state.prop;
+  captionEl.textContent = state.text.replace("{A}", animal);
+  var buttons = buttonsEl.querySelectorAll("button");
+  for (var i = 0; i < buttons.length; i = i + 1) {
+    buttons[i].setAttribute("aria-pressed", String(buttons[i].getAttribute("data-weather") === name));
+  }
+  if (K.soundOn && K.tone) K.tone(360 + order.indexOf(name) * 60, 120, "sine");
+}
+for (var i = 0; i < order.length; i = i + 1) {
+  (function (name) {
+    var state = STATES[name];
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("data-weather", name);
+    btn.setAttribute("aria-label", state.label);
+    btn.textContent = state.icon + " " + state.label;
+    btn.addEventListener("click", function () { setWeather(name); });
+    buttonsEl.appendChild(btn);
+  })(order[i]);
+}
+setWeather("sun");
+console.log("Weather window ready.");`;
+
+  return { html, css, js };
+}
+
+const weatherWindow = weatherWindowFiles(WEATHER_WINDOW_DEFAULTS);
+
 // The gallery list. `apps/web/scripts/check-templates.ts` gates its invariants
 // in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
 // and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
@@ -1630,6 +1734,62 @@ export const TEMPLATES: StarterTemplate[] = [
       generate: stickerSceneFiles,
     },
   },
+  {
+    id: "weather-window",
+    title: "Weather Window",
+    description: "Pick the weather. Watch your friend react.",
+    tier: "both",
+    emoji: "🌦️",
+    files: weatherWindow,
+    knobs: {
+      specs: [
+        {
+          kind: "choice",
+          id: "animal",
+          label: "Animal",
+          hint: "Who is in the window?",
+          options: [
+            { value: "🐱", label: "Cat" },
+            { value: "🐶", label: "Dog" },
+            { value: "🐸", label: "Frog" },
+          ],
+          default: "🐱",
+        },
+        {
+          kind: "choice",
+          id: "palette",
+          label: "Palette",
+          hint: "How bright is the day?",
+          options: [
+            { value: "day", label: "Day" },
+            { value: "dusk", label: "Dusk" },
+            { value: "snow", label: "Snow" },
+          ],
+          default: "day",
+        },
+        {
+          kind: "choice",
+          id: "fifthState",
+          label: "Fifth weather",
+          hint: "Add one more weather button.",
+          options: [
+            { value: "wind", label: "Wind" },
+            { value: "rainbow", label: "Rainbow" },
+            { value: "none", label: "None" },
+          ],
+          default: "none",
+        },
+        {
+          kind: "toggle",
+          id: "captions",
+          label: "Captions",
+          hint: "Show a sentence about the weather.",
+          default: true,
+        },
+      ],
+      generate: weatherWindowFiles,
+    },
+  },
 ];
 
 /**
@@ -1663,6 +1823,7 @@ export const PROJECT_KINDS: Record<string, string> = {
   "pop-the-bubbles": "Bubble pop",
   "dress-up-doll": "Dress-up doll",
   "sticker-scene": "Sticker scene",
+  "weather-window": "Weather window",
 };
 
 /** Human label for a project's template id — never show `lesson:*` to a child. */
