@@ -1323,6 +1323,168 @@ console.log("Weather window ready.");`;
 
 const weatherWindow = weatherWindowFiles(WEATHER_WINDOW_DEFAULTS);
 
+const BUG_HUNT_DEFAULTS = { hint: true, highlight: false };
+
+function bugHuntFixerFiles(values: Record<string, string | number | boolean>): ProjectFiles {
+  const hint = Boolean(values.hint ?? true);
+  const highlight = Boolean(values.highlight ?? false);
+
+  const html = `<main class="lab">
+  <h1>Bug Hunt Fixer</h1>
+  <div id="tabs" class="tabs" role="tablist" aria-label="Broken apps"></div>
+  <section id="app" class="app"></section>
+  <p id="hint" class="hint"></p>
+  <pre id="peek" class="peek"></pre>
+</main>`;
+
+  const css = `* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #0f172a; color: #e2e8f0; }
+.lab { min-height: 100vh; display: flex; flex-direction: column; gap: 12px; padding: 18px; max-width: 720px; margin: 0 auto; }
+h1 { margin: 0; font-size: 22px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tabs button { min-height: 52px; padding: 0 16px; border: 2px solid #334155; border-radius: 14px; background: #1e293b; color: #e2e8f0; font: inherit; font-weight: 700; cursor: pointer; }
+.tabs button[aria-selected="true"] { border-color: #38bdf8; background: #0c4a6e; }
+.app { flex: 1; min-height: 180px; border: 2px solid #334155; border-radius: 16px; padding: 18px; background: #111c33; }
+.mini p { margin: 0 0 10px; }
+.verdict { font-size: 20px; font-weight: 800; color: #7dd3fc; }
+.range { width: 100%; }
+.mini button { min-height: 52px; padding: 0 18px; border: 0; border-radius: 14px; background: #38bdf8; color: #082f49; font: inherit; font-weight: 800; cursor: pointer; }
+.hint { margin: 0; min-height: 22px; color: #fca5a5; font-weight: 700; }
+.peek { margin: 0; padding: 12px; border-radius: 10px; background: #020617; color: #fef08a; overflow-x: auto; }
+[hidden] { display: none !important; }`;
+
+  const js = `var K = window.KIDLAB || {};
+var SHOW_HINT = ${hint ? "true" : "false"};
+var HIGHLIGHT = ${highlight ? "true" : "false"};
+var app = document.getElementById("app");
+var hintEl = document.getElementById("hint");
+var peekEl = document.getElementById("peek");
+var tabsEl = document.getElementById("tabs");
+var active = 0;
+function clear(root) { while (root.firstChild) root.removeChild(root.firstChild); }
+function el(tag, text, className) {
+  var node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+// App 1: assignment where a comparison belongs — it always looks like a pass.
+function renderJudge(root) {
+  clear(root);
+  var wrap = el("div", "", "mini");
+  var out = el("p", "", "verdict");
+  var input = document.createElement("input");
+  input.type = "range";
+  input.min = "0";
+  input.max = "100";
+  input.value = "50";
+  input.className = "range";
+  input.setAttribute("aria-label", "Score");
+  function check() {
+    var score = Number(input.value);
+    if (score = 50) {
+      out.textContent = "You pass! 🎉";
+    } else {
+      out.textContent = "Not yet. Try a higher score.";
+    }
+  }
+  input.addEventListener("input", check);
+  wrap.appendChild(el("p", "Slide the score, then look at the verdict:"));
+  wrap.appendChild(input);
+  wrap.appendChild(out);
+  root.appendChild(wrap);
+  check();
+}
+// App 2: the first rule catches everyone, so the later branch can never run.
+function renderBranch(root) {
+  clear(root);
+  var wrap = el("div", "", "mini");
+  var out = el("p", "", "verdict");
+  var input = document.createElement("input");
+  input.type = "range";
+  input.min = "0";
+  input.max = "99";
+  input.value = "8";
+  input.className = "range";
+  input.setAttribute("aria-label", "Age");
+  function check() {
+    var age = Number(input.value);
+    if (age >= 0) {
+      out.textContent = "You can ride the BIG coaster! 🎢";
+    } else if (age >= 12) {
+      out.textContent = "You can ride the small coaster.";
+    } else {
+      out.textContent = "Too small for now.";
+    }
+  }
+  input.addEventListener("input", check);
+  wrap.appendChild(el("p", "Pick an age and read the message:"));
+  wrap.appendChild(input);
+  wrap.appendChild(out);
+  root.appendChild(wrap);
+  check();
+}
+// App 3: the id below does not match the button's id, so the click never wires up.
+function renderMissing(root) {
+  clear(root);
+  var wrap = el("div", "", "mini");
+  var counter = 0;
+  var out = el("p", "Stars: 0", "verdict");
+  var button = document.createElement("button");
+  button.id = "next-star";
+  button.type = "button";
+  button.textContent = "Add a star ⭐";
+  var wrong = document.getElementById("nextStar");
+  wrong.addEventListener("click", function () {
+    counter = counter + 1;
+    out.textContent = "Stars: " + counter;
+  });
+  wrap.appendChild(out);
+  wrap.appendChild(button);
+  root.appendChild(wrap);
+}
+var TABS = [
+  { label: "Fair Judge", render: renderJudge, hint: "The score is a number. Check the operator: one symbol sets a value instead of comparing it.", line: "if (score = 50) {" },
+  { label: "Greedy Branch", render: renderBranch, hint: "The first rule catches every age, so the second rule can never run. Make the first rule check for 12 and up.", line: "if (age >= 0) {" },
+  { label: "Missing Element", render: renderMissing, hint: "Read the console error. The button id in the HTML is next-star, but the code looks for nextStar.", line: 'var wrong = document.getElementById("nextStar");' }
+];
+function select(index) {
+  active = index;
+  var tab = TABS[index];
+  hintEl.hidden = !SHOW_HINT;
+  hintEl.textContent = SHOW_HINT ? tab.hint : "";
+  peekEl.hidden = !HIGHLIGHT;
+  peekEl.textContent = HIGHLIGHT ? tab.line : "";
+  var buttons = tabsEl.querySelectorAll("button");
+  for (var i = 0; i < buttons.length; i = i + 1) {
+    buttons[i].setAttribute("aria-selected", String(i === index));
+  }
+  try {
+    tab.render(app);
+  } catch (err) {
+    clear(app);
+    app.appendChild(el("p", "This app crashed. Read the console error to find the bug.", "verdict"));
+    console.error("This app crashed:", err && err.message ? err.message : err);
+  }
+}
+for (var i = 0; i < TABS.length; i = i + 1) {
+  (function (index) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("role", "tab");
+    btn.textContent = TABS[index].label;
+    btn.addEventListener("click", function () { select(index); });
+    tabsEl.appendChild(btn);
+  })(i);
+}
+select(0);
+console.log("Bug hunt ready. Fix the code, then watch the preview reload.");`;
+
+  return { html, css, js };
+}
+
+const bugHuntFixer = bugHuntFixerFiles(BUG_HUNT_DEFAULTS);
+
 // The gallery list. `apps/web/scripts/check-templates.ts` gates its invariants
 // in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
 // and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
@@ -1790,6 +1952,33 @@ export const TEMPLATES: StarterTemplate[] = [
       generate: weatherWindowFiles,
     },
   },
+  {
+    id: "bug-hunt-fixer",
+    title: "Bug Hunt Fixer",
+    description: "Three broken apps. Find the bug and fix it.",
+    tier: "builder",
+    emoji: "🐞",
+    files: bugHuntFixer,
+    knobs: {
+      specs: [
+        {
+          kind: "toggle",
+          id: "hint",
+          label: "Show hints",
+          hint: "Show a clue for the bug.",
+          default: true,
+        },
+        {
+          kind: "toggle",
+          id: "highlight",
+          label: "Highlight the line",
+          hint: "Show the buggy line. Off means you must find it.",
+          default: false,
+        },
+      ],
+      generate: bugHuntFixerFiles,
+    },
+  },
 ];
 
 /**
@@ -1824,6 +2013,7 @@ export const PROJECT_KINDS: Record<string, string> = {
   "dress-up-doll": "Dress-up doll",
   "sticker-scene": "Sticker scene",
   "weather-window": "Weather window",
+  "bug-hunt-fixer": "Bug hunt",
 };
 
 /** Human label for a project's template id — never show `lesson:*` to a child. */

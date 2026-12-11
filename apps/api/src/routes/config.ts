@@ -69,6 +69,12 @@ const TEMPLATES = [
     description: 'Pick the weather. Watch your friend react.',
     tier: 'both',
   },
+  {
+    id: 'bug-hunt-fixer',
+    title: 'Bug Hunt Fixer',
+    description: 'Three broken apps. Find the bug and fix it.',
+    tier: 'builder',
+  },
 ];
 
 export async function configRoutes(app: FastifyInstance): Promise<void> {
