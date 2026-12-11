@@ -33,18 +33,6 @@ const TEMPLATES = [
     description: 'Build a choose-your-path adventure with branching buttons.',
     tier: 'explorer',
   },
-  {
-    id: 'ai-prompt-tester',
-    title: 'AI Prompt & Logic Tester',
-    description: 'Type prompts and watch simple keyword rules shape the reply.',
-    tier: 'builder',
-  },
-  {
-    id: 'mini-chatbot',
-    title: 'Mini Chatbot Simulator',
-    description: 'Make a chatty bot that answers with friendly rule-based replies.',
-    tier: 'builder',
-  },
 ];
 
 export async function configRoutes(app: FastifyInstance): Promise<void> {

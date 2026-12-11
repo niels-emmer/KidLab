@@ -40,6 +40,8 @@ export interface StarterTemplate {
   files: ProjectFiles;
   /** Present only for templates that support the Explorer knob panel. */
   knobs?: TemplateKnobs;
+  /** Playing this template needs a keyboard (arrows/space), so label it honestly. */
+  needsKeyboard?: boolean;
 }
 
 export const blankWebApp: ProjectFiles = {
@@ -618,6 +620,7 @@ export const TEMPLATES: StarterTemplate[] = [
     tier: "builder",
     emoji: "🕹️",
     files: canvasArcade,
+    needsKeyboard: true,
     knobs: {
       specs: [
         {
@@ -703,23 +706,21 @@ export const TEMPLATES: StarterTemplate[] = [
     emoji: "📖",
     files: interactiveStory,
   },
-  {
-    id: "ai-prompt-tester",
-    title: "AI Prompt & Logic Tester",
-    description: "Type prompts and watch simple keyword rules shape the reply.",
-    tier: "builder",
-    emoji: "🧠",
-    files: promptLogicTester,
-  },
-  {
-    id: "mini-chatbot",
-    title: "Mini Chatbot Simulator",
-    description: "Make a chatty bot that answers with friendly rule-based replies.",
-    tier: "builder",
-    emoji: "💬",
-    files: miniChatbot,
-  },
 ];
+
+/**
+ * Templates we no longer offer in the gallery. Their `PROJECT_KINDS` entries
+ * stay so existing projects still read the right label (e.g. "Chatbot"), and
+ * `check-templates.ts` asserts they are absent from `TEMPLATES` but labelled.
+ */
+export const RETIRED_TEMPLATE_IDS = ["ai-prompt-tester", "mini-chatbot"] as const;
+
+/** Kid-facing tier badge. `both` used to render as "Builder" — it is all ages. */
+export function tierBadge(tier: LessonTier): string {
+  if (tier === "explorer") return "Explorer";
+  if (tier === "builder") return "Builder";
+  return "All ages";
+}
 
 export function getTemplate(id: string): StarterTemplate | undefined {
   return TEMPLATES.find((template) => template.id === id);

@@ -19,7 +19,12 @@
 
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { PROJECT_KINDS, TEMPLATES, type StarterTemplate } from "../src/lib/templates.ts";
+import {
+  PROJECT_KINDS,
+  RETIRED_TEMPLATE_IDS,
+  TEMPLATES,
+  type StarterTemplate,
+} from "../src/lib/templates.ts";
 
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const FRAGMENT_BANNED = /<!doctype|<html[\s>]|<head[\s>]|<body[\s>]|<script[\s>]/i;
@@ -228,6 +233,25 @@ function main(): void {
       if (extraInApi.length > 0) {
         console.log(`     - [api-mirror] extra in config.ts: ${extraInApi.join(", ")}`);
       }
+    }
+  }
+
+  console.log("--------------------");
+  // Retired ids must stay labelled (existing projects read them) but leave the gallery.
+  for (const id of RETIRED_TEMPLATE_IDS) {
+    const inGallery = TEMPLATES.some((template) => template.id === id);
+    if (inGallery) {
+      failures += 1;
+      console.log(`FAIL retired ${id}`);
+      console.log(`     - [retired] still present in TEMPLATES`);
+    } else if (!PROJECT_KINDS[id]) {
+      failures += 1;
+      console.log(`FAIL retired ${id}`);
+      console.log(
+        `     - [retired] missing PROJECT_KINDS label (old projects would show "Starter project")`,
+      );
+    } else {
+      console.log(`OK   retired ${id}`);
     }
   }
 
