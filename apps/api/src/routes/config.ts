@@ -33,6 +33,12 @@ const TEMPLATES = [
     description: 'Build a choose-your-path adventure with branching buttons.',
     tier: 'explorer',
   },
+  {
+    id: 'silly-sound-machine',
+    title: 'Silly Sound Machine',
+    description: 'Six big pads. Tap one and hear a silly noise.',
+    tier: 'explorer',
+  },
 ];
 
 export async function configRoutes(app: FastifyInstance): Promise<void> {

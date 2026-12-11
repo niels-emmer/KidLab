@@ -601,6 +601,98 @@ function explorerValuesToOptions(
   };
 }
 
+// --- Bundle A: Explorer Confidence (one finger, zero typing) ---------------
+
+const SILLY_SOUND_DEFAULTS = {
+  soundSet: "boing",
+  padCount: "6",
+  theme: "candy",
+  echo: false,
+};
+
+function sillySoundMachineFiles(
+  values: Record<string, string | number | boolean>,
+): ProjectFiles {
+  const soundSet = String(values.soundSet ?? "boing");
+  const padCount = Math.max(1, Number(values.padCount ?? 6));
+  const theme = String(values.theme ?? "candy");
+  const echo = Boolean(values.echo ?? false);
+  const palettes: Record<
+    string,
+    { bg: string; text: string; hue: number; sat: number; light: number }
+  > = {
+    candy: { bg: "#fdf2f8", text: "#831843", hue: 330, sat: 85, light: 72 },
+    space: { bg: "#0b1026", text: "#e0e7ff", hue: 245, sat: 80, light: 62 },
+    forest: { bg: "#ecfdf5", text: "#065f46", hue: 150, sat: 60, light: 55 },
+  };
+  const p = palettes[theme] ?? palettes.candy;
+
+  const html = `<main class="machine">
+  <h1>Silly Sound Machine</h1>
+  <div id="board" class="board" role="group" aria-label="Sound pads"></div>
+  <p class="hint">Tap a pad. Tap it again!</p>
+</main>`;
+
+  const css = `* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: ${p.bg}; color: ${p.text}; }
+.machine { min-height: 100vh; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; padding: 20px; }
+h1 { margin: 0; font-size: clamp(20px, 4vw, 30px); }
+.board { display: grid; grid-template-columns: repeat(3, minmax(72px, 1fr)); gap: 12px; width: min(560px, 100%); }
+@media (max-width: 420px) { .board { grid-template-columns: repeat(2, 1fr); } }
+.pad { min-height: 96px; border: 0; border-radius: 20px; font-size: clamp(15px, 3vw, 20px); font-weight: 800; color: #1f2937; cursor: pointer; transition: transform 90ms ease, box-shadow 90ms ease; box-shadow: 0 6px 0 rgba(0,0,0,0.18); }
+.pad.hit { transform: scale(0.93); box-shadow: 0 2px 0 rgba(0,0,0,0.2); }
+.hint { margin: 0; font-weight: 700; opacity: 0.8; }
+@media (prefers-reduced-motion: reduce) { .pad { transition: none; } .pad.hit { transform: none; filter: brightness(1.25); } }`;
+
+  const js = `var K = window.KIDLAB || {};
+var NOTES = {
+  boing: [262, 294, 330, 349, 392, 440, 494, 523, 587],
+  bloop: [196, 220, 247, 262, 294, 330, 349, 392, 440],
+  chime: [523, 587, 659, 698, 784, 880, 988, 1047, 1175],
+  zap: [130, 147, 165, 175, 196, 220, 247, 262, 294]
+};
+var LABELS = ["BOING", "WHEE", "DRIP", "ZAP", "POP", "BRRR", "ZOOM", "PING", "HONK"];
+var soundSet = ${JSON.stringify(soundSet)};
+var count = ${padCount};
+var echo = ${echo ? "true" : "false"};
+var hue = ${p.hue};
+var sat = ${p.sat};
+var light = ${p.light};
+var freqs = NOTES[soundSet] || NOTES.boing;
+var pads = [];
+for (var i = 0; i < count; i = i + 1) {
+  pads.push({ label: LABELS[i % LABELS.length], freq: freqs[i % freqs.length] });
+}
+var board = document.getElementById("board");
+function tap(event) {
+  var btn = event.currentTarget;
+  var pad = pads[Number(btn.getAttribute("data-index"))];
+  btn.classList.add("hit");
+  setTimeout(function () { btn.classList.remove("hit"); }, 160);
+  if (K.soundOn && K.unlockAudio) K.unlockAudio();
+  if (K.tone) K.tone(pad.freq, 180, "triangle");
+  if (echo && K.tone) {
+    setTimeout(function () { K.tone(pad.freq * 1.5, 150, "sine"); }, 140);
+  }
+}
+for (var j = 0; j < pads.length; j = j + 1) {
+  var button = document.createElement("button");
+  button.type = "button";
+  button.className = "pad";
+  button.textContent = pads[j].label;
+  button.setAttribute("data-index", String(j));
+  button.setAttribute("aria-label", pads[j].label + " sound");
+  button.style.background = "hsl(" + (hue + j * 22) + " " + sat + "% " + light + "%)";
+  button.addEventListener("pointerdown", tap);
+  board.appendChild(button);
+}
+console.log("Sound machine ready with " + pads.length + " pads.");`;
+
+  return { html, css, js };
+}
+
+const sillySoundMachine = sillySoundMachineFiles(SILLY_SOUND_DEFAULTS);
+
 // The gallery list. `apps/web/scripts/check-templates.ts` gates its invariants
 // in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
 // and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
@@ -706,6 +798,63 @@ export const TEMPLATES: StarterTemplate[] = [
     emoji: "📖",
     files: interactiveStory,
   },
+  {
+    id: "silly-sound-machine",
+    title: "Silly Sound Machine",
+    description: "Six big pads. Tap one and hear a silly noise.",
+    tier: "explorer",
+    emoji: "🎹",
+    files: sillySoundMachine,
+    knobs: {
+      specs: [
+        {
+          kind: "choice",
+          id: "soundSet",
+          label: "Sound set",
+          hint: "Pick the kind of noise.",
+          options: [
+            { value: "boing", label: "Boing" },
+            { value: "bloop", label: "Bloop" },
+            { value: "chime", label: "Chime" },
+            { value: "zap", label: "Zap" },
+          ],
+          default: "boing",
+        },
+        {
+          kind: "choice",
+          id: "padCount",
+          label: "Pads",
+          hint: "How many pads to show.",
+          options: [
+            { value: "4", label: "4" },
+            { value: "6", label: "6" },
+            { value: "9", label: "9" },
+          ],
+          default: "6",
+        },
+        {
+          kind: "choice",
+          id: "theme",
+          label: "Theme",
+          hint: "Pick the colours.",
+          options: [
+            { value: "candy", label: "Candy", swatch: "#fdf2f8" },
+            { value: "space", label: "Space", swatch: "#0b1026" },
+            { value: "forest", label: "Forest", swatch: "#ecfdf5" },
+          ],
+          default: "candy",
+        },
+        {
+          kind: "toggle",
+          id: "echo",
+          label: "Echo",
+          hint: "Play a second quieter note.",
+          default: false,
+        },
+      ],
+      generate: sillySoundMachineFiles,
+    },
+  },
 ];
 
 /**
@@ -734,6 +883,7 @@ export const PROJECT_KINDS: Record<string, string> = {
   "interactive-story": "Story",
   "ai-prompt-tester": "Prompt tester",
   "mini-chatbot": "Chatbot",
+  "silly-sound-machine": "Sound machine",
 };
 
 /** Human label for a project's template id — never show `lesson:*` to a child. */
