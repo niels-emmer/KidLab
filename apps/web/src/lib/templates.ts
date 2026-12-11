@@ -1,5 +1,36 @@
 import type { LessonTier, ProjectFiles } from "@/lib/api";
 
+/**
+ * A single Explorer control. One schema per template keeps the panel honest:
+ * a template with no `knobs` shows no controls at all (never another
+ * template's). See `shared-knobs` docs and `check-templates.ts`.
+ */
+export type KnobSpec =
+  | {
+      kind: "choice";
+      id: string;
+      label: string;
+      hint: string;
+      options: { value: string; label: string; swatch?: string }[];
+      default: string;
+    }
+  | {
+      kind: "slider";
+      id: string;
+      label: string;
+      hint: string;
+      min: number;
+      max: number;
+      step: number;
+      default: number;
+    }
+  | { kind: "toggle"; id: string; label: string; hint: string; default: boolean };
+
+export interface TemplateKnobs {
+  specs: KnobSpec[];
+  generate(values: Record<string, string | number | boolean>): ProjectFiles;
+}
+
 export interface StarterTemplate {
   id: string;
   title: string;
@@ -7,6 +38,8 @@ export interface StarterTemplate {
   tier: LessonTier;
   emoji: string;
   files: ProjectFiles;
+  /** Present only for templates that support the Explorer knob panel. */
+  knobs?: TemplateKnobs;
 }
 
 export const blankWebApp: ProjectFiles = {
@@ -393,79 +426,17 @@ form.addEventListener("submit", function (event) {
 });`,
 };
 
-// The gallery list. `apps/web/scripts/check-templates.ts` gates its invariants
-// in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
-// and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
-export const TEMPLATES: StarterTemplate[] = [
-  {
-    id: "blank-web-app",
-    title: "Blank Web App",
-    description: "Start from a clean page with a heading, a button, and a friendly welcome.",
-    tier: "explorer",
-    emoji: "🧩",
-    files: blankWebApp,
-  },
-  {
-    id: "canvas-arcade",
-    title: "2D Canvas Arcade Game",
-    description: "Move a square around a canvas and collect glowing coins.",
-    tier: "builder",
-    emoji: "🕹️",
-    files: canvasArcade,
-  },
-  {
-    id: "interactive-story",
-    title: "Interactive Story",
-    description: "Build a choose-your-path adventure with branching buttons.",
-    tier: "explorer",
-    emoji: "📖",
-    files: interactiveStory,
-  },
-  {
-    id: "ai-prompt-tester",
-    title: "AI Prompt & Logic Tester",
-    description: "Type prompts and watch simple keyword rules shape the reply.",
-    tier: "builder",
-    emoji: "🧠",
-    files: promptLogicTester,
-  },
-  {
-    id: "mini-chatbot",
-    title: "Mini Chatbot Simulator",
-    description: "Make a chatty bot that answers with friendly rule-based replies.",
-    tier: "builder",
-    emoji: "💬",
-    files: miniChatbot,
-  },
-];
+// --- Explorer platformer generator (canvas-arcade only) --------------------
+// Kept behind this one template so the Explorer knob panel can never render
+// another template's controls (see TemplateBuilder.tsx).
 
-export function getTemplate(id: string): StarterTemplate | undefined {
-  return TEMPLATES.find((template) => template.id === id);
-}
-
-// Exported so apps/web/scripts/check-templates.ts can assert every gallery id
-// has a kid-facing label (a missing entry renders "Starter project").
-export const PROJECT_KINDS: Record<string, string> = {
-  "blank-web-app": "Web app starter",
-  "canvas-arcade": "Arcade game",
-  "interactive-story": "Story",
-  "ai-prompt-tester": "Prompt tester",
-  "mini-chatbot": "Chatbot",
-};
-
-/** Human label for a project's template id — never show `lesson:*` to a child. */
-export function templateLabel(id: string): string {
-  if (id.startsWith("lesson:")) return "Lesson starter";
-  return PROJECT_KINDS[id] ?? "Starter project";
-}
-
-export interface ExplorerRules {
+interface ExplorerRules {
   jump: boolean;
   coins: boolean;
   walls: boolean;
 }
 
-export interface ExplorerOptions {
+interface ExplorerOptions {
   background: string;
   character: string;
   speed: number;
@@ -474,7 +445,7 @@ export interface ExplorerOptions {
   rules: ExplorerRules;
 }
 
-export const defaultExplorerOptions: ExplorerOptions = {
+const defaultExplorerOptions: ExplorerOptions = {
   background: "#1e293b",
   character: "🐸",
   speed: 5,
@@ -483,7 +454,7 @@ export const defaultExplorerOptions: ExplorerOptions = {
   rules: { jump: true, coins: true, walls: false },
 };
 
-export const EXPLORER_BACKGROUNDS = [
+const EXPLORER_BACKGROUNDS = [
   { label: "Deep space", value: "#1e293b" },
   { label: "Ocean", value: "#0c4a6e" },
   { label: "Forest", value: "#14532d" },
@@ -491,9 +462,9 @@ export const EXPLORER_BACKGROUNDS = [
   { label: "Candy", value: "#831843" },
 ];
 
-export const EXPLORER_CHARACTERS = ["🐸", "🚀", "🐱", "🦄", "🤖", "🐢"];
+const EXPLORER_CHARACTERS = ["🐸", "🚀", "🐱", "🦄", "🤖", "🐢"];
 
-export function explorerTemplate(options: ExplorerOptions): ProjectFiles {
+function explorerTemplate(options: ExplorerOptions): ProjectFiles {
   const { background, character, speed, gravity, size, rules } = options;
   const moveSpeed = (speed / 2).toFixed(1);
   const grav = ((gravity / 10) * 0.6).toFixed(2);
@@ -609,3 +580,164 @@ console.log("Explorer game started with", ${JSON.stringify(character)}, "!");`;
 
   return { html, css, js };
 }
+
+/** Map the generic knob values back onto the platformer's typed options. */
+function explorerValuesToOptions(
+  values: Record<string, string | number | boolean>,
+): ExplorerOptions {
+  return {
+    background: String(values.background ?? defaultExplorerOptions.background),
+    character: String(values.character ?? defaultExplorerOptions.character),
+    speed: Number(values.speed ?? defaultExplorerOptions.speed),
+    gravity: Number(values.gravity ?? defaultExplorerOptions.gravity),
+    size: Number(values.size ?? defaultExplorerOptions.size),
+    rules: {
+      jump: Boolean(values.jump ?? defaultExplorerOptions.rules.jump),
+      coins: Boolean(values.coins ?? defaultExplorerOptions.rules.coins),
+      walls: Boolean(values.walls ?? defaultExplorerOptions.rules.walls),
+    },
+  };
+}
+
+// The gallery list. `apps/web/scripts/check-templates.ts` gates its invariants
+// in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
+// and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
+export const TEMPLATES: StarterTemplate[] = [
+  {
+    id: "blank-web-app",
+    title: "Blank Web App",
+    description: "Start from a clean page with a heading, a button, and a friendly welcome.",
+    tier: "explorer",
+    emoji: "🧩",
+    files: blankWebApp,
+  },
+  {
+    id: "canvas-arcade",
+    title: "2D Canvas Arcade Game",
+    description: "Move a square around a canvas and collect glowing coins.",
+    tier: "builder",
+    emoji: "🕹️",
+    files: canvasArcade,
+    knobs: {
+      specs: [
+        {
+          kind: "choice",
+          id: "background",
+          label: "Background colour",
+          hint: "Pick the world your character plays in.",
+          options: EXPLORER_BACKGROUNDS.map((bg) => ({
+            value: bg.value,
+            label: bg.label,
+            swatch: bg.value,
+          })),
+          default: defaultExplorerOptions.background,
+        },
+        {
+          kind: "choice",
+          id: "character",
+          label: "Your character",
+          hint: "Who is exploring today?",
+          options: EXPLORER_CHARACTERS.map((emoji) => ({ value: emoji, label: emoji })),
+          default: defaultExplorerOptions.character,
+        },
+        {
+          kind: "slider",
+          id: "speed",
+          label: "Speed",
+          hint: "How fast the character moves.",
+          min: 1,
+          max: 10,
+          step: 1,
+          default: defaultExplorerOptions.speed,
+        },
+        {
+          kind: "slider",
+          id: "gravity",
+          label: "Gravity",
+          hint: "How strongly the ground pulls down.",
+          min: 1,
+          max: 10,
+          step: 1,
+          default: defaultExplorerOptions.gravity,
+        },
+        {
+          kind: "slider",
+          id: "size",
+          label: "Character size",
+          hint: "Make your hero big or small.",
+          min: 24,
+          max: 64,
+          step: 4,
+          default: defaultExplorerOptions.size,
+        },
+        {
+          kind: "toggle",
+          id: "jump",
+          label: "Jumping",
+          hint: "Can your character jump?",
+          default: defaultExplorerOptions.rules.jump,
+        },
+        {
+          kind: "toggle",
+          id: "coins",
+          label: "Collect coins",
+          hint: "Show coins to collect.",
+          default: defaultExplorerOptions.rules.coins,
+        },
+        {
+          kind: "toggle",
+          id: "walls",
+          label: "Bounce off walls",
+          hint: "Stay inside the screen edges.",
+          default: defaultExplorerOptions.rules.walls,
+        },
+      ],
+      generate: (values) => explorerTemplate(explorerValuesToOptions(values)),
+    },
+  },
+  {
+    id: "interactive-story",
+    title: "Interactive Story",
+    description: "Build a choose-your-path adventure with branching buttons.",
+    tier: "explorer",
+    emoji: "📖",
+    files: interactiveStory,
+  },
+  {
+    id: "ai-prompt-tester",
+    title: "AI Prompt & Logic Tester",
+    description: "Type prompts and watch simple keyword rules shape the reply.",
+    tier: "builder",
+    emoji: "🧠",
+    files: promptLogicTester,
+  },
+  {
+    id: "mini-chatbot",
+    title: "Mini Chatbot Simulator",
+    description: "Make a chatty bot that answers with friendly rule-based replies.",
+    tier: "builder",
+    emoji: "💬",
+    files: miniChatbot,
+  },
+];
+
+export function getTemplate(id: string): StarterTemplate | undefined {
+  return TEMPLATES.find((template) => template.id === id);
+}
+
+// Exported so apps/web/scripts/check-templates.ts can assert every gallery id
+// has a kid-facing label (a missing entry renders "Starter project").
+export const PROJECT_KINDS: Record<string, string> = {
+  "blank-web-app": "Web app starter",
+  "canvas-arcade": "Arcade game",
+  "interactive-story": "Story",
+  "ai-prompt-tester": "Prompt tester",
+  "mini-chatbot": "Chatbot",
+};
+
+/** Human label for a project's template id — never show `lesson:*` to a child. */
+export function templateLabel(id: string): string {
+  if (id.startsWith("lesson:")) return "Lesson starter";
+  return PROJECT_KINDS[id] ?? "Starter project";
+}
+

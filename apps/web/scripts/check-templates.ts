@@ -19,7 +19,7 @@
 
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { PROJECT_KINDS, TEMPLATES } from "../src/lib/templates.ts";
+import { PROJECT_KINDS, TEMPLATES, type StarterTemplate } from "../src/lib/templates.ts";
 
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const FRAGMENT_BANNED = /<!doctype|<html[\s>]|<head[\s>]|<body[\s>]|<script[\s>]/i;
@@ -54,14 +54,82 @@ function findBanned(text: string, field: string): Failure[] {
   return failures;
 }
 
-function checkTemplate(template: {
-  id: string;
-  title: string;
-  description: string;
-  tier: string;
-  emoji: string;
-  files: { html: string; css: string; js: string };
-}): Failure[] {
+function checkFiles(
+  files: { html: string; css: string; js: string },
+  where: string,
+): Failure[] {
+  const failures: Failure[] = [];
+  if (FRAGMENT_BANNED.test(files.html)) {
+    failures.push({ rule: "fragment", detail: `${where} html contains a document-level tag` });
+  }
+  if (/@import/.test(files.css)) {
+    failures.push({ rule: "css-import", detail: `${where} css contains @import` });
+  }
+  if (/url\(\s*['"]?https?:/i.test(files.css)) {
+    failures.push({ rule: "css-external", detail: `${where} css contains url(http…)` });
+  }
+  try {
+    // Compile without executing: proves the JS parses the way the sandbox runs it.
+    new Function(files.js);
+  } catch (error) {
+    failures.push({ rule: "js-syntax", detail: `${where} ${String(error)}` });
+  }
+  failures.push(...findBanned(files.html, `${where} html`));
+  failures.push(...findBanned(files.css, `${where} css`));
+  failures.push(...findBanned(files.js, `${where} js`));
+  return failures;
+}
+
+function checkKnobs(template: StarterTemplate): Failure[] {
+  const failures: Failure[] = [];
+  const knobs = template.knobs;
+  if (!knobs) return failures;
+
+  if (knobs.specs.length === 0) {
+    failures.push({ rule: "knobs", detail: "has knobs but no specs" });
+  }
+  const ids = new Set<string>();
+  for (const spec of knobs.specs) {
+    if (ids.has(spec.id)) {
+      failures.push({ rule: "knob-id", detail: `duplicate '${spec.id}'` });
+    }
+    ids.add(spec.id);
+    if (spec.kind === "choice") {
+      if (!spec.options.some((option) => option.value === spec.default)) {
+        failures.push({
+          rule: "knob-default",
+          detail: `${spec.id} default '${spec.default}' is not one of its options`,
+        });
+      }
+    } else if (spec.kind === "slider") {
+      if (
+        typeof spec.default !== "number" ||
+        spec.default < spec.min ||
+        spec.default > spec.max
+      ) {
+        failures.push({
+          rule: "knob-default",
+          detail: `${spec.id} default ${spec.default} is outside ${spec.min}..${spec.max}`,
+        });
+      }
+    } else if (typeof spec.default !== "boolean") {
+      failures.push({ rule: "knob-default", detail: `${spec.id} toggle default is not boolean` });
+    }
+  }
+
+  const defaults: Record<string, string | number | boolean> = {};
+  for (const spec of knobs.specs) defaults[spec.id] = spec.default;
+  try {
+    const generated = knobs.generate(defaults);
+    failures.push(...checkFiles(generated, "generated"));
+  } catch (error) {
+    failures.push({ rule: "knobs-generate", detail: `generate() threw: ${String(error)}` });
+  }
+
+  return failures;
+}
+
+function checkTemplate(template: StarterTemplate): Failure[] {
   const failures: Failure[] = [];
   const { id, title, description, tier, emoji, files } = template;
 
@@ -83,24 +151,9 @@ function checkTemplate(template: {
   if (!PROJECT_KINDS[id]) {
     failures.push({ rule: "label", detail: "missing PROJECT_KINDS entry" });
   }
-  if (FRAGMENT_BANNED.test(files.html)) {
-    failures.push({ rule: "fragment", detail: "html contains a document-level tag" });
-  }
-  if (/@import/.test(files.css)) {
-    failures.push({ rule: "css-import", detail: "css contains @import" });
-  }
-  if (/url\(\s*['"]?https?:/i.test(files.css)) {
-    failures.push({ rule: "css-external", detail: "css contains url(http…)" });
-  }
-  try {
-    // Compile without executing: proves the JS parses the way the sandbox runs it.
-    new Function(files.js);
-  } catch (error) {
-    failures.push({ rule: "js-syntax", detail: String(error) });
-  }
-  failures.push(...findBanned(files.html, "html"));
-  failures.push(...findBanned(files.css, "css"));
-  failures.push(...findBanned(files.js, "js"));
+
+  failures.push(...checkFiles(files, "files"));
+  failures.push(...checkKnobs(template));
 
   return failures;
 }
