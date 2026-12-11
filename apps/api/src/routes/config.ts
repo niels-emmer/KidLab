@@ -51,6 +51,12 @@ const TEMPLATES = [
     description: 'Pop the bubbles before they float away.',
     tier: 'explorer',
   },
+  {
+    id: 'dress-up-doll',
+    title: 'Dress-Up Doll',
+    description: 'Change the hair, the top, and the shoes.',
+    tier: 'explorer',
+  },
 ];
 
 export async function configRoutes(app: FastifyInstance): Promise<void> {

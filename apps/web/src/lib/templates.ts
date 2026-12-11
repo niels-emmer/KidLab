@@ -923,6 +923,163 @@ console.log("Bubble game ready.");`;
 
 const popTheBubbles = popTheBubblesFiles(POP_BUBBLES_DEFAULTS);
 
+const DRESS_UP_DEFAULTS = {
+  base: "kid",
+  wardrobe: "space",
+  showHair: true,
+  showTop: true,
+  showBottom: true,
+  showShoes: true,
+  showFace: true,
+  surprise: true,
+};
+
+function dressUpDollFiles(values: Record<string, string | number | boolean>): ProjectFiles {
+  const base = String(values.base ?? "kid");
+  const wardrobe = String(values.wardrobe ?? "space");
+  const show = {
+    hair: Boolean(values.showHair ?? true),
+    top: Boolean(values.showTop ?? true),
+    bottom: Boolean(values.showBottom ?? true),
+    shoes: Boolean(values.showShoes ?? true),
+    face: Boolean(values.showFace ?? true),
+  };
+  const surprise = Boolean(values.surprise ?? true);
+  const baseBg: Record<string, string> = {
+    kid: "#fef3c7",
+    cat: "#fde68a",
+    robot: "#e0e7ff",
+  };
+
+  const html = `<main class="studio">
+  <h1>Dress-Up Doll</h1>
+  <div id="doll" class="doll" aria-live="polite"></div>
+  <div id="controls" class="controls"></div>
+  <button id="surprise" class="surprise" type="button">Surprise me!</button>
+</main>`;
+
+  const css = `* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; background: ${baseBg[base] ?? baseBg.kid}; color: #3b2a99; }
+.studio { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; }
+h1 { margin: 0; font-size: clamp(20px, 4vw, 30px); }
+.doll { display: flex; flex-direction: column; align-items: center; font-size: clamp(48px, 12vw, 84px); line-height: 1; min-height: 220px; }
+.doll.bump { animation: bump 220ms ease; }
+@keyframes bump { 50% { transform: scale(1.06); } }
+.controls { display: flex; flex-direction: column; gap: 8px; width: min(520px, 100%); }
+.row { display: flex; align-items: center; gap: 10px; }
+.row .name { flex: 1; text-align: center; font-weight: 800; font-size: 17px; }
+.row button { min-width: 56px; min-height: 56px; border: 0; border-radius: 16px; background: #c7d2fe; color: #312e81; font-size: 24px; font-weight: 800; cursor: pointer; }
+.surprise { min-height: 56px; padding: 0 22px; border: 0; border-radius: 16px; background: #a78bfa; color: white; font-size: 18px; font-weight: 800; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .doll.bump { animation: none; } }`;
+
+  const js = `var K = window.KIDLAB || {};
+var WARDROBES = {
+  space: {
+    hair: ["👩‍🚀", "👽", "🤖", "🧑‍🚀"],
+    top: ["👕", "🦺", "🥼", "🧥"],
+    bottom: ["👖", "🩳", "👗", "🩱"],
+    shoes: ["👟", "🥾", "👢", "🩴"]
+  },
+  animals: {
+    hair: ["🐱", "🐶", "🦊", "🐼"],
+    top: ["🦺", "👕", "🎽", "🧥"],
+    bottom: ["🩳", "👖", "🩱", "👗"],
+    shoes: ["🐾", "👟", "🥾", "🩴"]
+  },
+  fantasy: {
+    hair: ["🧝", "🧚", "🦄", "🧜"],
+    top: ["👗", "🧥", "🥻", "👘"],
+    bottom: ["👖", "🩳", "👗", "🩰"],
+    shoes: ["🥿", "👠", "🥾", "👟"]
+  },
+  food: {
+    hair: ["🍓", "🍦", "🍩", "🍪"],
+    top: ["🍕", "🌮", "🍔", "🥗"],
+    bottom: ["🍟", "🥨", "🧁", "🍰"],
+    shoes: ["🍬", "🍭", "🧦", "🍫"]
+  }
+};
+var BASES = {
+  kid: { face: ["😊", "😄", "😎", "🥳"] },
+  cat: { face: ["🐱", "😺", "😸", "😻"] },
+  robot: { face: ["🤖", "👾", "🦾", "🛸"] }
+};
+var wardrobe = WARDROBES[${JSON.stringify(wardrobe)}] || WARDROBES.space;
+var base = BASES[${JSON.stringify(base)}] || BASES.kid;
+var SHOW = { hair: ${show.hair ? "true" : "false"}, top: ${show.top ? "true" : "false"}, bottom: ${show.bottom ? "true" : "false"}, shoes: ${show.shoes ? "true" : "false"}, face: ${show.face ? "true" : "false"} };
+var ORDER = ["hair", "face", "top", "bottom", "shoes"];
+var LABELS = { hair: "Hair", face: "Face", top: "Top", bottom: "Bottom", shoes: "Shoes" };
+var lists = { hair: wardrobe.hair, top: wardrobe.top, bottom: wardrobe.bottom, shoes: wardrobe.shoes, face: base.face };
+var index = { hair: 0, top: 0, bottom: 0, shoes: 0, face: 0 };
+var doll = document.getElementById("doll");
+var controls = document.getElementById("controls");
+var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+function render() {
+  var markup = "";
+  for (var i = 0; i < ORDER.length; i = i + 1) {
+    var layer = ORDER[i];
+    if (!SHOW[layer]) continue;
+    var list = lists[layer];
+    markup += '<div class="layer">' + list[index[layer] % list.length] + '</div>';
+  }
+  doll.innerHTML = markup;
+}
+function bump() {
+  if (reduce) return;
+  doll.classList.add("bump");
+  setTimeout(function () { doll.classList.remove("bump"); }, 220);
+}
+function step(layer, dir) {
+  var list = lists[layer];
+  index[layer] = (index[layer] + dir + list.length) % list.length;
+  bump();
+  render();
+}
+function makeRow(layer) {
+  var row = document.createElement("div");
+  row.className = "row";
+  var left = document.createElement("button");
+  left.type = "button";
+  left.textContent = "←";
+  left.setAttribute("aria-label", "Previous " + LABELS[layer]);
+  left.addEventListener("click", function () { step(layer, -1); });
+  var name = document.createElement("span");
+  name.className = "name";
+  name.textContent = LABELS[layer];
+  var right = document.createElement("button");
+  right.type = "button";
+  right.textContent = "→";
+  right.setAttribute("aria-label", "Next " + LABELS[layer]);
+  right.addEventListener("click", function () { step(layer, 1); });
+  row.appendChild(left);
+  row.appendChild(name);
+  row.appendChild(right);
+  controls.appendChild(row);
+}
+for (var j = 0; j < ORDER.length; j = j + 1) {
+  if (SHOW[ORDER[j]]) makeRow(ORDER[j]);
+}
+var surpriseBtn = document.getElementById("surprise");
+if (${surprise ? "true" : "false"}) {
+  surpriseBtn.addEventListener("click", function () {
+    for (var i = 0; i < ORDER.length; i = i + 1) {
+      var layer = ORDER[i];
+      index[layer] = K.rand ? K.rand(lists[layer].length) : Math.floor(Math.random() * lists[layer].length);
+    }
+    bump();
+    render();
+  });
+} else {
+  surpriseBtn.style.display = "none";
+}
+render();
+console.log("Dress-up ready.");`;
+
+  return { html, css, js };
+}
+
+const dressUpDoll = dressUpDollFiles(DRESS_UP_DEFAULTS);
+
 // The gallery list. `apps/web/scripts/check-templates.ts` gates its invariants
 // in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
 // and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
@@ -1198,6 +1355,86 @@ export const TEMPLATES: StarterTemplate[] = [
       generate: popTheBubblesFiles,
     },
   },
+  {
+    id: "dress-up-doll",
+    title: "Dress-Up Doll",
+    description: "Change the hair, the top, and the shoes.",
+    tier: "explorer",
+    emoji: "🎀",
+    files: dressUpDoll,
+    knobs: {
+      specs: [
+        {
+          kind: "choice",
+          id: "base",
+          label: "Character",
+          hint: "Who are you dressing up?",
+          options: [
+            { value: "kid", label: "Kid" },
+            { value: "cat", label: "Cat" },
+            { value: "robot", label: "Robot" },
+          ],
+          default: "kid",
+        },
+        {
+          kind: "choice",
+          id: "wardrobe",
+          label: "Wardrobe",
+          hint: "Pick the clothes to mix.",
+          options: [
+            { value: "space", label: "Space" },
+            { value: "animals", label: "Animals" },
+            { value: "fantasy", label: "Fantasy" },
+            { value: "food", label: "Food" },
+          ],
+          default: "space",
+        },
+        {
+          kind: "toggle",
+          id: "showHair",
+          label: "Hair",
+          hint: "Show the hair row.",
+          default: true,
+        },
+        {
+          kind: "toggle",
+          id: "showTop",
+          label: "Top",
+          hint: "Show the top row.",
+          default: true,
+        },
+        {
+          kind: "toggle",
+          id: "showBottom",
+          label: "Bottom",
+          hint: "Show the bottom row.",
+          default: true,
+        },
+        {
+          kind: "toggle",
+          id: "showShoes",
+          label: "Shoes",
+          hint: "Show the shoes row.",
+          default: true,
+        },
+        {
+          kind: "toggle",
+          id: "showFace",
+          label: "Face",
+          hint: "Show the face row.",
+          default: true,
+        },
+        {
+          kind: "toggle",
+          id: "surprise",
+          label: "Surprise button",
+          hint: "Show a button that mixes everything.",
+          default: true,
+        },
+      ],
+      generate: dressUpDollFiles,
+    },
+  },
 ];
 
 /**
@@ -1229,6 +1466,7 @@ export const PROJECT_KINDS: Record<string, string> = {
   "silly-sound-machine": "Sound machine",
   "tap-pet": "Tap pet",
   "pop-the-bubbles": "Bubble pop",
+  "dress-up-doll": "Dress-up doll",
 };
 
 /** Human label for a project's template id — never show `lesson:*` to a child. */
