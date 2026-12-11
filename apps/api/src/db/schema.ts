@@ -126,6 +126,8 @@ export const lessons = sqliteTable(
     videoPath: text('video_path'),
     starter: text('starter', { mode: 'json' }).notNull(),
     kind: text('kind', { enum: ['code', 'unplugged'] }).notNull().default('code'),
+    /** Challenge slugs that continue this lesson; first is the primary mission. */
+    challengeSlugs: text('challenge_slugs', { mode: 'json' }).$type<string[]>().notNull().default([]),
     createdAt: integer('created_at').notNull(),
   },
   (t) => ({

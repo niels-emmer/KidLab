@@ -98,6 +98,7 @@ CREATE TABLE IF NOT EXISTS lessons (
   video_path TEXT,
   starter TEXT NOT NULL,
   kind TEXT NOT NULL DEFAULT 'code',
+  challenge_slugs TEXT NOT NULL DEFAULT '[]',
   created_at INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS lessons_slug_idx ON lessons(slug);
@@ -232,6 +233,11 @@ export const COLUMN_MIGRATIONS: Array<{ table: string; column: string; ddl: stri
     table: 'challenges',
     column: 'puzzle',
     ddl: 'ALTER TABLE challenges ADD COLUMN puzzle TEXT',
+  },
+  {
+    table: 'lessons',
+    column: 'challenge_slugs',
+    ddl: "ALTER TABLE lessons ADD COLUMN challenge_slugs TEXT NOT NULL DEFAULT '[]'",
   },
   {
     table: 'profiles',

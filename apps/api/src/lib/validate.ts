@@ -64,6 +64,8 @@ export const lessonBodySchema = z.object({
   starter: z
     .object({ title: z.string().default('Starter'), files: filesSchema })
     .optional(),
+  /** Challenge slugs that continue this lesson; existence is checked in the route. */
+  challengeSlugs: z.array(z.string().min(1).max(120)).max(20).optional(),
 });
 
 export const lessonUpdateSchema = lessonBodySchema.partial();
