@@ -51,11 +51,13 @@ export function TemplateBuilder({
   const [generated, setGenerated] = React.useState<ProjectFiles | null>(null);
   const [status, setStatus] = React.useState<"idle" | "snapshotting" | "error">("idle");
   const snapshotDone = React.useRef(false);
+  const snapshot = React.useRef<Promise<void> | null>(null);
 
   React.useEffect(() => {
     setValues(knobs ? defaultsFor(knobs.specs) : {});
     setGenerated(null);
     snapshotDone.current = false;
+    snapshot.current = null;
     // Re-initialise only when the opened project's template changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [templateId]);
@@ -79,11 +81,15 @@ export function TemplateBuilder({
     if (!snapshotDone.current && onBeforeGenerate) {
       setStatus("snapshotting");
       try {
-        await onBeforeGenerate();
+        // Share one in-flight snapshot across concurrent regenerations (e.g. a
+        // slider drag firing on every step) so only one version row is created.
+        snapshot.current ??= onBeforeGenerate();
+        await snapshot.current;
         snapshotDone.current = true;
         setStatus("idle");
       } catch {
-        // Never replace the code if the safety copy failed.
+        // Allow a retry: drop the rejected promise instead of reusing it.
+        snapshot.current = null;
         setStatus("error");
         return;
       }
