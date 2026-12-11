@@ -20,6 +20,7 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
+  LESSON_TEMPLATE_LINKS,
   PROJECT_KINDS,
   RETIRED_TEMPLATE_IDS,
   TEMPLATES,
@@ -183,6 +184,29 @@ function readApiMirrorIds(): string[] {
   return ids;
 }
 
+function readLessonSlugs(): string[] {
+  // Lesson seed objects are the only curriculum entries that carry `contentMd`.
+  // Scanning back to the nearest quoted `slug` gives exactly the lesson slugs.
+  const names = ["curriculum", "logic-curriculum", "precode-curriculum", "htmllab-curriculum"];
+  const slugs: string[] = [];
+  for (const name of names) {
+    const path = fileURLToPath(
+      new URL(`../../../apps/api/src/data/${name}.ts`, import.meta.url),
+    );
+    const source = fs.readFileSync(path, "utf8");
+    const marker = /contentMd:/g;
+    let match: RegExpExecArray | null;
+    while ((match = marker.exec(source)) !== null) {
+      const before = source.slice(0, match.index);
+      const slugMatches = [...before.matchAll(/slug:\s*'([^']+)'/g)];
+      if (slugMatches.length > 0) {
+        slugs.push(slugMatches[slugMatches.length - 1][1]);
+      }
+    }
+  }
+  return slugs;
+}
+
 function main(): void {
   let failures = 0;
   const seen = new Set<string>();
@@ -252,6 +276,38 @@ function main(): void {
       );
     } else {
       console.log(`OK   retired ${id}`);
+    }
+  }
+
+  console.log("--------------------");
+  // Lesson → template links: exactly ten, every slug real, every id real.
+  let lessonSlugs: string[] = [];
+  try {
+    lessonSlugs = readLessonSlugs();
+  } catch (error) {
+    failures += 1;
+    console.log("FAIL lesson-links");
+    console.log(`     - [lesson-links] ${String(error)}`);
+  }
+  if (lessonSlugs.length > 0) {
+    const known = new Set(lessonSlugs);
+    const links = Object.entries(LESSON_TEMPLATE_LINKS);
+    const problems: string[] = [];
+    if (links.length !== 10) {
+      problems.push(`expected 10 links, found ${links.length}`);
+    }
+    for (const [slug, templateId] of links) {
+      if (!known.has(slug)) problems.push(`unknown lesson slug '${slug}'`);
+      if (!TEMPLATES.some((template) => template.id === templateId)) {
+        problems.push(`'${slug}' points at unknown template '${templateId}'`);
+      }
+    }
+    if (problems.length === 0) {
+      console.log("OK   lesson-links");
+    } else {
+      failures += problems.length;
+      console.log("FAIL lesson-links");
+      for (const problem of problems) console.log(`     - [lesson-links] ${problem}`);
     }
   }
 

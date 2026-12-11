@@ -3318,6 +3318,25 @@ export const TEMPLATES: StarterTemplate[] = [
  */
 export const RETIRED_TEMPLATE_IDS = ["ai-prompt-tester", "mini-chatbot"] as const;
 
+/**
+ * Lessons that have an honest make-side continuation. Exactly these ten — the
+ * other nine lessons are puzzles with no template that honestly continues them.
+ * `check-templates.ts` asserts every key is a real lesson slug and every value
+ * is a real gallery id.
+ */
+export const LESSON_TEMPLATE_LINKS: Record<string, string> = {
+  "how-apps-work": "weather-window",
+  "game-loop-physics": "canvas-arcade",
+  "when-it-happens": "silly-sound-machine",
+  "again-and-again": "beat-machine",
+  "remembering-things": "pop-the-bubbles",
+  "logic-state-debugging": "bug-hunt-fixer",
+  "how-ai-learns": "prompt-lab",
+  "prompt-engineering": "prompt-lab",
+  "first-agentic-build": "platformer-kit",
+  "truth-and-rules": "quiz-show",
+};
+
 /** Kid-facing tier badge. `both` used to render as "Builder" — it is all ages. */
 export function tierBadge(tier: LessonTier): string {
   if (tier === "explorer") return "Explorer";
