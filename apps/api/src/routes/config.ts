@@ -75,6 +75,12 @@ const TEMPLATES = [
     description: 'Three broken apps. Find the bug and fix it.',
     tier: 'builder',
   },
+  {
+    id: 'quiz-show',
+    title: 'Quiz Show',
+    description: 'Ask a question. Pick the right answer and learn why.',
+    tier: 'both',
+  },
 ];
 
 export async function configRoutes(app: FastifyInstance): Promise<void> {

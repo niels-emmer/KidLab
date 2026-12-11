@@ -1485,6 +1485,158 @@ console.log("Bug hunt ready. Fix the code, then watch the preview reload.");`;
 
 const bugHuntFixer = bugHuntFixerFiles(BUG_HUNT_DEFAULTS);
 
+const QUIZ_SHOW_DEFAULTS = { set: "true-false", timer: false, sound: true };
+
+function quizShowFiles(values: Record<string, string | number | boolean>): ProjectFiles {
+  const set = String(values.set ?? "true-false");
+  const timer = Boolean(values.timer ?? false);
+  const sound = Boolean(values.sound ?? true);
+
+  const html = `<main class="quiz">
+  <header class="bar">
+    <span>Score: <strong id="score">0</strong></span>
+    <span id="timer" class="timer"></span>
+  </header>
+  <div id="card" class="card"></div>
+</main>`;
+
+  const css = `* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; background: linear-gradient(#ede9fe, #e0f2fe); color: #1e1b4b; }
+.quiz { min-height: 100vh; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; padding: 20px; }
+.bar { display: flex; gap: 18px; width: min(560px, 100%); justify-content: space-between; font-size: 17px; font-weight: 800; }
+.timer { color: #b91c1c; }
+.card { width: min(560px, 100%); background: white; border-radius: 24px; padding: 24px; box-shadow: 0 18px 40px -24px #4338ca; }
+.ask { margin: 0 0 16px; font-size: clamp(20px, 4vw, 26px); font-weight: 800; }
+.options { display: flex; flex-direction: column; gap: 10px; }
+.options button { min-height: 60px; border: 2px solid #c7d2fe; border-radius: 16px; background: #f5f3ff; font: inherit; font-size: 18px; font-weight: 700; text-align: left; padding: 0 18px; cursor: pointer; }
+.options button.correct { border-color: #16a34a; background: #dcfce7; }
+.options button.wrong { border-color: #dc2626; background: #fee2e2; }
+.feedback { margin: 16px 0 0; min-height: 26px; font-weight: 700; color: #4338ca; }
+.next { margin-top: 12px; min-height: 52px; padding: 0 22px; border: 0; border-radius: 16px; background: #4f46e5; color: white; font: inherit; font-weight: 800; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .card, .options button { animation: none; transition: none; } }`;
+
+  const js = `var K = window.KIDLAB || {};
+var SETS = {
+  "true-false": [
+    { ask: "The sun is a star.", options: ["True", "False"], correct: 0, why: "The sun is the closest star to Earth." },
+    { ask: "A whale is a fish.", options: ["True", "False"], correct: 1, why: "A whale breathes air, so it is a mammal, not a fish." },
+    { ask: "Ice is frozen water.", options: ["True", "False"], correct: 0, why: "Water turns to ice when it gets cold enough." }
+  ],
+  animals: [
+    { ask: "Which animal has black and white stripes?", options: ["Zebra", "Elephant", "Penguin"], correct: 0, why: "A zebra is famous for its black and white stripes." },
+    { ask: "Which animal can fly?", options: ["Bat", "Cat", "Cow"], correct: 0, why: "A bat has wings and can fly; cats and cows cannot." },
+    { ask: "Which animal lives in the sea?", options: ["Camel", "Octopus", "Horse"], correct: 1, why: "An octopus lives in the ocean." }
+  ],
+  maths: [
+    { ask: "What is 3 + 4?", options: ["6", "7", "8"], correct: 1, why: "3 + 4 = 7." },
+    { ask: "What is 10 - 2?", options: ["8", "9", "12"], correct: 0, why: "10 - 2 = 8." },
+    { ask: "What is 2 + 2 + 2?", options: ["4", "6", "8"], correct: 1, why: "2 + 2 + 2 = 6." }
+  ],
+  "about-me": [
+    { ask: "How many eyes do you have?", options: ["1", "2", "3"], correct: 1, why: "Most people have two eyes." },
+    { ask: "How many fingers are on one hand?", options: ["4", "5", "6"], correct: 1, why: "One hand has five fingers." },
+    { ask: "How many legs does a person have?", options: ["2", "3", "4"], correct: 0, why: "A person has two legs." }
+  ]
+};
+var questions = SETS[${JSON.stringify(set)}] || SETS["true-false"];
+var timerOn = ${timer ? "true" : "false"};
+var sound = ${sound ? "true" : "false"};
+var current = 0;
+var score = 0;
+var locked = false;
+var timeLeft = 20;
+var timerId = null;
+var card = document.getElementById("card");
+var scoreEl = document.getElementById("score");
+var timerEl = document.getElementById("timer");
+function clear(root) { while (root.firstChild) root.removeChild(root.firstChild); }
+function el(tag, text, className) {
+  var node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+function startTimer() {
+  stopTimer();
+  if (!timerOn) { timerEl.textContent = ""; return; }
+  timeLeft = 20;
+  timerEl.textContent = "⏱ " + timeLeft;
+  timerId = setInterval(function () {
+    timeLeft = timeLeft - 1;
+    timerEl.textContent = "⏱ " + timeLeft;
+    if (timeLeft <= 0) { stopTimer(); timeUp(); }
+  }, 1000);
+}
+function next() {
+  current = (current + 1) % questions.length;
+  render();
+}
+function timeUp() {
+  if (locked) return;
+  locked = true;
+  var q = questions[current];
+  var buttons = card.querySelectorAll(".options button");
+  if (buttons[q.correct]) buttons[q.correct].classList.add("correct");
+  var feedback = card.querySelector(".feedback");
+  if (feedback) feedback.textContent = "Time's up! " + q.why;
+  showNext();
+}
+function showNext() {
+  var row = card.querySelector(".options");
+  if (!row || card.querySelector(".next")) return;
+  var btn = el("button", "Next question", "next");
+  btn.type = "button";
+  btn.addEventListener("click", next);
+  card.appendChild(btn);
+}
+function answer(index, btn) {
+  if (locked) return;
+  var q = questions[current];
+  if (index === q.correct) {
+    locked = true;
+    stopTimer();
+    btn.classList.add("correct");
+    score = score + 1;
+    scoreEl.textContent = String(score);
+    var feedback = card.querySelector(".feedback");
+    if (feedback) feedback.textContent = "Yes! " + q.why;
+    if (sound && K.soundOn && K.tone) K.tone(660, 140, "sine");
+    setTimeout(next, 900);
+  } else {
+    btn.classList.add("wrong");
+    var note = card.querySelector(".feedback");
+    if (note) note.textContent = q.why;
+    if (sound && K.soundOn && K.tone) K.tone(180, 160, "sawtooth");
+  }
+}
+function render() {
+  stopTimer();
+  locked = false;
+  clear(card);
+  var q = questions[current];
+  card.appendChild(el("p", q.ask, "ask"));
+  var options = el("div", "", "options");
+  for (var i = 0; i < q.options.length; i = i + 1) {
+    (function (index) {
+      var btn = el("button", q.options[index], "");
+      btn.type = "button";
+      btn.addEventListener("click", function () { answer(index, btn); });
+      options.appendChild(btn);
+    })(i);
+  }
+  card.appendChild(options);
+  card.appendChild(el("p", "", "feedback"));
+  startTimer();
+}
+render();
+console.log("Quiz ready with " + questions.length + " questions.");`;
+
+  return { html, css, js };
+}
+
+const quizShow = quizShowFiles(QUIZ_SHOW_DEFAULTS);
+
 // The gallery list. `apps/web/scripts/check-templates.ts` gates its invariants
 // in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
 // and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
@@ -1979,6 +2131,46 @@ export const TEMPLATES: StarterTemplate[] = [
       generate: bugHuntFixerFiles,
     },
   },
+  {
+    id: "quiz-show",
+    title: "Quiz Show",
+    description: "Ask a question. Pick the right answer and learn why.",
+    tier: "both",
+    emoji: "❓",
+    files: quizShow,
+    knobs: {
+      specs: [
+        {
+          kind: "choice",
+          id: "set",
+          label: "Questions",
+          hint: "Pick a question set.",
+          options: [
+            { value: "true-false", label: "True or false" },
+            { value: "animals", label: "Animals" },
+            { value: "maths", label: "Maths" },
+            { value: "about-me", label: "About me" },
+          ],
+          default: "true-false",
+        },
+        {
+          kind: "toggle",
+          id: "timer",
+          label: "Timer",
+          hint: "Give each question 20 seconds.",
+          default: false,
+        },
+        {
+          kind: "toggle",
+          id: "sound",
+          label: "Sound",
+          hint: "Play a sound for right and wrong.",
+          default: true,
+        },
+      ],
+      generate: quizShowFiles,
+    },
+  },
 ];
 
 /**
@@ -2014,6 +2206,7 @@ export const PROJECT_KINDS: Record<string, string> = {
   "sticker-scene": "Sticker scene",
   "weather-window": "Weather window",
   "bug-hunt-fixer": "Bug hunt",
+  "quiz-show": "Quiz show",
 };
 
 /** Human label for a project's template id — never show `lesson:*` to a child. */
