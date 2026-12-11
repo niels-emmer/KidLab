@@ -530,8 +530,7 @@ get a token back.
 `KIDLAB.tone()` is silent while `KIDLAB.soundOn` is false, and it must stay silent
 so the toy still works without sound.
 
-**Fix.** Turn sound on with the speaker icon in the header (or Parent → Settings)
-and reload the preview. Confirm `localStorage["kidlab.sound"] === "true"`. If it is
+**Fix.** Turn sound on with the speaker icon in the header and reload the preview. Confirm `localStorage["kidlab.sound"] === "true"`. If it is
 on and still silent, the template probably created its `AudioContext` before a
 gesture: call `KIDLAB.unlockAudio()` on the first `pointerdown`.
 

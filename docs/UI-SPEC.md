@@ -343,7 +343,7 @@ the OS setting is unchanged.
 
 ### 4.6 Sound (optional, default muted) — implemented
 
-- Default **off**. A speaker icon in the header (and the Parent → Settings toggle)
+- Default **off**. The speaker icon in the header is the only sound switch; it
   persists the choice in `localStorage` (`kidlab.sound`), default `"off"`.
 - When on: success chime ≤400 ms, soft click ≤60 ms, no background music, no voice.
 - Never autoplay (guardrails). Sound never carries information that text does not.
