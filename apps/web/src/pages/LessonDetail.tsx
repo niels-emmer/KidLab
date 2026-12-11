@@ -116,6 +116,7 @@ interface LessonMake {
  * declared secondary instead, or a quiet note when it has none.
  */
 function resolveLessonMake(lesson: Lesson): LessonMake {
+  const isCode = (lesson.kind ?? "code") !== "unplugged";
   const flow = LESSON_FLOW[lesson.slug];
   const declared =
     lesson.makeTemplateId !== undefined ? lesson.makeTemplateId : flow?.makeTemplateId ?? null;
@@ -127,10 +128,18 @@ function resolveLessonMake(lesson: Lesson): LessonMake {
     .map((id) => getTemplate(id))
     .filter((template): template is StarterTemplate => Boolean(template));
 
+  // A code lesson always has a Make — its own starter files — even when no
+  // template was declared: `POST /api/lessons` defaults `kind:'code'` and
+  // `makeTemplateId:null`, and the starter is the project that lesson is built
+  // around. Only an unplugged lesson can be genuinely Make-less.
+  const starterFallback: MakeTarget = isCode
+    ? { state: "starter" }
+    : { state: "none" };
+
   if (declared === MAKE_FROM_STARTER) {
     return { primary: { state: "starter" }, alternatives: liveAlternatives };
   }
-  if (!declared) return { primary: { state: "none" }, alternatives: liveAlternatives };
+  if (!declared) return { primary: starterFallback, alternatives: liveAlternatives };
 
   const template = getTemplate(declared);
   if (template) {
@@ -148,7 +157,9 @@ function resolveLessonMake(lesson: Lesson): LessonMake {
     }
     return { primary: { state: "pending", templateId: declared }, alternatives: [] };
   }
-  return { primary: { state: "none" }, alternatives: liveAlternatives };
+  // An id that is neither live nor a declared sandbox cannot be opened, so fall
+  // back to the starter rather than stranding a code lesson without a Make.
+  return { primary: starterFallback, alternatives: liveAlternatives };
 }
 
 function StepCard({
@@ -444,7 +455,7 @@ export function LessonDetailPage() {
             <>
               <p className="text-lg font-extrabold">Nothing to make yet</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                This lesson is about thinking, not typing.
+                This one is about thinking and talking, not typing.
               </p>
             </>
           ) : null}
