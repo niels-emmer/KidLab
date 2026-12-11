@@ -377,7 +377,7 @@ environment-only.
 | `NODE_ENV` | `development` | `production` disables CORS (env only) |
 | `WEB_ORIGIN` | `http://localhost:5173` | Allowed CORS origin in development (env only) |
 | `WEB_DIST` | *(empty)* | Override the built SPA directory; empty auto-probes `apps/web/dist` (env only) |
-| `APP_VERSION` | `1.5.0` | Version reported by `/api/health` and `/api/config` (env only) |
+| `APP_VERSION` | `1.5.1` | Version reported by `/api/health` and `/api/config` (env only) |
 | `APP_URL` | *(empty)* | Public base URL used in invite and reset links, e.g. `https://kidlab.example.org` |
 | `SESSION_TTL_DAYS` | `30` | Rolling session-cookie lifetime |
 | `COOKIE_SECURE` | `false` | Force the `Secure` cookie flag (auto-on when `APP_URL` is https) |
