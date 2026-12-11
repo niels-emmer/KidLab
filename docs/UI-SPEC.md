@@ -341,12 +341,15 @@ and removes transforms (keep opacity). Add a visible **Reduce motion** switch in
 Parent → Settings that sets `data-motion="reduced"` on `<html>` so it works even when
 the OS setting is unchanged.
 
-### 4.6 Sound (optional, default muted)
+### 4.6 Sound (optional, default muted) — implemented
 
-- Default **off**. One toggle in Parent → Settings and a speaker icon in the studio
-  header, persisted in `localStorage` (`kidlab.sound`), default `"off"`.
+- Default **off**. A speaker icon in the header (and the Parent → Settings toggle)
+  persists the choice in `localStorage` (`kidlab.sound`), default `"off"`.
 - When on: success chime ≤400 ms, soft click ≤60 ms, no background music, no voice.
 - Never autoplay (guardrails). Sound never carries information that text does not.
+- Implemented by `apps/web/src/lib/storage.ts` (`getSoundEnabled`/`setSoundEnabled`)
+  and `AppShell`'s `SoundToggle`. Templates see `KIDLAB.soundOn` and the
+  `KIDLAB.tone()/beep()/chord()` helpers injected by `SandboxPreview`.
 
 ---
 
