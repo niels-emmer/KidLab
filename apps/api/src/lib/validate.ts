@@ -193,7 +193,10 @@ export const mentorSchema = z.object({
   profileId: z.string().min(1),
   mode: z.enum(['explain', 'debug', 'hint', 'challenge']),
   message: z.string().max(4000).optional(),
-  code: filesSchema,
+  // The mentor route stores `code` verbatim in `mentor_logs` and returns it from
+  // GET /mentor/logs, so the sandbox model must never ride along: it is not source
+  // the mentor needs, and it would bloat the log row and the parent AI-log page.
+  code: filesSchema.omit({ state: true }),
   consoleOutput: consoleLinesSchema,
   lessonSlug: z.string().max(120).optional(),
 });
