@@ -393,6 +393,9 @@ form.addEventListener("submit", function (event) {
 });`,
 };
 
+// The gallery list. `apps/web/scripts/check-templates.ts` gates its invariants
+// in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
+// and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
 export const TEMPLATES: StarterTemplate[] = [
   {
     id: "blank-web-app",
@@ -440,7 +443,9 @@ export function getTemplate(id: string): StarterTemplate | undefined {
   return TEMPLATES.find((template) => template.id === id);
 }
 
-const PROJECT_KINDS: Record<string, string> = {
+// Exported so apps/web/scripts/check-templates.ts can assert every gallery id
+// has a kid-facing label (a missing entry renders "Starter project").
+export const PROJECT_KINDS: Record<string, string> = {
   "blank-web-app": "Web app starter",
   "canvas-arcade": "Arcade game",
   "interactive-story": "Story",

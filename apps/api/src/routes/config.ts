@@ -13,6 +13,7 @@ import { onboardingState } from '../lib/onboarding';
 
 // Must stay in sync with the web template gallery (apps/web/src/lib/templates.ts):
 // these ids are what Studio sends as `project.template`.
+// apps/web/scripts/check-templates.ts enforces that the two lists match exactly.
 const TEMPLATES = [
   {
     id: 'blank-web-app',

@@ -1,0 +1,189 @@
+// Gate for the Studio template gallery. Runs dependency-free with Node's
+// built-in type stripping (`node --experimental-strip-types`), so it needs no
+// test framework and no new devDependency. It is wired into CI after the web
+// typecheck (see .github/workflows/ci.yml) and runnable as
+// `npm --prefix apps/web run check:templates`.
+//
+// What it asserts for every gallery template:
+//   1. id is unique, kebab-case, non-empty.
+//   2. html is a fragment (no doctype/html/head/body/script) — buildSrcdoc wraps it.
+//   3. js is syntactically valid (`new Function(js)` compiles).
+//   4. css has no @import and no url(http… (no external assets).
+//   5. no banned runtime API token in html/css/js.
+//   6. tier is explorer|builder|both; title, description, emoji are non-empty.
+//   7. every id has a PROJECT_KINDS label.
+//   8. the API mirror in apps/api/src/routes/config.ts lists exactly these ids.
+//   9. description is <= 90 characters (the gallery card is small).
+//
+// Exit code 1 if any template fails any check; prints a per-template table.
+
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import { PROJECT_KINDS, TEMPLATES } from "../src/lib/templates.ts";
+
+const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const FRAGMENT_BANNED = /<!doctype|<html[\s>]|<head[\s>]|<body[\s>]|<script[\s>]/i;
+const DESCRIPTION_MAX = 90;
+const VALID_TIERS = new Set(["explorer", "builder", "both"]);
+
+const BANNED_TOKENS = [
+  "alert(",
+  "confirm(",
+  "prompt(",
+  "localStorage",
+  "sessionStorage",
+  "indexedDB",
+  "fetch(",
+  "XMLHttpRequest",
+  "WebSocket",
+  "import(",
+];
+
+interface Failure {
+  rule: string;
+  detail: string;
+}
+
+function findBanned(text: string, field: string): Failure[] {
+  const failures: Failure[] = [];
+  for (const token of BANNED_TOKENS) {
+    if (text.includes(token)) {
+      failures.push({ rule: "banned-api", detail: `'${token}' in ${field}` });
+    }
+  }
+  return failures;
+}
+
+function checkTemplate(template: {
+  id: string;
+  title: string;
+  description: string;
+  tier: string;
+  emoji: string;
+  files: { html: string; css: string; js: string };
+}): Failure[] {
+  const failures: Failure[] = [];
+  const { id, title, description, tier, emoji, files } = template;
+
+  if (!id || !KEBAB.test(id)) {
+    failures.push({ rule: "id", detail: `'${id}' is not kebab-case` });
+  }
+  if (!title.trim()) failures.push({ rule: "title", detail: "empty" });
+  if (!description.trim()) failures.push({ rule: "description", detail: "empty" });
+  if (!emoji.trim()) failures.push({ rule: "emoji", detail: "empty" });
+  if (description.length > DESCRIPTION_MAX) {
+    failures.push({
+      rule: "description-length",
+      detail: `${description.length} > ${DESCRIPTION_MAX} chars`,
+    });
+  }
+  if (!VALID_TIERS.has(tier)) {
+    failures.push({ rule: "tier", detail: `'${tier}' not explorer|builder|both` });
+  }
+  if (!PROJECT_KINDS[id]) {
+    failures.push({ rule: "label", detail: "missing PROJECT_KINDS entry" });
+  }
+  if (FRAGMENT_BANNED.test(files.html)) {
+    failures.push({ rule: "fragment", detail: "html contains a document-level tag" });
+  }
+  if (/@import/.test(files.css)) {
+    failures.push({ rule: "css-import", detail: "css contains @import" });
+  }
+  if (/url\(\s*['"]?https?:/i.test(files.css)) {
+    failures.push({ rule: "css-external", detail: "css contains url(http…)" });
+  }
+  try {
+    // Compile without executing: proves the JS parses the way the sandbox runs it.
+    new Function(files.js);
+  } catch (error) {
+    failures.push({ rule: "js-syntax", detail: String(error) });
+  }
+  failures.push(...findBanned(files.html, "html"));
+  failures.push(...findBanned(files.css, "css"));
+  failures.push(...findBanned(files.js, "js"));
+
+  return failures;
+}
+
+function readApiMirrorIds(): string[] {
+  const configPath = fileURLToPath(
+    new URL("../../../apps/api/src/routes/config.ts", import.meta.url),
+  );
+  const source = fs.readFileSync(configPath, "utf8");
+  const start = source.indexOf("const TEMPLATES = [");
+  const end = start === -1 ? -1 : source.indexOf("];", start);
+  if (start === -1 || end === -1) {
+    throw new Error("could not locate the TEMPLATES array in apps/api/src/routes/config.ts");
+  }
+  const block = source.slice(start, end);
+  const ids: string[] = [];
+  const idPattern = /id:\s*'([^']+)'/g;
+  let match: RegExpExecArray | null;
+  while ((match = idPattern.exec(block)) !== null) {
+    ids.push(match[1]);
+  }
+  return ids;
+}
+
+function main(): void {
+  let failures = 0;
+  const seen = new Set<string>();
+
+  console.log("Studio template check");
+  console.log("--------------------");
+
+  for (const template of TEMPLATES) {
+    const problems: Failure[] = [];
+    if (seen.has(template.id)) {
+      problems.push({ rule: "duplicate-id", detail: template.id });
+    }
+    seen.add(template.id);
+    problems.push(...checkTemplate(template));
+
+    if (problems.length === 0) {
+      console.log(`OK   ${template.id}`);
+    } else {
+      failures += problems.length;
+      console.log(`FAIL ${template.id}`);
+      for (const problem of problems) {
+        console.log(`     - [${problem.rule}] ${problem.detail}`);
+      }
+    }
+  }
+
+  // 8. The API mirror must list exactly the web ids (order-insensitive).
+  let mirrorIds: string[] = [];
+  try {
+    mirrorIds = readApiMirrorIds();
+  } catch (error) {
+    failures += 1;
+    console.log(`FAIL api-mirror`);
+    console.log(`     - [api-mirror] ${String(error)}`);
+  }
+  if (mirrorIds.length > 0) {
+    const webIds = new Set(TEMPLATES.map((template) => template.id));
+    const missingInApi = [...webIds].filter((id) => !mirrorIds.includes(id));
+    const extraInApi = mirrorIds.filter((id) => !webIds.has(id));
+    if (missingInApi.length === 0 && extraInApi.length === 0) {
+      console.log("OK   api-mirror");
+    } else {
+      failures += 1;
+      console.log("FAIL api-mirror");
+      if (missingInApi.length > 0) {
+        console.log(`     - [api-mirror] missing in config.ts: ${missingInApi.join(", ")}`);
+      }
+      if (extraInApi.length > 0) {
+        console.log(`     - [api-mirror] extra in config.ts: ${extraInApi.join(", ")}`);
+      }
+    }
+  }
+
+  console.log("--------------------");
+  if (failures > 0) {
+    console.log(`${failures} problem(s) across ${TEMPLATES.length} template(s).`);
+    process.exit(1);
+  }
+  console.log(`All ${TEMPLATES.length} templates pass.`);
+}
+
+main();
