@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-11
+
+### Changed
+
+- Removed the decorative robot from the Home hero banner.
+
 ## [1.5.0] - 2026-12-11
 
 Studio grows from 5 templates to 16, with a per-template Explorer panel, a family
