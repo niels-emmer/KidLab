@@ -30,9 +30,15 @@ export interface Project {
   title: string;
   template: string;
   files: ProjectFiles;
+  /** Where the project came from: a lesson, a challenge, or the gallery. */
+  sourceKind: ProjectSourceKind;
+  /** Lesson/challenge slug, or the gallery template id (null when unknown). */
+  sourceSlug: string | null;
   createdAt: string;
   updatedAt: string;
 }
+
+export type ProjectSourceKind = "lesson" | "challenge" | "template";
 
 export interface Version {
   id: string;
@@ -78,6 +84,10 @@ export interface Lesson {
   kind?: LessonKind;
   /** Challenge slugs that continue this lesson; the first is the primary mission. */
   challengeSlugs?: string[];
+  /** The one primary Make: a gallery template id, or 'starter' for its own files. */
+  makeTemplateId?: string | null;
+  /** Extra "another way" Make projects, in display order. */
+  alternativeTemplateIds?: string[];
 }
 
 export interface ChallengeSummary {
@@ -88,6 +98,8 @@ export interface ChallengeSummary {
   tier: LessonTier;
   order: number;
   kind?: ChallengeKind;
+  /** Per-challenge Make override; null means "use the kind default". */
+  makeTemplateId?: string | null;
   completed?: boolean;
 }
 
@@ -966,6 +978,8 @@ export const api = {
     title: string;
     template: string;
     files: ProjectFiles;
+    sourceKind?: ProjectSourceKind;
+    sourceSlug?: string | null;
   }) => request<Project>("/projects", jsonBody(body)),
   updateProject: (id: string, body: { title?: string; files?: ProjectFiles }) =>
     request<Project>(`/projects/${id}`, { method: "PUT", body: JSON.stringify(body) }),

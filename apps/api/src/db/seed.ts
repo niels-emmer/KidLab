@@ -9,11 +9,14 @@ import {
   DEFAULT_DAILY_AI_LIMIT,
   LESSON_SEEDS,
 } from '../data/curriculum';
+import { LESSON_MAKE, MAKE_FROM_STARTER } from '../data/flow';
 import { validateLessonChallengeLinks } from '../lib/contentLinks';
 
 const SEED_SENTINEL = 'seeded_v1';
 /** v2 = Stage 1 logic curriculum (ord 1-8) + rule-world / choice challenges. */
 const SEED_V2_SENTINEL = 'seeded_v2';
+/** One-shot project provenance backfill (content_revision 7). */
+const PROVENANCE_SENTINEL = 'provenance_backfill_v1';
 
 /**
  * Content revisions.
@@ -26,7 +29,7 @@ const SEED_V2_SENTINEL = 'seeded_v2';
  * Bump CONTENT_REVISION whenever a lesson or challenge body changes, and add the
  * slug to one of the lists below. Nothing else is needed.
  */
-const CONTENT_REVISION = 6;
+const CONTENT_REVISION = 7;
 const CONTENT_REVISION_KEY = 'content_revision';
 
 /** Lessons whose authored fields are overwritten on upgrade. */
@@ -122,6 +125,7 @@ function seedDemoAccounts(db: DB, now: number): void {
 
 function insertLessons(db: DB, now: number): void {
   for (const l of LESSON_SEEDS) {
+    const make = LESSON_MAKE[l.slug];
     db.insert(schema.lessons)
       .values({
         id: l.id,
@@ -137,6 +141,8 @@ function insertLessons(db: DB, now: number): void {
         starter: l.starter,
         kind: l.kind ?? 'code',
         challengeSlugs: l.challengeSlugs ?? [],
+        makeTemplateId: make?.makeTemplateId ?? null,
+        alternativeTemplateIds: make?.alternativeTemplateIds ?? [],
         createdAt: now,
       })
       .onConflictDoNothing()
@@ -225,6 +231,18 @@ function applyContentRevisions(db: DB, now: number): void {
       .run();
   }
 
+  // The Make half of each lesson is additive in the same way (content_revision 7).
+  for (const seed of LESSON_SEEDS) {
+    const make = LESSON_MAKE[seed.slug];
+    db.update(schema.lessons)
+      .set({
+        makeTemplateId: make?.makeTemplateId ?? null,
+        alternativeTemplateIds: make?.alternativeTemplateIds ?? [],
+      })
+      .where(eq(schema.lessons.slug, seed.slug))
+      .run();
+  }
+
   for (const slug of REFRESHED_CHALLENGE_SLUGS) {
     const seed = CHALLENGE_SEEDS.find((c) => c.slug === slug);
     if (!seed) continue;
@@ -250,7 +268,66 @@ function applyContentRevisions(db: DB, now: number): void {
 }
 
 /**
- * Idempotent boot seed, in three generations:
+ * The Make half of the flow contract is hand-authored too: every lesson must have
+ * exactly one primary Make, and the `starter` sentinel is only valid for a code
+ * lesson (decision: starter for code, template for unplugged). A typo must stop
+ * the boot rather than ship a lesson with no way to make something.
+ */
+function validateLessonMake(): string[] {
+  const problems: string[] = [];
+  for (const lesson of LESSON_SEEDS) {
+    const make = LESSON_MAKE[lesson.slug];
+    if (!make || !make.makeTemplateId) {
+      problems.push(`lesson '${lesson.slug}' has no primary Make`);
+      continue;
+    }
+    if (make.makeTemplateId === MAKE_FROM_STARTER && (lesson.kind ?? 'code') !== 'code') {
+      problems.push(`lesson '${lesson.slug}' is ${lesson.kind} but its Make is its starter`);
+    }
+    if ((make.alternativeTemplateIds ?? []).includes(make.makeTemplateId)) {
+      problems.push(`lesson '${lesson.slug}' repeats its primary Make as an alternative`);
+    }
+  }
+  return problems;
+}
+
+const KEBAB_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * One-shot, idempotent project provenance backfill (content_revision 7).
+ *
+ * Every project created before provenance existed came from the gallery, so the
+ * `source_kind` column default ('template') is already right. `source_slug` records
+ * the template id; a `lesson:<slug>` project is a lesson starter and keeps its
+ * lesson back-link instead. A row that already carries a slug is never touched, so
+ * re-running is a no-op and a newer project can never be rewritten.
+ */
+function backfillProjectProvenance(db: DB): void {
+  if (hasSentinel(db, PROVENANCE_SENTINEL)) return;
+  const rows = db.select().from(schema.projects).all();
+  for (const project of rows) {
+    if (project.sourceSlug) continue;
+    const lessonSlug = project.template.startsWith('lesson:') ? project.template.slice(7) : '';
+    if (lessonSlug && KEBAB_ID.test(lessonSlug)) {
+      db.update(schema.projects)
+        .set({ sourceKind: 'lesson', sourceSlug: lessonSlug })
+        .where(eq(schema.projects.id, project.id))
+        .run();
+      continue;
+    }
+    if (KEBAB_ID.test(project.template)) {
+      db.update(schema.projects)
+        .set({ sourceKind: 'template', sourceSlug: project.template })
+        .where(eq(schema.projects.id, project.id))
+        .run();
+    }
+    // Anything else keeps kind 'template' and a null slug: provenance unknown.
+  }
+  markSeeded(db, PROVENANCE_SENTINEL, Date.now());
+}
+
+/**
+ * Boot seed, in generations:
  *   v1 — profiles, the original six modules, PIN, defaults.
  *   v2 — the Stage 1 logic curriculum and its puzzles.
  *   v3 — rewritten Stage 2 lesson bodies.
@@ -260,6 +337,8 @@ function applyContentRevisions(db: DB, now: number): void {
  *   puzzles) between Stage 0 and the markup modules, with the matching ord shift.
  *   content_revision 6 — lesson → challenge links (`lessons.challenge_slugs`),
  *   so an unplugged lesson's "Go to Play" opens its own mission.
+ *   content_revision 7 — the Make half (`lessons.make_template_id` +
+ *   `alternative_template_ids`), plus the one-shot project provenance backfill.
  *
  * Safe to run on every boot. Fresh installs get every generation in one pass;
  * existing installs get only the generations they are missing.
@@ -275,6 +354,12 @@ export function seedIfNeeded(db: DB = getDb()): void {
   );
   if (linkProblems.length > 0) {
     throw new Error(`Lesson/challenge links are invalid:\n  ${linkProblems.join('\n  ')}`);
+  }
+
+  // Same for the Make half: no lesson may ship without a way to make something.
+  const makeProblems = validateLessonMake();
+  if (makeProblems.length > 0) {
+    throw new Error(`Lesson Make routes are invalid:\n  ${makeProblems.join('\n  ')}`);
   }
 
   if (!hasSentinel(db, SEED_SENTINEL)) {
@@ -337,6 +422,8 @@ export function seedIfNeeded(db: DB = getDb()): void {
     applyContentRevisions(db, now);
     setContentRevision(db, CONTENT_REVISION);
   }
+
+  backfillProjectProvenance(db);
 
   // Demo top-up for an already-seeded database (e.g. a dev DB that predates
   // accounts). Only when demo mode is explicitly on and no parent exists yet.

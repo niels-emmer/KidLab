@@ -72,6 +72,8 @@ function summary(c: typeof schema.challenges.$inferSelect) {
     tier: c.tier,
     order: c.ord,
     kind: (c.kind as ChallengeKind) ?? 'code',
+    /** Per-challenge Make override; null means "use the kind default". */
+    makeTemplateId: c.makeTemplateId ?? null,
   };
 }
 
@@ -91,6 +93,7 @@ function full(c: typeof schema.challenges.$inferSelect) {
     hints: (c.hints as string[]) ?? [],
     checks: checks.map((ch) => ({ id: ch.id, label: ch.label })),
     puzzle: publicPuzzle((c.puzzle as Puzzle | null) ?? null),
+    makeTemplateId: c.makeTemplateId ?? null,
   };
 }
 

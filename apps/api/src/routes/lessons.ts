@@ -20,6 +20,9 @@ function toLesson(l: typeof schema.lessons.$inferSelect) {
     starter: l.starter,
     kind: l.kind ?? 'code',
     challengeSlugs: (l.challengeSlugs as string[] | null) ?? [],
+    /** The lesson's one primary Make: a gallery template id, or the 'starter' sentinel. */
+    makeTemplateId: l.makeTemplateId ?? null,
+    alternativeTemplateIds: (l.alternativeTemplateIds as string[] | null) ?? [],
   };
 }
 
@@ -91,6 +94,8 @@ export async function lessonRoutes(app: FastifyInstance): Promise<void> {
       starter: data.starter ?? { title: 'Starter', files: { html: '', css: '', js: '' } },
       kind: data.kind ?? 'code',
       challengeSlugs: data.challengeSlugs ?? [],
+      makeTemplateId: data.makeTemplateId ?? null,
+      alternativeTemplateIds: data.alternativeTemplateIds ?? [],
       createdAt: Date.now(),
     };
     db.insert(schema.lessons).values(row).run();
@@ -126,6 +131,10 @@ export async function lessonRoutes(app: FastifyInstance): Promise<void> {
         ...(d.videoPath !== undefined ? { videoPath: d.videoPath } : {}),
         ...(d.starter !== undefined ? { starter: d.starter } : {}),
         ...(d.challengeSlugs !== undefined ? { challengeSlugs: d.challengeSlugs } : {}),
+        ...(d.makeTemplateId !== undefined ? { makeTemplateId: d.makeTemplateId } : {}),
+        ...(d.alternativeTemplateIds !== undefined
+          ? { alternativeTemplateIds: d.alternativeTemplateIds }
+          : {}),
       })
       .where(eq(schema.lessons.id, id))
       .run();

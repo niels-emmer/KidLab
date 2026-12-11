@@ -99,6 +99,8 @@ CREATE TABLE IF NOT EXISTS lessons (
   starter TEXT NOT NULL,
   kind TEXT NOT NULL DEFAULT 'code',
   challenge_slugs TEXT NOT NULL DEFAULT '[]',
+  make_template_id TEXT,
+  alternative_template_ids TEXT NOT NULL DEFAULT '[]',
   created_at INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS lessons_slug_idx ON lessons(slug);
@@ -117,6 +119,7 @@ CREATE TABLE IF NOT EXISTS challenges (
   checks TEXT NOT NULL,
   kind TEXT NOT NULL DEFAULT 'code',
   puzzle TEXT,
+  make_template_id TEXT,
   created_at INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS challenges_slug_idx ON challenges(slug);
@@ -128,6 +131,9 @@ CREATE TABLE IF NOT EXISTS projects (
   title TEXT NOT NULL,
   template TEXT NOT NULL,
   files TEXT NOT NULL,
+  source_kind TEXT NOT NULL DEFAULT 'template'
+    CHECK (source_kind IN ('lesson','challenge','template')),
+  source_slug TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -248,5 +254,31 @@ export const COLUMN_MIGRATIONS: Array<{ table: string; column: string; ddl: stri
     table: 'profiles',
     column: 'is_preview',
     ddl: 'ALTER TABLE profiles ADD COLUMN is_preview INTEGER NOT NULL DEFAULT 0',
+  },
+  {
+    table: 'lessons',
+    column: 'make_template_id',
+    ddl: 'ALTER TABLE lessons ADD COLUMN make_template_id TEXT',
+  },
+  {
+    table: 'lessons',
+    column: 'alternative_template_ids',
+    ddl: "ALTER TABLE lessons ADD COLUMN alternative_template_ids TEXT NOT NULL DEFAULT '[]'",
+  },
+  {
+    table: 'challenges',
+    column: 'make_template_id',
+    ddl: 'ALTER TABLE challenges ADD COLUMN make_template_id TEXT',
+  },
+  {
+    table: 'projects',
+    column: 'source_kind',
+    // Existing rows are gallery projects; the backfill fills source_slug.
+    ddl: "ALTER TABLE projects ADD COLUMN source_kind TEXT NOT NULL DEFAULT 'template' CHECK (source_kind IN ('lesson','challenge','template'))",
+  },
+  {
+    table: 'projects',
+    column: 'source_slug',
+    ddl: 'ALTER TABLE projects ADD COLUMN source_slug TEXT',
   },
 ];

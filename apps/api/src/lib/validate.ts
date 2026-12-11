@@ -38,6 +38,10 @@ export const createProjectSchema = z.object({
   title: z.string().min(1).max(120),
   template: z.string().min(1).max(60),
   files: filesSchema,
+  /** Where the project came from; defaults to the gallery. */
+  sourceKind: z.enum(['lesson', 'challenge', 'template']).optional(),
+  /** Lesson/challenge slug, or the gallery template id. Checked in the route. */
+  sourceSlug: z.string().min(1).max(120).nullable().optional(),
 });
 
 export const updateProjectSchema = z.object({
@@ -66,6 +70,13 @@ export const lessonBodySchema = z.object({
     .optional(),
   /** Challenge slugs that continue this lesson; existence is checked in the route. */
   challengeSlugs: z.array(z.string().min(1).max(120)).max(20).optional(),
+  /**
+   * The lesson's one primary Make: a gallery template id or the 'starter' sentinel.
+   * Template ids are resolved client-side, so only the shape is checked here.
+   */
+  makeTemplateId: z.string().min(1).max(60).nullable().optional(),
+  /** Extra "another way" Make projects, in display order. */
+  alternativeTemplateIds: z.array(z.string().min(1).max(60)).max(4).optional(),
 });
 
 export const lessonUpdateSchema = lessonBodySchema.partial();

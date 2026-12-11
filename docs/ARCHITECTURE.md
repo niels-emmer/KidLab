@@ -119,9 +119,9 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | `password_resets` | `id` PK · `account_id` (idx) · `token_hash` (unique) · `created_at` · `expires_at` · `used_at` |
 | `login_attempts` | `id` PK · `username` · `ip` · `success` INT · `at` (idx on username+ip+at) |
 | `progress` | `id` PK · `profile_id` · `kind` CHECK(challenge,lesson) · `slug` · `created_at` — unique `(profile_id, kind, slug)` |
-| `lessons` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` CHECK(explorer,builder,both) · `ord` (idx) · `content_md` · `diagram` JSON null · `video_url` null · `video_path` null · `starter` JSON · `kind` CHECK(code,unplugged) default `code` · `challenge_slugs` JSON default `[]` (lesson → mission) · `created_at` |
-| `challenges` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` · `ord` (idx) · `instructions_md` · `starter_files` JSON · `hints` JSON · `checks` JSON · `kind` (`code,ruleworld,choice,turtle,builder,sequence,htmllab`) default `code` · `puzzle` JSON null · `created_at` |
-| `projects` | `id` PK · `profile_id` (idx) · `title` · `template` · `files` JSON · `created_at` · `updated_at` |
+| `lessons` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` CHECK(explorer,builder,both) · `ord` (idx) · `content_md` · `diagram` JSON null · `video_url` null · `video_path` null · `starter` JSON · `kind` CHECK(code,unplugged) default `code` · `challenge_slugs` JSON default `[]` (lesson → mission) · `make_template_id` null (gallery id or `starter`) · `alternative_template_ids` JSON default `[]` · `created_at` |
+| `challenges` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` · `ord` (idx) · `instructions_md` · `starter_files` JSON · `hints` JSON · `checks` JSON · `kind` (`code,ruleworld,choice,turtle,builder,sequence,htmllab`) default `code` · `puzzle` JSON null · `make_template_id` null (overrides the kind default) · `created_at` |
+| `projects` | `id` PK · `profile_id` (idx) · `title` · `template` · `files` JSON · `source_kind` CHECK(lesson,challenge,template) default `template` · `source_slug` null (lesson/challenge slug or gallery id) · `created_at` · `updated_at` |
 | `project_versions` | `id` PK · `project_id` (idx) · `label` · `files` JSON · `created_at` |
 | `mentor_logs` | `id` PK · `profile_id` (idx) · `mode` · `provider` · `code` JSON · `question` null · `reply` · `created_at` |
 | `ai_usage` | `id` PK · `profile_id` · `day` TEXT `YYYY-MM-DD` · `count` INT — unique `(profile_id, day)` |
@@ -161,7 +161,7 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | POST | `/api/parent/accounts/:id/password` | Set a kid's password | **Parent** |
 | GET | `/api/profiles/:id/projects` | Project summaries, newest first | own profile |
 | GET | `/api/projects/:id` | Full project incl. files | own profile |
-| POST | `/api/projects` | Create project (validates ownership) | own profile |
+| POST | `/api/projects` | Create project (validates ownership and provenance: a `lesson`/`challenge` slug must exist) | own profile |
 | PUT | `/api/projects/:id` | Save; auto-snapshot ≥60 s after the last one | own profile |
 | DELETE | `/api/projects/:id` | Delete project + versions | own profile |
 | GET | `/api/projects/:id/versions` | Version list (metadata only) | own profile |
@@ -170,7 +170,7 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | GET | `/api/progress` | `{challenges,lessons}` for the session profile | session |
 | POST | `/api/progress` | `{kind,slug}` mark | session |
 | POST | `/api/progress/import` | One-time localStorage import | session |
-| GET | `/api/lessons` | `?tier=` filter (includes `both`); each row has `challengeSlugs` | — |
+| GET | `/api/lessons` | `?tier=` filter (includes `both`); each row has `challengeSlugs`, `makeTemplateId`, `alternativeTemplateIds` | — |
 | GET | `/api/lessons/:slug` | Full lesson incl. `starter` and `challengeSlugs` | — |
 | POST/PUT/DELETE | `/api/lessons[/:id]` | Write lessons; optional `challengeSlugs` validated against real challenges | **Parent** |
 | GET | `/api/challenges` | `?tier=` filter; includes `completed` | — |
