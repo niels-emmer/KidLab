@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowLeft,
+  BookOpen,
   Check,
   Clock,
   Code2,
@@ -66,6 +67,12 @@ export function StudioEditorPage() {
   const { toast } = useToast();
 
   const [project, setProject] = React.useState<Project | null>(null);
+  /** Where this project came from, with the lesson/challenge title once resolved. */
+  const [origin, setOrigin] = React.useState<{
+    kind: "lesson" | "challenge";
+    slug: string;
+    title: string;
+  } | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -107,6 +114,22 @@ export function StudioEditorPage() {
       setPreviewFiles(data.files);
       savedRef.current = snapshot(data.title, data.files);
       setSaveState("saved");
+
+      // Provenance: show the slug immediately, then swap in the real title.
+      if (data.sourceKind !== "template" && data.sourceSlug) {
+        const kind = data.sourceKind;
+        const originSlug = data.sourceSlug;
+        setOrigin({ kind, slug: originSlug, title: originSlug });
+        const lookup = kind === "challenge" ? api.listChallenges() : api.listLessons();
+        void lookup
+          .then((rows) => {
+            const match = rows.find((row) => row.slug === originSlug);
+            if (match) setOrigin({ kind, slug: originSlug, title: match.title });
+          })
+          .catch(() => undefined);
+      } else {
+        setOrigin(null);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load this project.");
     } finally {
@@ -394,6 +417,15 @@ export function StudioEditorPage() {
             Saves automatically · {tierLabel(profile.tier)} mode
           </p>
         </div>
+        {origin ? (
+          <Link
+            to={`/${origin.kind === "lesson" ? "learn" : "challenges"}/${origin.slug}`}
+            className="focus-ring mt-1 inline-flex min-h-9 items-center gap-1.5 pl-14 text-sm font-bold text-primary hover:underline"
+          >
+            <BookOpen className="size-4" />
+            From {origin.kind}: {origin.title}
+          </Link>
+        ) : null}
       </header>
 
       <div className="min-h-0 flex-1 p-3">
