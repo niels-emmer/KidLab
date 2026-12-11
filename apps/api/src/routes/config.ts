@@ -105,6 +105,12 @@ const TEMPLATES = [
     description: 'Paint a tiny grid and make a sprite.',
     tier: 'builder',
   },
+  {
+    id: 'platformer-kit',
+    title: 'Platformer Kit',
+    description: 'Run, jump, grab the coins, reach the flag.',
+    tier: 'builder',
+  },
 ];
 
 export async function configRoutes(app: FastifyInstance): Promise<void> {

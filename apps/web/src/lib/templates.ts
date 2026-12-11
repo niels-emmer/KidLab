@@ -2314,6 +2314,185 @@ console.log("Pixel art ready: " + N + "x" + N + ".");`;
 
 const pixelArt = pixelArtFiles(PIXEL_ART_DEFAULTS);
 
+const PLATFORMER_DEFAULTS = { level: "1", character: "🐸", gravity: 5, coins: true };
+
+function platformerKitFiles(values: Record<string, string | number | boolean>): ProjectFiles {
+  const level = String(values.level ?? "1");
+  const character = String(values.character ?? "🐸");
+  const gravity = Math.min(10, Math.max(1, Number(values.gravity ?? 5)));
+
+  const html = `<main class="game">
+  <header class="hud">
+    <span id="level" class="level"></span>
+  </header>
+  <canvas id="stage" tabindex="0"></canvas>
+  <p class="hint">Arrow keys or A/D to move · Space or ↑ to jump</p>
+</main>`;
+
+  const css = `* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; }
+.game { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; }
+.hud { display: flex; gap: 22px; font-weight: 800; font-size: 17px; }
+.level { color: #7dd3fc; }
+canvas { max-width: 100%; height: auto; border-radius: 12px; background: #1e293b; image-rendering: pixelated; outline: none; }
+.hint { margin: 0; font-size: 13px; color: #94a3b8; }`;
+
+  const js = `// The level is a list of strings — change ONE character to change the level.
+// # wall   . empty   S start   F flag   ^ pit (respawn)
+var LEVELS = [
+  [
+    "####################",
+    "#S.................#",
+    "#..................#",
+    "#..................#",
+    "#.........###......#",
+    "#..................#",
+    "#..............F...#",
+    "####################"
+  ],
+  [
+    "####################",
+    "#S.................#",
+    "#..................#",
+    "#..................#",
+    "#..........###.....#",
+    "#..................#",
+    "#....^^.......F....#",
+    "####################"
+  ],
+  [
+    "####################",
+    "#S.................#",
+    "#....###.....###...#",
+    "#..................#",
+    "#..................#",
+    "#.....^^..^^.......#",
+    "#..............F...#",
+    "####################"
+  ]
+];
+var T = 32;
+var START_LEVEL = ${Math.max(1, Math.min(3, Number(level)))};
+var CHARACTER = ${JSON.stringify(character)};
+var GRAVITY = ${(0.4 + gravity * 0.05).toFixed(2)};
+var JUMP = -9;
+var K = window.KIDLAB || {};
+var canvas = document.getElementById("stage");
+var ctx = canvas.getContext("2d");
+var levelEl = document.getElementById("level");
+var keys = { left: false, right: false, jump: false };
+var map = [];
+var rows = 0;
+var cols = 0;
+var flag = { col: 0, row: 0 };
+var player = { x: 0, y: 0, w: 24, h: 24, vx: 0, vy: 0, onGround: false };
+var current = START_LEVEL - 1;
+function isSolid(col, row) {
+  if (col < 0 || row < 0 || col >= cols || row >= rows) return true;
+  return map[row][col] === "#";
+}
+function loadLevel(index) {
+  current = index;
+  map = LEVELS[index % LEVELS.length].slice();
+  rows = map.length;
+  cols = 0;
+  for (var r = 0; r < rows; r = r + 1) cols = Math.max(cols, map[r].length);
+  canvas.width = cols * T;
+  canvas.height = rows * T;
+  for (var y = 0; y < rows; y = y + 1) {
+    for (var x = 0; x < cols; x = x + 1) {
+      var ch = map[y].charAt(x);
+      if (ch === "S") { player.x = x * T + (T - player.w) / 2; player.y = y * T + (T - player.h); }
+      if (ch === "F") { flag.col = x; flag.row = y; }
+    }
+  }
+  player.vx = 0;
+  player.vy = 0;
+  levelEl.textContent = "Level " + (index % LEVELS.length + 1);
+}
+function respawn() {
+  for (var y = 0; y < rows; y = y + 1) {
+    for (var x = 0; x < cols; x = x + 1) {
+      if (map[y].charAt(x) === "S") { player.x = x * T + (T - player.w) / 2; player.y = y * T + (T - player.h); }
+    }
+  }
+  player.vx = 0;
+  player.vy = 0;
+}
+function moveX(dx) {
+  player.x = player.x + dx;
+  var top = Math.floor(player.y / T), bottom = Math.floor((player.y + player.h - 1) / T);
+  if (dx > 0) {
+    var right = Math.floor((player.x + player.w - 1) / T);
+    for (var r = top; r <= bottom; r = r + 1) if (isSolid(right, r)) { player.x = right * T - player.w; break; }
+  } else if (dx < 0) {
+    var left = Math.floor(player.x / T);
+    for (var r2 = top; r2 <= bottom; r2 = r2 + 1) if (isSolid(left, r2)) { player.x = (left + 1) * T; break; }
+  }
+}
+function moveY(dy) {
+  player.y = player.y + dy;
+  var left = Math.floor(player.x / T), right = Math.floor((player.x + player.w - 1) / T);
+  if (dy > 0) {
+    var bottom = Math.floor((player.y + player.h - 1) / T);
+    for (var c = left; c <= right; c = c + 1) if (isSolid(c, bottom)) { player.y = bottom * T - player.h; player.vy = 0; player.onGround = true; break; }
+  } else if (dy < 0) {
+    var top = Math.floor(player.y / T);
+    for (var c2 = left; c2 <= right; c2 = c2 + 1) if (isSolid(c2, top)) { player.y = (top + 1) * T; player.vy = 0; break; }
+  }
+}
+function update() {
+  if (keys.left) player.vx = Math.max(-4, player.vx - 0.6);
+  else if (keys.right) player.vx = Math.min(4, player.vx + 0.6);
+  else player.vx = player.vx * 0.8;
+  if (keys.jump && player.onGround) { player.vy = JUMP; player.onGround = false; }
+  player.vy = Math.min(14, player.vy + GRAVITY);
+  player.onGround = false;
+  moveX(player.vx);
+  moveY(player.vy);
+  var centerCol = Math.floor((player.x + player.w / 2) / T);
+  var feetRow = Math.floor((player.y + player.h - 1) / T);
+  if ((map[feetRow] && map[feetRow].charAt(centerCol) === "^") || player.y > rows * T) { respawn(); return; }
+  if (Math.floor((player.x + player.w / 2) / T) === flag.col && Math.floor((player.y + player.h / 2) / T) === flag.row) {
+    loadLevel(current + 1);
+  }
+}
+function draw() {
+  ctx.fillStyle = "#1e3a5f";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (var y = 0; y < rows; y = y + 1) {
+    for (var x = 0; x < cols; x = x + 1) {
+      var ch = map[y].charAt(x);
+      if (ch === "#") { ctx.fillStyle = "#475569"; ctx.fillRect(x * T, y * T, T, T); }
+      if (ch === "^") { ctx.fillStyle = "#111827"; ctx.fillRect(x * T, y * T + T - 8, T, 8); }
+    }
+  }
+  ctx.font = (T - 4) + "px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("🚩", flag.col * T + T / 2, flag.row * T + T / 2);
+  ctx.font = (T - 4) + "px serif";
+  ctx.fillText(CHARACTER, player.x + player.w / 2, player.y + player.h / 2);
+}
+function loop() { update(); draw(); requestAnimationFrame(loop); }
+window.addEventListener("keydown", function (e) {
+  if (e.key === "ArrowLeft" || e.key === "a") keys.left = true;
+  if (e.key === "ArrowRight" || e.key === "d") keys.right = true;
+  if (e.key === " " || e.key === "ArrowUp" || e.key === "w") { keys.jump = true; e.preventDefault(); }
+});
+window.addEventListener("keyup", function (e) {
+  if (e.key === "ArrowLeft" || e.key === "a") keys.left = false;
+  if (e.key === "ArrowRight" || e.key === "d") keys.right = false;
+  if (e.key === " " || e.key === "ArrowUp" || e.key === "w") keys.jump = false;
+});
+canvas.addEventListener("pointerdown", function () { canvas.focus(); });
+loadLevel(current);
+loop();
+console.log("Platformer ready. Edit a LEVELS string to change the level.");`;
+
+  return { html, css, js };
+}
+
+const platformerKit = platformerKitFiles(PLATFORMER_DEFAULTS);
+
 // The gallery list. `apps/web/scripts/check-templates.ts` gates its invariants
 // in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
 // and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
@@ -3082,6 +3261,54 @@ export const TEMPLATES: StarterTemplate[] = [
       generate: pixelArtFiles,
     },
   },
+  {
+    id: "platformer-kit",
+    title: "Platformer Kit",
+    description: "Run, jump, grab the coins, reach the flag.",
+    tier: "builder",
+    emoji: "🏃",
+    files: platformerKit,
+    needsKeyboard: true,
+    knobs: {
+      specs: [
+        {
+          kind: "choice",
+          id: "level",
+          label: "Level",
+          hint: "Which level to start on.",
+          options: [
+            { value: "1", label: "1" },
+            { value: "2", label: "2" },
+            { value: "3", label: "3" },
+          ],
+          default: "1",
+        },
+        {
+          kind: "choice",
+          id: "character",
+          label: "Character",
+          hint: "Who runs and jumps?",
+          options: [
+            { value: "🐸", label: "Frog" },
+            { value: "🚀", label: "Rocket" },
+            { value: "🐱", label: "Cat" },
+          ],
+          default: "🐸",
+        },
+        {
+          kind: "slider",
+          id: "gravity",
+          label: "Gravity",
+          hint: "How strongly you fall.",
+          min: 1,
+          max: 10,
+          step: 1,
+          default: 5,
+        },
+      ],
+      generate: platformerKitFiles,
+    },
+  },
 ];
 
 /**
@@ -3122,6 +3349,7 @@ export const PROJECT_KINDS: Record<string, string> = {
   "fireworks-lab": "Fireworks lab",
   "beat-machine": "Beat machine",
   "pixel-art": "Pixel art",
+  "platformer-kit": "Platformer",
 };
 
 /** Human label for a project's template id — never show `lesson:*` to a child. */
