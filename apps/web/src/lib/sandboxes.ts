@@ -228,7 +228,9 @@ function render() {
     (function (cmd) {
       remove.addEventListener("click", function () {
         drop(program, cmd);
-        if (openRepeat === cmd) openRepeat = null;
+        // Removing a row may detach the block that is currently receiving commands
+        // (the open repeat itself, or its parent), so close the scope every time.
+        openRepeat = null;
         render();
       });
     })(rows[r].cmd);
@@ -261,6 +263,8 @@ document.getElementById("palette").addEventListener("click", function (event) {
   if (op === "turn") add({ op: "turn", dir: button.getAttribute("data-dir") });
   if (op === "repeat") {
     // SEAM: a new command is one more branch here plus one palette button.
+    // One level of repeat only: a new block always starts at the top level.
+    openRepeat = null;
     var block = { op: "repeat", times: 4, body: [] };
     add(block);
     openRepeat = block;
@@ -293,7 +297,7 @@ draw();`;
 export function stepSequencerFiles(): ProjectFiles {
   const html = `<main class="seq">
   <h1>Step Sequencer</h1>
-  <p class="hint">Put your steps in order, then press Run. Tap a step to move it.</p>
+  <p class="hint">Put your steps in order, then press Run. Use the ↑ and ↓ buttons to move a step.</p>
 
   <ul id="steps" class="steps" aria-label="Your steps"></ul>
 
