@@ -11,7 +11,7 @@ import { useTheme } from "@/contexts/ThemeProvider";
 import { cn } from "@/lib/utils";
 import type { ProjectFiles } from "@/lib/api";
 
-export type EditorFile = keyof ProjectFiles;
+export type EditorFile = Exclude<keyof ProjectFiles, "state">;
 
 const FILE_LABELS: Record<EditorFile, string> = {
   html: "HTML",

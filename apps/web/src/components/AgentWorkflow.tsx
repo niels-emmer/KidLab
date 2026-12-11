@@ -31,7 +31,7 @@ interface AgentWorkflowProps {
   onApply: (files: ProjectFiles) => void;
 }
 
-const FILE_LABELS: Record<keyof ProjectFiles, string> = {
+const FILE_LABELS: Record<Exclude<keyof ProjectFiles, "state">, string> = {
   html: "HTML",
   css: "CSS",
   js: "JavaScript",

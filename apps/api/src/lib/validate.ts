@@ -1,9 +1,32 @@
 import { z } from 'zod';
 
+/** Maximum accepted size of `files.state`, measured as UTF-8 JSON bytes. */
+export const MAX_STATE_BYTES = 64 * 1024;
+
+/**
+ * Sandbox state is arbitrary JSON, but it is untrusted input from a sandboxed
+ * iframe and is stored in `projects.files`. Keep the shape a plain object and
+ * cap the serialized size so one project can never bloat a row or a response.
+ */
+const stateSchema = z
+  .record(z.string(), z.unknown())
+  .refine(
+    (value) => {
+      try {
+        return Buffer.byteLength(JSON.stringify(value), 'utf8') <= MAX_STATE_BYTES;
+      } catch {
+        return false;
+      }
+    },
+    { message: `state must be at most ${MAX_STATE_BYTES} bytes of JSON` },
+  );
+
 export const filesSchema = z.object({
   html: z.string().default(''),
   css: z.string().default(''),
   js: z.string().default(''),
+  /** Optional sandbox model; absent on old projects and non-sandbox templates. */
+  state: stateSchema.optional(),
 });
 
 export const tierSchema = z.enum(['explorer', 'builder']);
@@ -170,7 +193,10 @@ export const mentorSchema = z.object({
   profileId: z.string().min(1),
   mode: z.enum(['explain', 'debug', 'hint', 'challenge']),
   message: z.string().max(4000).optional(),
-  code: filesSchema,
+  // The mentor route stores `code` verbatim in `mentor_logs` and returns it from
+  // GET /mentor/logs, so the sandbox model must never ride along: it is not source
+  // the mentor needs, and it would bloat the log row and the parent AI-log page.
+  code: filesSchema.omit({ state: true }),
   consoleOutput: consoleLinesSchema,
   lessonSlug: z.string().max(120).optional(),
 });

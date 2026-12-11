@@ -134,8 +134,11 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | `weekly_champions` | `week_start` TEXT `YYYY-MM-DD` PK · `profile_id` · `points` INT · `awarded_at` |
 | `settings` | `key` PK · `value` JSON — holds `parent_pin` (legacy only), `daily_ai_limit_default`, `leaderboard_enabled`, `runtime_config`, `activity_backfill_v1`, `seeded_v1`, `seeded_v2`, `content_revision`, `setup_complete` |
 
-`projects.files`, `project_versions.files`, `challenges.starter_files`, and
-`mentor_logs.code` all hold `{ html, css, js }`.
+`projects.files` and `project_versions.files` hold `{ html, css, js, state? }`;
+`challenges.starter_files` and `mentor_logs.code` hold `{ html, css, js }`.
+`state` is the optional persisted sandbox model (INV-25). It is absent on old
+projects and on non-sandbox templates, so every reader must treat it as optional
+and untrusted.
 
 ## API routes
 

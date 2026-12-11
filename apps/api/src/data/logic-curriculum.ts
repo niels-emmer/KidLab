@@ -105,8 +105,10 @@ does not have to be true. It only has to be **able** to be true or false.
 
 ## Try it
 
-When you are ready, take the **Rules of the World** challenge. It asks which of
-four cards is a statement that is true right now.
+When you are ready, take the **True, False, or Not a Sentence?** challenge. It
+asks which of four cards is a statement that is true right now.
+
+Then build your own quiz in **Quiz Show**.
 
 ## Remember
 
@@ -272,12 +274,14 @@ Both rooms have the door open. Only one has sun. Which rule gets the cat out of
 
 ## 3. Try it
 
-Open the **Cat and the Door** challenge. You get a room with a door, a cat and a
+Open **The Cat and the Door** challenge. You get a room with a door, a cat and a
 sun, plus three rule cards. Pick one rule, then press **Try it** and watch the
 world change.
 
 The challenge checks **both** rooms. If your rule only works in the sunny room,
 it will tell you which room failed.
+
+Then build your own weather rules in **Weather Window**.
 
 ## 4. What you just learned
 
@@ -435,6 +439,8 @@ computer is not watching the sky between presses. You are.
 **Otherwise** challenge: sunny room has the cat inside, cloudy room has the cat
 outside. Both need to swap. There is a sneaky card in there that fires at the
 same time as the right one — watch the order the effects land in.
+
+Then build your own weather rules in **Weather Window**.
 
 ## Remember
 
@@ -722,6 +728,8 @@ Two challenges here:
 
 The Badge Day challenge has an outfit where **both** are blue. Decide what
 happens before you press Try it.
+
+Then build your own rules in **Rule Playground**.
 `,
   diagram: {
     title: 'AND vs OR',
@@ -846,6 +854,8 @@ That is a **loop**, and it is module 7.
 ## Try it
 
 Take the **Order the Steps** challenge. Four orderings, one of them works.
+
+Then build your own sequence in **Step Sequencer**.
 `,
   diagram: {
     title: 'A sequence',
@@ -1055,6 +1065,8 @@ you meet it as an idea, which is the right order.
 
 **When It Happens** challenge: three states of the world. Pressed and open,
 pressed and shut, and never pressed. Only one rule gets all three right.
+
+Then build your own noisy buttons in **Silly Sound Machine**.
 `,
   diagram: {
     title: 'Event + condition',
@@ -1209,6 +1221,8 @@ order. They do not each repeat separately.
 
 **Again and Again** challenge: the cat must land on exactly 3. You get one rule
 and three turns. Choose the size of each step.
+
+Then build your own beat in **Beat Machine**.
 `,
   diagram: {
     title: 'A counted loop',
@@ -1373,6 +1387,8 @@ purpose.
 
 **Remembering Things** challenge: two rooms, a score and a flag. One rule gets
 both rooms right.
+
+Then build your own bubble game in **Pop the Bubbles**.
 `,
   diagram: {
     title: 'A variable box',

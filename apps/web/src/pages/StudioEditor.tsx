@@ -193,20 +193,43 @@ export function StudioEditorPage() {
     return () => window.clearTimeout(timer);
   }, [title, files, project]);
 
-  // Debounce the preview so typing doesn't reload the iframe constantly.
+  // Debounce the preview so typing doesn't reload the iframe constantly. State is
+  // deliberately NOT a dependency: a sandbox saving its model must not rebuild
+  // the document (that would wipe the child's live work). A Time Machine restore
+  // sets previewFiles explicitly, so a state-only restore still reloads.
   React.useEffect(() => {
     const timer = window.setTimeout(() => {
       setPreviewFiles(files);
     }, 600);
     return () => window.clearTimeout(timer);
-  }, [files]);
+  }, [files.html, files.css, files.js]);
+
+  // Throttle sandbox state messages into `files.state`; the normal autosave then
+  // persists them. One trailing timer keeps a fast clicker from re-rendering the
+  // whole editor on every message.
+  const stateSyncTimer = React.useRef<number | null>(null);
+  React.useEffect(
+    () => () => {
+      if (stateSyncTimer.current !== null) window.clearTimeout(stateSyncTimer.current);
+    },
+    [],
+  );
+  function handleStateChange(state: Record<string, unknown>) {
+    if (stateSyncTimer.current !== null) window.clearTimeout(stateSyncTimer.current);
+    stateSyncTimer.current = window.setTimeout(() => {
+      stateSyncTimer.current = null;
+      setFiles((prev) => ({ ...prev, state }));
+    }, 300);
+  }
 
   function updateFile(file: EditorFile, value: string) {
     setFiles((prev) => ({ ...prev, [file]: value }));
   }
 
   function replaceFiles(next: ProjectFiles) {
-    setFiles(next);
+    // Regeneration (Explorer knobs, agent diffs) replaces the code but must keep
+    // the child's sandbox model; only an explicit state in `next` wins.
+    setFiles((prev) => (next.state !== undefined ? next : { ...next, state: prev.state }));
   }
 
   // Called by the Explorer panel before its first regeneration, so the current
@@ -489,6 +512,7 @@ export function StudioEditorPage() {
               soundOn={soundOn}
               onRun={() => setConsoleLines([])}
               onConsole={(entry) => setConsoleLines((prev) => [...prev.slice(-199), entry])}
+              onStateChange={handleStateChange}
             />
           }
         />

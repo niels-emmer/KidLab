@@ -431,3 +431,26 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
 - **Where.** `apps/web/src/lib/flow.ts`, `apps/web/scripts/check-flow.ts`,
   `apps/api/src/data/flow.ts`, `apps/api/src/db/seed.ts` (`validateLessonMake`,
   `backfillProjectProvenance`), `apps/api/src/routes/projects.ts`.
+
+### INV-25 — Sandbox state is untrusted, optional, and capped
+
+- **Rule.** `ProjectFiles` may carry an optional `state: Record<string, unknown>`
+  (Turtle program, Step list, Rule, Page tree). It is authored inside the
+  sandboxed iframe and posted to the parent with `KIDLAB.saveState()`, using the
+  same `event.source === iframe.contentWindow` check as console/save (INV-3).
+  The API accepts it only as a plain object and rejects a serialized value over
+  **64 KiB** with `400` (`filesSchema`, `MAX_STATE_BYTES`); the parent also drops
+  oversize messages before they reach React state. `buildSrcdoc` injects it as
+  `KIDLAB.initialState` with `<` escaped to `\u003c`; a sandbox must sanitise
+  every field before using it. `state` is optional and backward-compatible: an
+  old project with no state loads exactly as before.
+- **Why.** The four learning-flow sandboxes keep their model in the preview
+  iframe; without persistence a reload, autosave, or knob regeneration erased the
+  child's work. The state is user-controlled data crossing a trust boundary and
+  living in a JSON column, so it needs the same cap and source check as every
+  other iframe message.
+- **Where.** `apps/web/src/lib/api.ts` (`ProjectFiles`),
+  `apps/web/src/components/SandboxPreview.tsx` (`SOUND_BRIDGE`, `buildSrcdoc`,
+  `handleMessage`), `apps/web/src/pages/StudioEditor.tsx` (`handleStateChange`),
+  `apps/web/src/lib/sandboxes.ts`, `apps/api/src/lib/validate.ts` (`filesSchema`,
+  `MAX_STATE_BYTES`).

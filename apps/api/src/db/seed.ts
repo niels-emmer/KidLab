@@ -29,15 +29,30 @@ const PROVENANCE_SENTINEL = 'provenance_backfill_v1';
  * Bump CONTENT_REVISION whenever a lesson or challenge body changes, and add the
  * slug to one of the lists below. Nothing else is needed.
  */
-const CONTENT_REVISION = 7;
+const CONTENT_REVISION = 8;
 const CONTENT_REVISION_KEY = 'content_revision';
 
 /** Lessons whose authored fields are overwritten on upgrade. */
 const REFRESHED_LESSON_SLUGS = [
+  'rules-around-you',
+  'turtle-first-steps',
+  'turtle-repeat',
+  'order-matters',
+  'html-is-boxes',
+  'truth-and-rules',
+  'when-then',
+  'otherwise',
+  'and-or-not',
+  'step-by-step',
+  'when-it-happens',
+  'again-and-again',
+  'remembering-things',
   'how-apps-work',
   'game-loop-physics',
   'logic-state-debugging',
-  'html-is-boxes',
+  'how-ai-learns',
+  'prompt-engineering',
+  'first-agentic-build',
 ];
 /** Challenges whose authored fields are overwritten on upgrade. */
 const REFRESHED_CHALLENGE_SLUGS = [
@@ -371,6 +386,8 @@ function validateChallengeKinds(): string[] {
  *   so an unplugged lesson's "Go to Play" opens its own mission.
  *   content_revision 7 — the Make half (`lessons.make_template_id` +
  *   `alternative_template_ids`), plus the one-shot project provenance backfill.
+ *   content_revision 8 — the learning-flow prose pass: every lesson body names
+ *   its linked mission(s) and its primary Make by their real titles.
  *
  * Safe to run on every boot. Fresh installs get every generation in one pass;
  * existing installs get only the generations they are missing.

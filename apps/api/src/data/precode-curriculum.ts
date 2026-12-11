@@ -89,6 +89,8 @@ The three challenges next to this lesson ask you to build one rule each: an AND
 rule, an OR rule, and a NOT rule. You never type. You drag chips and tap them
 into a sentence.
 
+Try **The Cat, the Mouse and the Cheese**, **Cat, Dog, or Both**, and **If It Is Not Raining** in Play, then build your own rules in **Rule Playground**.
+
 ## Remember
 
 - **AND** — everything must be true.
@@ -156,6 +158,8 @@ the walls.
 
 Open the turtle challenges. Tap the big command blocks to add them, then press
 Run to see the turtle move. You can always tap Clear and start again.
+
+Try **Reach the Star**, **Walk Around the Wall**, and **Collect Two Apples** in Play, then build your own in **Turtle Studio**.
 
 ## Remember
 
@@ -226,6 +230,8 @@ four. On the fourth turn the turtle is back where it started.
 The Repeat challenges ask you to draw a square and a staircase. Put the forward
 and turn blocks *inside* the repeat block. Press Run to watch.
 
+Try **Draw a Square** and **Draw a Staircase** in Play, then build your own in **Turtle Studio**.
+
 ## Remember
 
 - **Repeat** runs its block many times.
@@ -291,6 +297,8 @@ upside down.
 
 The Order challenges give you a jumble of steps. Drag them, or use the up and
 down buttons, to put them in the right order. Then press Check.
+
+Try **The Morning Routine**, **Make a Sandwich**, and **The Dance** in Play, then build your own in **Step Sequencer**.
 
 ## Remember
 

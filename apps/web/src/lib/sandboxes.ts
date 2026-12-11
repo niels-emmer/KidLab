@@ -110,6 +110,54 @@ function startTurtle() {
 var turtle = startTurtle();
 var points = [{ x: turtle.x, y: turtle.y }];
 var timer = null;
+var KID = window.KIDLAB || {};
+// Hard ceiling on replayed commands so a crafted nested-repeat state can never
+// expand into a long synchronous loop at load or on Run.
+var MAX_FLAT = 5000;
+
+function saveState() {
+  if (typeof KID.saveState !== "function") return;
+  KID.saveState({ program: program, drawn: points.length > 1 });
+}
+
+function cleanList(list, depth) {
+  var out = [];
+  if (!Array.isArray(list)) return out;
+  var level = depth || 0;
+  for (var i = 0; i < list.length && out.length < 200; i++) {
+    var cmd = list[i];
+    if (!cmd || typeof cmd !== "object") continue;
+    if (cmd.op === "forward") {
+      var steps = Number(cmd.steps);
+      if (!isFinite(steps)) continue;
+      out.push({ op: "forward", steps: Math.max(0, Math.min(200, Math.round(steps))) });
+    } else if (cmd.op === "turn") {
+      out.push({ op: "turn", dir: cmd.dir === "left" ? "left" : "right" });
+    } else if (cmd.op === "repeat") {
+      var times = Number(cmd.times);
+      out.push({
+        op: "repeat",
+        times: isFinite(times) ? Math.max(0, Math.min(50, Math.round(times))) : 4,
+        // UI-built programs are at most two levels deep; save state cannot nest
+        // repeat bodies further without risking exponential flatten() expansion.
+        body: level < 2 ? cleanList(cmd.body, level + 1) : []
+      });
+    }
+  }
+  return out;
+}
+
+function restoreState() {
+  var saved = KID.initialState;
+  if (!saved || typeof saved !== "object" || !Array.isArray(saved.program)) return;
+  program = cleanList(saved.program, 0);
+  if (saved.drawn) {
+    var flat = flatten(program, []);
+    turtle = startTurtle();
+    points = [{ x: turtle.x, y: turtle.y }];
+    for (var i = 0; i < flat.length; i++) apply(flat[i]);
+  }
+}
 
 function mid(cell) { return cell * step + step / 2; }
 
@@ -153,8 +201,8 @@ function flatten(list, out) {
   for (var i = 0; i < list.length; i++) {
     var cmd = list[i];
     if (cmd.op === "repeat") {
-      for (var n = 0; n < cmd.times; n++) flatten(cmd.body, out);
-    } else {
+      for (var n = 0; n < cmd.times && out.length < MAX_FLAT; n++) flatten(cmd.body, out);
+    } else if (out.length < MAX_FLAT) {
       out.push(cmd);
     }
   }
@@ -185,6 +233,7 @@ function run() {
   if (reduce) {
     for (var i = 0; i < flat.length; i++) apply(flat[i]);
     draw();
+    saveState();
     console.log("Ran " + flat.length + " step(s) at once (reduced motion).");
     return;
   }
@@ -196,6 +245,7 @@ function run() {
     if (at >= flat.length) {
       clearInterval(timer);
       timer = null;
+      saveState();
       console.log("Ran " + flat.length + " step(s).");
     }
   }, 220);
@@ -235,6 +285,7 @@ function render() {
         // (the open repeat itself, or its parent), so close the scope every time.
         openRepeat = null;
         render();
+        saveState();
       });
     })(rows[r].cmd);
     li.appendChild(remove);
@@ -256,6 +307,7 @@ function add(cmd) {
   if (openRepeat) openRepeat.body.push(cmd);
   else program.push(cmd);
   render();
+  saveState();
 }
 
 document.getElementById("palette").addEventListener("click", function (event) {
@@ -285,12 +337,14 @@ document.getElementById("reset").addEventListener("click", function () {
   points = [{ x: turtle.x, y: turtle.y }];
   draw();
   render();
+  saveState();
 });
 document.getElementById("out").addEventListener("click", function () {
   openRepeat = null;
   render();
 });
 
+restoreState();
 render();
 draw();`;
 
@@ -361,6 +415,32 @@ h1 { margin: 0; font-size: clamp(22px, 5vw, 30px); }
 ];
 var timer = null;
 var at = 0;
+var KID = window.KIDLAB || {};
+
+function saveState() {
+  if (typeof KID.saveState !== "function") return;
+  KID.saveState({ steps: steps, loop: document.getElementById("loop").checked });
+}
+
+function cleanSteps(list) {
+  var out = [];
+  if (!Array.isArray(list)) return out;
+  for (var i = 0; i < list.length && out.length < 50; i++) {
+    var item = list[i];
+    if (!item || typeof item !== "object") continue;
+    var label = typeof item.label === "string" ? item.label.slice(0, 60).trim() : "";
+    if (!label) continue;
+    out.push({ label: label, icon: typeof item.icon === "string" ? item.icon.slice(0, 8) : "✨" });
+  }
+  return out;
+}
+
+function restoreState() {
+  var saved = KID.initialState;
+  if (!saved || typeof saved !== "object") return;
+  if (Array.isArray(saved.steps)) steps = cleanSteps(saved.steps);
+  document.getElementById("loop").checked = saved.loop === true;
+}
 
 function render(active) {
   var list = document.getElementById("steps");
@@ -401,6 +481,7 @@ function render(active) {
         stop();
         steps.splice(index, 1);
         render(-1);
+        saveState();
       });
     })(i);
     move.appendChild(up);
@@ -417,6 +498,7 @@ function swap(from, to) {
   var moved = steps.splice(from, 1)[0];
   steps.splice(to, 0, moved);
   render(-1);
+  saveState();
 }
 
 function stop() {
@@ -462,14 +544,19 @@ document.getElementById("adder").addEventListener("submit", function (event) {
   input.value = "";
   stop();
   render(-1);
+  saveState();
 });
 
 document.getElementById("run").addEventListener("click", run);
-document.getElementById("loop").addEventListener("change", stop);
+document.getElementById("loop").addEventListener("change", function () {
+  stop();
+  saveState();
+});
 document.getElementById("status").addEventListener("click", function () {
   document.getElementById("status").textContent = "Ready when you are.";
 });
 
+restoreState();
 render(-1);`;
 
   return { html, css, js };
@@ -571,6 +658,35 @@ var actions = {
   "light-off": "the light turns off"
 };
 var pickedThing = "cat";
+var KID = window.KIDLAB || {};
+
+function saveState() {
+  if (typeof KID.saveState !== "function") return;
+  KID.saveState({ where: where, rule: state, picked: pickedThing });
+}
+
+function restoreState() {
+  var saved = KID.initialState;
+  if (!saved || typeof saved !== "object") return;
+  var savedWhere = saved.where;
+  if (savedWhere && typeof savedWhere === "object") {
+    for (var key in things) {
+      if (rooms.indexOf(savedWhere[key]) >= 0) where[key] = savedWhere[key];
+    }
+  }
+  var rule = saved.rule;
+  if (rule && typeof rule === "object") {
+    if (things[rule.thingA]) state.thingA = rule.thingA;
+    if (rooms.indexOf(rule.roomA) >= 0) state.roomA = rule.roomA;
+    if (things[rule.thingB]) state.thingB = rule.thingB;
+    if (rooms.indexOf(rule.roomB) >= 0) state.roomB = rule.roomB;
+    if (rule.joiner === "and" || rule.joiner === "or" || rule.joiner === "none") {
+      state.joiner = rule.joiner;
+    }
+    if (actions[rule.action]) state.action = rule.action;
+  }
+  if (things[saved.picked]) pickedThing = saved.picked;
+}
 
 function chips(id, values, current, onPick) {
   var box = document.getElementById(id);
@@ -620,6 +736,7 @@ function render() {
     render();
   });
   chips("actions", actions, state.action, function (value) { state.action = value; render(); });
+  saveState();
 }
 
 function holds(thing, room) { return where[thing] === room; }
@@ -661,6 +778,7 @@ document.getElementById("log").addEventListener("click", function () {
   document.getElementById("log").textContent = "Nothing has happened yet.";
 });
 
+restoreState();
 render();`;
 
   return { html, css, js };
@@ -770,6 +888,41 @@ h1 { margin: 0; font-size: clamp(22px, 5vw, 30px); }
   list: { label: "List", html: "<ul><li>First thing</li><li>Second thing</li><li>Third thing</li></ul>" }
 };
 var lastId = 0;
+var KID = window.KIDLAB || {};
+
+function snapshot() {
+  var page = {};
+  var zones = document.querySelectorAll(".zone");
+  for (var z = 0; z < zones.length; z++) {
+    var name = zones[z].getAttribute("data-zone");
+    var kinds = [];
+    var found = zones[z].querySelectorAll(".box");
+    for (var b = 0; b < found.length; b++) {
+      var kind = found[b].getAttribute("data-kind");
+      if (kind) kinds.push(kind);
+    }
+    page[name] = kinds;
+  }
+  return page;
+}
+
+function saveState() {
+  if (typeof KID.saveState !== "function") return;
+  KID.saveState({ page: snapshot() });
+}
+
+function restoreState() {
+  var saved = KID.initialState;
+  if (!saved || typeof saved !== "object" || !saved.page || typeof saved.page !== "object") return;
+  var zones = document.querySelectorAll(".zone");
+  for (var z = 0; z < zones.length; z++) {
+    var kinds = saved.page[zones[z].getAttribute("data-zone")];
+    if (!Array.isArray(kinds)) continue;
+    for (var i = 0; i < kinds.length && i < 60; i++) {
+      if (boxes[kinds[i]]) zones[z].appendChild(makeBox(kinds[i]));
+    }
+  }
+}
 
 function shelf() {
   var bar = document.getElementById("shelf");
@@ -789,10 +942,17 @@ function addBox(kind) {
   // SEAM: a new element type is one more entry in "boxes".
   var zoneName = document.getElementById("zone-pick").value;
   var zone = document.querySelector('[data-zone="' + zoneName + '"]');
+  zone.appendChild(makeBox(kind));
+  peek();
+  console.log("Added a " + boxes[kind].label + " to " + zoneName);
+}
+
+function makeBox(kind) {
   lastId += 1;
   var holder = document.createElement("div");
   holder.className = "box";
   holder.setAttribute("data-box", String(lastId));
+  holder.setAttribute("data-kind", kind);
   holder.setAttribute("tabindex", "0");
   holder.setAttribute("role", "button");
   holder.setAttribute("aria-label", "Remove this " + boxes[kind].label.toLowerCase());
@@ -805,9 +965,7 @@ function addBox(kind) {
       peek();
     }
   });
-  zone.appendChild(holder);
-  peek();
-  console.log("Added a " + boxes[kind].label + " to " + zoneName);
+  return holder;
 }
 
 function peek() {
@@ -824,6 +982,7 @@ function peek() {
     lines.push("</" + name + ">");
   }
   document.getElementById("peek").textContent = lines.length ? lines.join("\\n") : "Your page is empty. Add a box!";
+  saveState();
 }
 
 document.getElementById("clear").addEventListener("click", function () {
@@ -833,6 +992,7 @@ document.getElementById("clear").addEventListener("click", function () {
 });
 
 shelf();
+restoreState();
 peek();`;
 
   return { html, css, js };
