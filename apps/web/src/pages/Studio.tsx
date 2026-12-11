@@ -25,10 +25,14 @@ import { formatRelative } from "@/lib/utils";
 function TemplateCard({
   template,
   creating,
+  busy,
   onCreate,
 }: {
   template: StarterTemplate;
+  /** This card's own request is in flight. */
   creating: boolean;
+  /** Any card's request is in flight, so every Create button is disabled. */
+  busy: boolean;
   onCreate: (template: StarterTemplate) => void;
 }) {
   return (
@@ -52,7 +56,7 @@ function TemplateCard({
           </span>
         ) : null}
       </div>
-      <Button onClick={() => onCreate(template)} disabled={creating} className="w-full">
+      <Button onClick={() => onCreate(template)} disabled={busy} className="w-full">
         {creating ? <Loader2 className="size-5 animate-spin" /> : <Plus className="size-5" />}
         Create
       </Button>
@@ -293,6 +297,7 @@ export function StudioPage() {
                 <TemplateCard
                   template={template}
                   creating={creatingId === template.id}
+                  busy={creatingId !== null}
                   onCreate={(next) => void createFromTemplate(next)}
                 />
               </li>
@@ -317,6 +322,7 @@ export function StudioPage() {
               <TemplateCard
                 template={template}
                 creating={creatingId === template.id}
+                busy={creatingId !== null}
                 onCreate={(next) => void createFromTemplate(next)}
               />
             </li>

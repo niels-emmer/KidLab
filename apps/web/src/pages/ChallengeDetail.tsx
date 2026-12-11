@@ -369,7 +369,9 @@ export function ChallengeDetailPage() {
             </div>
           </div>
 
-          {makeTemplate ? (
+          {/* Before a pass this is the only Make invitation; after a pass the
+              banner owns it, so the two never compete. */}
+          {makeTemplate && !passed ? (
             <div className="rounded-3xl border-2 border-border bg-card p-4">
               <p className="text-sm font-extrabold uppercase tracking-widest text-muted-foreground">
                 Then make your own

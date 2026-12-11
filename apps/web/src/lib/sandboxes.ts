@@ -219,7 +219,10 @@ function render() {
   })(program, 0);
   for (var r = 0; r < rows.length; r++) {
     var li = document.createElement("li");
-    li.className = rows[r].cmd.op === "repeat" ? "repeat-row" : rows[r].depth ? "nested" : "";
+    var classes = [];
+    if (rows[r].depth) classes.push("nested");
+    if (rows[r].cmd.op === "repeat") classes.push("repeat-row");
+    li.className = classes.join(" ");
     li.textContent = label(rows[r].cmd);
     var remove = document.createElement("button");
     remove.type = "button";

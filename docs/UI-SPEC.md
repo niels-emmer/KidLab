@@ -91,6 +91,10 @@ classes/props, not impressions. The palette is calm and competent — the proble
   line 25), so "you used your help" is rendered as an error state. That is a guilt
   signal (P9, §11 guardrails).
 - "Tip for today" is a static paragraph; no resume-last-project affordance.
+- A **"Continue your path"** card now sits directly under the hero: the current
+  lesson (first not opened, else the last), its mission count, and two actions —
+  **Lesson** and **Play: <primary mission>** — so the next step of the path is one
+  tap from home.
 
 ### 3.4 `/learn` — `apps/web/src/pages/Learn.tsx`
 
@@ -673,6 +677,11 @@ Hi Alex!  [avatar]
 ┌──────────────────────────────────────────┐
 │ ▶ Keep building: My Rocket Game   [Open] │
 └──────────────────────────────────────────┘
+┌──────────────────────────────────────────┐
+│ Continue your path: Rules All Around You │
+│ 3 missions · then a Make project         │
+│ [Lesson]  [Play: Cat, Mouse and Cheese]  │
+└──────────────────────────────────────────┘
 [ Learn ]   [ Play ]   [ Make ]     ← 3 big tiles
 ┌──────────────────────────────────────────┐
 │ Hints left today  ●●●●●○○○○○  32 of 50   │
@@ -744,7 +753,8 @@ Hi Alex!  [avatar]
 ### 8.7 `/studio` — goal: *start or resume a project*
 
 - Two sections: **Continue** (up to 3 recent projects, large cards) then **Start
-  something new** (20 templates).
+  something new** (20 templates). Between them, **"Recommended for <lesson>"**
+  appears only when the page was opened with `?lesson=`.
 - Template card: emoji 48 px, title, one-line, tier chip, `Create` 48 px. The tier
   chip reads **Explorer / Builder / All ages** (`both` is not "Builder"). Templates
   with `needsKeyboard` carry a "Needs a keyboard" chip.
@@ -755,11 +765,18 @@ Hi Alex!  [avatar]
   ("Lesson starter", "Arcade game") — no `lesson:` strings visible.
 - Delete moves into a per-card overflow menu (`⋯`) with a confirm dialog that names
   the project.
+- Arriving with `?lesson=<slug>` adds a **"Recommended for <lesson>"** section
+  between Continue and Start something new: the lesson's primary Make first, then
+  its "another way" templates, each a normal template card, with "Back to the
+  lesson" beside the heading. The lesson page links here as "More Make starters".
+- Every Create button disables while any creation is in flight (one project per
+  tap), and the card markup is one `TemplateCard` component shared by both rows.
 
 ### 8.8 `/studio/:id` — goal: *make something and see it run*
 
 ```
 [‹ Make]  [My Rocket Game      ]  Builder|Explorer|Agent   ✓ Saved   [⏱] [💡] [⋯]
+From lesson: Your First Game · What's next: Play "Count Your Bounces"
 ┌──────────────────────────┬──────────────────────────────┐
 │ HTML CSS JS              │  LIVE PREVIEW                │
 │                          │                              │
@@ -776,6 +793,10 @@ Hi Alex!  [avatar]
 - Editor 16 px (Builder) / 18 px read-only (Explorer); console 15 px with a drawer
   handle 44 px.
 - Autosave indicator stays; on failure it is a `warning` chip with a retry, not silent.
+- A project that came from a lesson or challenge shows **"From lesson/challenge:
+  <title>"** under the header, linked only once the target resolves (a deleted
+  module renders the slug as plain text, never a dead link), and **"What's next:
+  Play <mission>"** for a lesson project.
 
 ### 8.9 Time Machine (inside Studio)
 
@@ -852,6 +873,24 @@ Trophies                         [ This week | This month | All time ]
 - Read-aloud on the timeline and badge shelf.
 
 ---
+
+### 8.13 Learning-flow sandboxes (gallery templates)
+
+Four Studio starters continue the Play vocabulary, so the Make half of a lesson
+feels like the next step of the same idea rather than a new product. All four are
+fragment-html + inline CSS/JS, tap-only, and carry a `SEAM:` comment where the
+next extension goes.
+
+| Template | Play vocabulary it continues | Controls | Seam |
+|---|---|---|---|
+| Turtle Studio | turtle puzzles (Forward/Turn/Repeat) | command palette, nested repeat (one level), canvas grid, Run, Peek at the code, grid-size knob | a new command |
+| Step Sequencer | sequence puzzles | add/↑/↓/✕ steps, Run with the active step highlighted, Loop | a new step shape |
+| Rule Playground | rule worlds / builder | rooms + movable cat/mouse/cheese, `WHEN … AND/OR … THEN …`, one-tick Run with a plain-language result | a new action or atom |
+| Page Builder | HTML-box puzzles | header/main/footer zones, tap-to-add heading/words/button/card/list, Peek at the tags, theme knob | a new element type |
+
+Each is reachable from the gallery, from its lesson's Make card, and from a passed
+mission of the matching kind ("Build your own page" and friends), always with the
+lesson/challenge as provenance.
 
 ## 9. Accessibility
 
