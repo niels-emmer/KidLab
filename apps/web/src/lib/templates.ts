@@ -1637,6 +1637,217 @@ console.log("Quiz ready with " + questions.length + " questions.");`;
 
 const quizShow = quizShowFiles(QUIZ_SHOW_DEFAULTS);
 
+const PROMPT_LAB_DEFAULTS = {
+  set: "starter",
+  useColour: true,
+  useShape: true,
+  useSize: true,
+  useSound: true,
+  threshold: 0.7,
+  showConfidence: true,
+};
+
+function promptLabFiles(values: Record<string, string | number | boolean>): ProjectFiles {
+  const set = String(values.set ?? "starter");
+  const features = {
+    colour: Boolean(values.useColour ?? true),
+    shape: Boolean(values.useShape ?? true),
+    size: Boolean(values.useSize ?? true),
+    sound: Boolean(values.useSound ?? true),
+  };
+  const threshold = Math.min(0.9, Math.max(0.4, Number(values.threshold ?? 0.7)));
+  const showConfidence = Boolean(values.showConfidence ?? true);
+
+  const html = `<main class="lab">
+  <h1>Prompt Lab</h1>
+  <div class="cols">
+    <section class="panel">
+      <h2>Training examples <span id="count" class="count"></span></h2>
+      <div id="training" class="list"></div>
+    </section>
+    <section class="panel">
+      <h2>Test the model</h2>
+      <div id="tray" class="tray"></div>
+      <div id="result" class="result"></div>
+    </section>
+  </div>
+  <p class="note">A model only knows its training examples. Add one and watch the confidence move.</p>
+</main>`;
+
+  const css = `* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; background: #f0fdfa; color: #134e4a; }
+.lab { min-height: 100vh; display: flex; flex-direction: column; gap: 14px; padding: 18px; max-width: 820px; margin: 0 auto; }
+h1 { margin: 0; font-size: clamp(20px, 4vw, 28px); }
+.cols { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
+@media (max-width: 620px) { .cols { grid-template-columns: 1fr; } }
+.panel { background: white; border-radius: 18px; padding: 16px; border: 2px solid #ccfbf1; }
+h2 { margin: 0 0 10px; font-size: 16px; }
+.count { color: #0f766e; font-weight: 700; }
+.list { display: flex; flex-direction: column; gap: 8px; }
+.card { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: #f0fdfa; }
+.card .emoji { font-size: 26px; }
+.card .meta { font-size: 13px; color: #0f766e; }
+.tag { margin-left: auto; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #ccfbf1; }
+.tray { display: flex; flex-wrap: wrap; gap: 8px; }
+.tray button { min-width: 60px; min-height: 60px; border: 2px solid #99f6e4; border-radius: 14px; background: #f0fdfa; font-size: 30px; cursor: pointer; }
+.result { margin-top: 14px; min-height: 90px; }
+.result .verdict { font-size: 20px; font-weight: 800; margin: 0 0 6px; }
+.result .sure { color: #0f766e; }
+.result .unsure { color: #b45309; }
+.bar { height: 14px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+.bar span { display: block; height: 100%; background: #14b8a6; }
+.small { margin: 6px 0 0; font-size: 13px; color: #0f766e; }
+.add { margin-top: 10px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #0d9488; color: white; font: inherit; font-weight: 800; cursor: pointer; }
+.note { margin: 0; font-size: 14px; color: #0f766e; }`;
+
+  const js = `var K = window.KIDLAB || {};
+var DATA = {
+  starter: [
+    { emoji: "🍎", name: "apple", colour: "red", shape: "round", size: "small", sound: "none", label: "fruit" },
+    { emoji: "⚽", name: "ball", colour: "white", shape: "round", size: "small", sound: "none", label: "toy" },
+    { emoji: "🚗", name: "car", colour: "red", shape: "boxy", size: "big", sound: "vroom", label: "toy" },
+    { emoji: "🍌", name: "banana", colour: "yellow", shape: "long", size: "small", sound: "none", label: "fruit" },
+    { emoji: "🐘", name: "purple elephant", colour: "purple", shape: "animal", size: "big", sound: "trumpet", label: "animal" },
+    { emoji: "🧱", name: "red block", colour: "red", shape: "boxy", size: "small", sound: "none", label: "toy" }
+  ],
+  fruit: [
+    { emoji: "🍎", name: "apple", colour: "red", shape: "round", size: "small", sound: "none", label: "fruit" },
+    { emoji: "🍌", name: "banana", colour: "yellow", shape: "long", size: "small", sound: "none", label: "fruit" },
+    { emoji: "🍇", name: "grapes", colour: "purple", shape: "round", size: "small", sound: "none", label: "fruit" },
+    { emoji: "🥕", name: "carrot", colour: "orange", shape: "long", size: "small", sound: "none", label: "veg" },
+    { emoji: "🍪", name: "cookie", colour: "brown", shape: "round", size: "small", sound: "none", label: "treat" }
+  ],
+  animals: [
+    { emoji: "🐶", name: "dog", colour: "brown", shape: "animal", size: "big", sound: "bark", label: "animal" },
+    { emoji: "🐱", name: "cat", colour: "grey", shape: "animal", size: "small", sound: "meow", label: "animal" },
+    { emoji: "🐟", name: "fish", colour: "blue", shape: "animal", size: "small", sound: "blub", label: "animal" },
+    { emoji: "🐘", name: "elephant", colour: "grey", shape: "animal", size: "big", sound: "trumpet", label: "animal" },
+    { emoji: "🦋", name: "butterfly", colour: "purple", shape: "insect", size: "small", sound: "none", label: "insect" }
+  ]
+};
+var FEATURES = [];
+if (${features.colour ? "true" : "false"}) FEATURES.push("colour");
+if (${features.shape ? "true" : "false"}) FEATURES.push("shape");
+if (${features.size ? "true" : "false"}) FEATURES.push("size");
+if (${features.sound ? "true" : "false"}) FEATURES.push("sound");
+var THRESHOLD = ${threshold};
+var SHOW_CONFIDENCE = ${showConfidence ? "true" : "false"};
+var items = DATA[${JSON.stringify(set)}] || DATA.starter;
+var trainCount = Math.min(3, items.length);
+var training = items.slice(0, trainCount).slice();
+var testItems = items.slice(trainCount).slice();
+var lastAdded = null;
+var trainingEl = document.getElementById("training");
+var trayEl = document.getElementById("tray");
+var resultEl = document.getElementById("result");
+var countEl = document.getElementById("count");
+function clear(root) { while (root.firstChild) root.removeChild(root.firstChild); }
+function el(tag, text, className) {
+  var node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function classify(item) {
+  if (FEATURES.length === 0) return { label: "not sure", matches: 0, confidence: 0, total: training.length };
+  var need = Math.ceil(FEATURES.length / 2);
+  var matches = [];
+  for (var i = 0; i < training.length; i = i + 1) {
+    var score = 0;
+    for (var f = 0; f < FEATURES.length; f = f + 1) {
+      if (training[i][FEATURES[f]] === item[FEATURES[f]]) score = score + 1;
+    }
+    if (score >= need) matches.push(training[i]);
+  }
+  var confidence = training.length ? matches.length / training.length : 0;
+  var label = "not sure";
+  if (matches.length > 0) {
+    var counts = {};
+    for (var j = 0; j < matches.length; j = j + 1) {
+      counts[matches[j].label] = (counts[matches[j].label] || 0) + 1;
+    }
+    var best = null;
+    var bestCount = -1;
+    for (var key in counts) {
+      if (counts[key] > bestCount) { bestCount = counts[key]; best = key; }
+    }
+    label = best;
+  }
+  return { label: label, matches: matches.length, confidence: confidence, total: training.length };
+}
+function renderTraining() {
+  clear(trainingEl);
+  countEl.textContent = "(" + training.length + ")";
+  for (var i = 0; i < training.length; i = i + 1) {
+    var example = training[i];
+    var card = el("div", "", "card");
+    card.appendChild(el("span", example.emoji, "emoji"));
+    var info = el("div", "", "meta");
+    info.appendChild(el("div", example.name, ""));
+    info.appendChild(el("div", "colour " + example.colour + " · shape " + example.shape + " · " + example.size, ""));
+    card.appendChild(info);
+    card.appendChild(el("span", example.label, "tag"));
+    trainingEl.appendChild(card);
+  }
+}
+function renderTray() {
+  clear(trayEl);
+  if (testItems.length === 0) {
+    trayEl.appendChild(el("p", "All examples are in training now.", "small"));
+    return;
+  }
+  for (var i = 0; i < testItems.length; i = i + 1) {
+    (function (item) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = item.emoji;
+      btn.setAttribute("aria-label", item.name);
+      btn.addEventListener("click", function () { predict(item); });
+      trayEl.appendChild(btn);
+    })(testItems[i]);
+  }
+}
+function predict(item) {
+  var result = classify(item);
+  var unsure = result.matches === 0 || result.confidence < THRESHOLD;
+  clear(resultEl);
+  var verdict = el("p", "", "verdict " + (unsure ? "unsure" : "sure"));
+  verdict.textContent = unsure ? "I'm not sure 🤔" : "Model says: " + result.label;
+  resultEl.appendChild(verdict);
+  if (SHOW_CONFIDENCE) {
+    var bar = el("div", "", "bar");
+    var fill = el("span", "", "");
+    fill.style.width = Math.round(result.confidence * 100) + "%";
+    bar.appendChild(fill);
+    resultEl.appendChild(bar);
+  }
+  var pct = Math.round(result.confidence * 100);
+  resultEl.appendChild(el("p", "Matched " + result.matches + " of " + result.total + " training examples (" + pct + "%).", "small"));
+  if (K.soundOn && K.tone) K.tone(unsure ? 220 : 620, 120, "sine");
+  var exists = training.indexOf(item) !== -1;
+  if (!exists) {
+    var add = el("button", "Add to training", "add");
+    add.type = "button";
+    add.addEventListener("click", function () {
+      training.push(item);
+      testItems = testItems.filter(function (t) { return t !== item; });
+      renderTraining();
+      renderTray();
+      predict(item);
+    });
+    resultEl.appendChild(add);
+  }
+}
+renderTraining();
+renderTray();
+resultEl.appendChild(el("p", "Tap an item to test the model.", "small"));
+console.log("Prompt Lab ready. Add an example and re-test.");`;
+
+  return { html, css, js };
+}
+
+const promptLab = promptLabFiles(PROMPT_LAB_DEFAULTS);
+
 // The gallery list. `apps/web/scripts/check-templates.ts` gates its invariants
 // in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
 // and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
@@ -2171,6 +2382,76 @@ export const TEMPLATES: StarterTemplate[] = [
       generate: quizShowFiles,
     },
   },
+  {
+    id: "prompt-lab",
+    title: "Prompt Lab",
+    description: "Train a tiny model and watch it get it wrong.",
+    tier: "builder",
+    emoji: "🧠",
+    files: promptLab,
+    knobs: {
+      specs: [
+        {
+          kind: "choice",
+          id: "set",
+          label: "Training set",
+          hint: "Pick the examples the model learns from.",
+          options: [
+            { value: "starter", label: "Starter" },
+            { value: "fruit", label: "Fruit" },
+            { value: "animals", label: "Animals" },
+          ],
+          default: "starter",
+        },
+        {
+          kind: "toggle",
+          id: "useColour",
+          label: "Use colour",
+          hint: "Let the model look at colour.",
+          default: true,
+        },
+        {
+          kind: "toggle",
+          id: "useShape",
+          label: "Use shape",
+          hint: "Let the model look at shape.",
+          default: true,
+        },
+        {
+          kind: "toggle",
+          id: "useSize",
+          label: "Use size",
+          hint: "Let the model look at size.",
+          default: true,
+        },
+        {
+          kind: "toggle",
+          id: "useSound",
+          label: "Use sound",
+          hint: "Let the model look at sound.",
+          default: true,
+        },
+        {
+          kind: "slider",
+          id: "threshold",
+          label: "Sureness threshold",
+          hint: "Below this, the model says it is not sure.",
+          min: 0.4,
+          max: 0.9,
+          step: 0.1,
+          default: 0.7,
+        },
+        {
+          kind: "toggle",
+          id: "showConfidence",
+          label: "Show confidence",
+          hint: "Show the confidence bar.",
+          default: true,
+        },
+      ],
+      generate: promptLabFiles,
+    },
+  },
 ];
 
 /**
@@ -2207,6 +2488,7 @@ export const PROJECT_KINDS: Record<string, string> = {
   "weather-window": "Weather window",
   "bug-hunt-fixer": "Bug hunt",
   "quiz-show": "Quiz show",
+  "prompt-lab": "Prompt lab",
 };
 
 /** Human label for a project's template id — never show `lesson:*` to a child. */

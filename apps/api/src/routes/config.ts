@@ -81,6 +81,12 @@ const TEMPLATES = [
     description: 'Ask a question. Pick the right answer and learn why.',
     tier: 'both',
   },
+  {
+    id: 'prompt-lab',
+    title: 'Prompt Lab',
+    description: 'Train a tiny model and watch it get it wrong.',
+    tier: 'builder',
+  },
 ];
 
 export async function configRoutes(app: FastifyInstance): Promise<void> {
