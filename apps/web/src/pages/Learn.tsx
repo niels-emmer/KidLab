@@ -5,6 +5,7 @@ import { api, type Lesson, type LessonTier } from "@/lib/api";
 import { PageHeading } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
+import { SectionArt } from "@/components/Art";
 import { cn } from "@/lib/utils";
 
 type Filter = "all" | Exclude<LessonTier, "both">;
@@ -69,6 +70,7 @@ export function LearnPage() {
       <PageHeading
         eyebrow="Learn something new"
         title="Learn"
+        icon={<SectionArt name="notebook" tone="bg-accent-sky-soft" />}
         description="Watch, read, and then build it yourself. Every lesson can become a project."
       />
 

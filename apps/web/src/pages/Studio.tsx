@@ -17,7 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ErrorState, LoadingState } from "@/components/States";
-import { Byte } from "@/components/Byte";
+import { ArtIcon, Mascot, SectionArt } from "@/components/Art";
 import { TEMPLATES, templateLabel, tierBadge, type StarterTemplate } from "@/lib/templates";
 import { formatRelative } from "@/lib/utils";
 
@@ -114,6 +114,7 @@ export function StudioPage() {
       <PageHeading
         eyebrow="Make something"
         title="Studio"
+        icon={<SectionArt name="palette" tone="bg-accent-grape-soft" />}
         description="Pick a starter, or jump back into a project. Your code saves automatically."
       />
 
@@ -132,7 +133,7 @@ export function StudioPage() {
           <ErrorState message={error} onRetry={() => void load()} />
         ) : projects.length === 0 ? (
           <div className="flex flex-wrap items-center gap-4 rounded-3xl border-2 border-dashed border-border bg-card/60 p-6">
-            <Byte state="idle" className="size-20" />
+            <Mascot mood="smile" className="size-20" />
             <div className="min-w-0 flex-1">
               <p className="text-lg font-extrabold">No projects yet</p>
               <p className="text-[15px] text-muted-foreground">
@@ -192,7 +193,10 @@ export function StudioPage() {
       </section>
 
       <section aria-label="Templates">
-        <h2 className="mb-3 text-2xl font-extrabold tracking-tight">Start something new</h2>
+        <h2 className="mb-3 flex items-center gap-2 text-2xl font-extrabold tracking-tight">
+          <ArtIcon name="rocket" className="size-8" />
+          Start something new
+        </h2>
         {profile.tier === "explorer" ? (
           <p className="mb-3 text-sm font-bold text-muted-foreground">
             Start at the top. The bigger ones need a keyboard.

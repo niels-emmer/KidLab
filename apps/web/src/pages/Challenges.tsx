@@ -5,6 +5,7 @@ import { api, type ChallengeSummary, type LessonTier } from "@/lib/api";
 import { PageHeading } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
+import { SectionArt } from "@/components/Art";
 import { tierBadgeTone, tierName } from "@/pages/Learn";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +51,7 @@ export function ChallengesPage() {
       <PageHeading
         eyebrow="Puzzles to solve"
         title="Play"
+        icon={<SectionArt name="beaker" tone="bg-accent-bubblegum-soft" />}
         description="Read the goal, make the checks pass, and use a clue when you want one. No timer, no rush."
       />
 

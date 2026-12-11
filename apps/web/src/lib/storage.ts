@@ -53,6 +53,19 @@ export function markLessonOpened(slug: string): void {
 export const PROFILE_STORAGE_KEY = "kidlab.profileId";
 export const THEME_STORAGE_KEY = "kidlab.theme";
 export const SOUND_STORAGE_KEY = "kidlab.sound";
+export const LAST_TIER_STORAGE_KEY = "kidlab.lastTier";
+
+export type StoredTier = "explorer" | "builder";
+
+/** The tier of the last signed-in learner, so the front door can show their room. */
+export function getLastTier(): StoredTier | null {
+  const raw = readLocal(LAST_TIER_STORAGE_KEY);
+  return raw === "explorer" || raw === "builder" ? raw : null;
+}
+
+export function setLastTier(tier: StoredTier): void {
+  writeLocal(LAST_TIER_STORAGE_KEY, tier);
+}
 
 const SOUND_EVENT = "kidlab:sound-change";
 

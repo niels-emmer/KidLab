@@ -6,7 +6,8 @@ import { useProfile } from "@/contexts/ProfileProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Byte } from "@/components/Byte";
+import { FrontDoorBackdrop, Mascot } from "@/components/Art";
+import { getLastTier } from "@/lib/storage";
 import { PasswordLesson } from "@/components/PasswordLesson";
 import { ReadAloud } from "@/components/ReadAloud";
 
@@ -66,8 +67,9 @@ export function SetupWizard() {
   }
 
   return (
-    <div className="sunny-shell relative flex min-h-screen flex-col overflow-x-clip">
-      <header className="container flex items-center justify-between gap-3 py-4">
+    <div className="relative flex min-h-screen flex-col overflow-x-clip">
+      <FrontDoorBackdrop tier={getLastTier() ?? "explorer"} />
+      <header className="container relative z-10 flex items-center justify-between gap-3 py-4">
         <span className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
           <span className="flex size-11 items-center justify-center rounded-2xl bg-accent-coral text-2xl shadow-[0_3px_0_hsl(var(--primary-strong))]">
             🧪
@@ -80,14 +82,14 @@ export function SetupWizard() {
         </span>
       </header>
 
-      <main className="container flex flex-1 items-center justify-center py-8 sm:py-12">
+      <main className="container relative z-10 flex flex-1 items-center justify-center py-8 sm:py-12">
         {step === "token" ? (
           <form
             onSubmit={continueToAccount}
             className="w-full max-w-lg rounded-[28px] border-[3px] border-border bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))] sm:p-8"
           >
             <div className="flex flex-col items-center text-center">
-              <Byte className="size-20" />
+              <Mascot mood="hi" className="size-20" />
               <p className="mt-2 text-xs font-extrabold uppercase tracking-[0.14em] text-muted-foreground">
                 Step 1 of 2
               </p>
@@ -144,7 +146,7 @@ export function SetupWizard() {
             className="w-full max-w-lg rounded-[28px] border-[3px] border-border bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))] sm:p-8"
           >
             <div className="flex flex-col items-center text-center">
-              <Byte className="size-20" />
+              <Mascot mood="hi" className="size-20" />
               <p className="mt-2 text-xs font-extrabold uppercase tracking-[0.14em] text-muted-foreground">
                 Step 2 of 2
               </p>

@@ -5,7 +5,7 @@ import { api, type ProjectSummary, type Scoreboard } from "@/lib/api";
 import { useProfile } from "@/contexts/ProfileProvider";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/Progress";
-import { Byte } from "@/components/Byte";
+import { ArtIcon, Mascot, useTierBackground } from "@/components/Art";
 import { ReadAloud } from "@/components/ReadAloud";
 import { templateLabel } from "@/lib/templates";
 import { formatRelative } from "@/lib/utils";
@@ -48,6 +48,7 @@ export function HomePage() {
   const { profile } = useProfile();
   const [recent, setRecent] = React.useState<ProjectSummary | null>(null);
   const [board, setBoard] = React.useState<Scoreboard | null>(null);
+  const heroImage = useTierBackground(profile?.tier ?? "explorer");
 
   React.useEffect(() => {
     let cancelled = false;
@@ -104,30 +105,61 @@ export function HomePage() {
 
   return (
     <div className="space-y-7">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <p className="inline-flex items-center gap-2 rounded-full border-2 border-accent-mint/40 bg-accent-mint-soft px-3 py-1 text-xs font-extrabold uppercase tracking-[0.12em] text-[#0B4A30] dark:text-accent-mint">
-            <Sparkles className="size-3.5" />
-            Your home base
-          </p>
-          <h1 className="mt-3 text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">
-            {greeting()}, {profile.name}! 👋
-          </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-3">
-            <p className="text-[18px] text-muted-foreground">What do you want to make today?</p>
-            <ReadAloud text={greetingText} compact />
-          </div>
+      <section
+        aria-label="Your room"
+        className="relative isolate overflow-hidden rounded-3xl border-[3px] border-border bg-card shadow-[0_6px_0_hsl(var(--secondary))]"
+      >
+        {/* Own strip on phones; from sm up the room sits behind the greeting card. */}
+        <div className="relative h-36 w-full sm:absolute sm:inset-0 sm:h-full">
+          <img
+            src={heroImage}
+            alt=""
+            aria-hidden
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            className="size-full object-cover"
+            style={{ objectPosition: "center 45%" }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-background/55 via-background/10 to-transparent sm:hidden" />
+          <div className="absolute inset-0 hidden bg-gradient-to-r from-background/95 via-background/60 to-background/10 dark:from-background/95 dark:via-background/75 dark:to-background/35 sm:block" />
+          <Mascot
+            mood="hi"
+            priority
+            className="absolute bottom-1 right-3 size-16 drop-shadow-md sm:hidden"
+          />
         </div>
-        <Byte className="hidden size-28 sm:block" />
-      </div>
+        <div className="relative p-4 sm:flex sm:min-h-[264px] sm:items-end sm:gap-4 sm:p-6">
+          <div className="w-full max-w-xl rounded-2xl border-2 border-border bg-card p-5 shadow-e1 sm:p-6">
+            <p className="inline-flex items-center gap-2 rounded-full border-2 border-accent-mint/40 bg-accent-mint-soft px-3 py-1 text-xs font-extrabold uppercase tracking-[0.12em] text-[#0B4A30] dark:text-accent-mint">
+              <Sparkles className="size-3.5" />
+              Your home base
+            </p>
+            <h1 className="mt-3 text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">
+              {greeting()}, {profile.name}! 👋
+            </h1>
+            <div className="mt-1 flex flex-wrap items-center gap-3">
+              <p className="text-[17px] text-muted-foreground">What do you want to make today?</p>
+              <ReadAloud text={greetingText} compact />
+            </div>
+          </div>
+          <Mascot
+            mood="hi"
+            className="mb-1 ml-auto hidden size-24 shrink-0 drop-shadow-md sm:block lg:size-32"
+          />
+        </div>
+      </section>
 
       {board ? (
         <Link
           to="/scoreboard"
           className="focus-ring group flex flex-wrap items-center gap-4 rounded-3xl border-[3px] border-accent-sunshine/60 bg-accent-sunshine-soft p-5 shadow-[0_6px_0_hsl(var(--accent-sunshine)/.35)] transition-transform hover:-translate-y-0.5 sm:p-6"
         >
-          <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-accent-sunshine text-3xl" aria-hidden>
-            🏆
+          <span
+            className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-card ring-2 ring-accent-sunshine/60"
+            aria-hidden
+          >
+            <ArtIcon name="medal" className="size-12" />
           </span>
           <span className="min-w-0 flex-1 basis-48">
             <span className="block text-xs font-extrabold uppercase tracking-[0.14em] text-[#5A3B00] dark:text-accent-sunshine">
@@ -220,8 +252,11 @@ export function HomePage() {
         aria-label="Daily hints"
         className="flex flex-wrap items-center gap-4 rounded-3xl border-[3px] border-border bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))] sm:p-6"
       >
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-accent-sunshine-soft text-2xl" aria-hidden>
-          💡
+        <span
+          className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-card ring-2 ring-accent-sunshine/50"
+          aria-hidden
+        >
+          <ArtIcon name="lightbulb" className="size-10" />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">

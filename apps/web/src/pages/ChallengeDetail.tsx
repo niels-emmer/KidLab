@@ -30,7 +30,7 @@ import { TurtlePuzzle } from "@/components/TurtlePuzzle";
 import { BuilderPuzzle } from "@/components/BuilderPuzzle";
 import { SequencePuzzle } from "@/components/SequencePuzzle";
 import { HtmlBoxPuzzle } from "@/components/HtmlBoxPuzzle";
-import { Byte } from "@/components/Byte";
+import { Mascot } from "@/components/Art";
 import { ReadAloud } from "@/components/ReadAloud";
 import { Breadcrumb } from "@/components/AppShell";
 import { ErrorState, LoadingState } from "@/components/States";
@@ -219,7 +219,7 @@ export function ChallengeDetailPage() {
 
       {passed ? (
         <div className="mb-5 flex animate-pop flex-wrap items-center gap-4 rounded-3xl border-2 border-success/40 bg-success-soft p-4 sm:p-5">
-          <Byte state="cheer" className="size-20" />
+          <Mascot mood="happy" className="size-20" />
           <div className="min-w-0">
             <p className="text-xl font-extrabold text-success">You did it!</p>
             <p className="text-[15px] text-muted-foreground">

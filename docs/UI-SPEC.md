@@ -321,6 +321,15 @@ Letter-spacing: `-0.01em` on ≥30 px, `0` elsewhere. Max measure 68ch.
   for avatars and template tiles.
 - **Illustration** — flat, 2-tone (accent + `brand-soft`), rounded caps, no gradients
   heavier than 12 %. Empty states get a 96–128 px spot illustration, not a full scene.
+- **Artwork library (1.5.x)** — `apps/web/src/assets/{illustrations,mascot,icons}`.
+  Two room backgrounds per tier (day/night, 1344×756 WebP), three 512 px mascot
+  poses (`robot-hi`, `robot-smile`, `robot-happy`) and eight 256 px artefact icons
+  (`beaker`, `magnifier`, `medal`, `lightbulb`, `rocket`, `palette`, `notebook`,
+  `gem`). All are transparent WebP, so no grey plates appear in the UI; the gold
+  icons sit on a `bg-card` medallion with an accent ring. The launch backdrop
+  uses the last signed-in tier and a ≥65 % theme scrim (eager); Home shows the
+  tier room as a hero strip. Backgrounds load only on Launch and Home; all other
+  artwork is `loading="lazy"`. Day art is never used in dark mode.
 - **Avatar** — emoji is fine (already `profiles.avatar`, `AVATARS` in `ProfilesTab`);
   framed in a 4 px accent ring by tier. No photo upload (no storage surface for it).
 
