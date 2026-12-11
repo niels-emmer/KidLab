@@ -45,6 +45,12 @@ const TEMPLATES = [
     description: 'Tap your pet to make it happy. Ignore it and it gets sleepy.',
     tier: 'explorer',
   },
+  {
+    id: 'pop-the-bubbles',
+    title: 'Pop the Bubbles',
+    description: 'Pop the bubbles before they float away.',
+    tier: 'explorer',
+  },
 ];
 
 export async function configRoutes(app: FastifyInstance): Promise<void> {

@@ -790,6 +790,139 @@ console.log("Tap pet ready.");`;
 
 const tapPet = tapPetFiles(TAP_PET_DEFAULTS);
 
+const POP_BUBBLES_DEFAULTS = {
+  spawnSpeed: 4,
+  bubbleSize: 40,
+  colourSet: "sea",
+  speedsUp: true,
+  sound: true,
+};
+
+function popTheBubblesFiles(
+  values: Record<string, string | number | boolean>,
+): ProjectFiles {
+  const spawnSpeed = Math.min(10, Math.max(1, Number(values.spawnSpeed ?? 4)));
+  const bubbleSize = Math.min(64, Math.max(24, Number(values.bubbleSize ?? 40)));
+  const colourSet = String(values.colourSet ?? "sea");
+  const speedsUp = Boolean(values.speedsUp ?? true);
+  const sound = Boolean(values.sound ?? true);
+  const palettes: Record<string, { hues: number[]; sat: number }> = {
+    sea: { hues: [188, 199, 210, 172], sat: 80 },
+    candy: { hues: [320, 340, 12, 285], sat: 85 },
+    mono: { hues: [210], sat: 0 },
+  };
+  const palette = palettes[colourSet] ?? palettes.sea;
+  const spawnMs = 1400 - spawnSpeed * 100;
+
+  const html = `<main class="game">
+  <canvas id="scene"></canvas>
+  <div class="hud">
+    <span>Popped: <strong id="score">0</strong></span>
+    <span>Escaped: <strong id="escaped">0</strong></span>
+  </div>
+  <p class="hint">Tap the bubbles!</p>
+</main>`;
+
+  const css = `* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; overflow: hidden; font-family: system-ui, sans-serif; background: linear-gradient(#e0f2fe, #fef9c3); color: #0c4a6e; }
+.game { position: relative; min-height: 100vh; }
+canvas { display: block; width: 100%; height: 100vh; touch-action: manipulation; }
+.hud { position: fixed; inset: 0 0 auto 0; display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; font-size: 18px; font-weight: 800; pointer-events: none; }
+.hint { position: fixed; inset: auto 0 16px 0; text-align: center; margin: 0; font-weight: 700; opacity: 0.75; pointer-events: none; }`;
+
+  const js = `var K = window.KIDLAB || {};
+var canvas = document.getElementById("scene");
+var ctx = canvas.getContext("2d");
+var scoreEl = document.getElementById("score");
+var escapedEl = document.getElementById("escaped");
+var baseMs = ${spawnMs};
+var bubbleR = ${bubbleSize} / 2;
+var HUES = ${JSON.stringify(palette.hues)};
+var SAT = ${palette.sat};
+var speedUp = ${speedsUp ? "true" : "false"};
+var sound = ${sound ? "true" : "false"};
+var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+var bubbles = [];
+var score = 0;
+var escaped = 0;
+var spawnMs = baseMs;
+var spawnTimer = null;
+function size() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+size();
+window.addEventListener("resize", size);
+function spawn() {
+  var r = bubbleR * (0.8 + Math.random() * 0.5);
+  bubbles.push({
+    x: r + Math.random() * (canvas.width - r * 2),
+    y: reduce ? canvas.height * (0.15 + Math.random() * 0.7) : canvas.height + r,
+    r: r,
+    vy: reduce ? 0 : 0.6 + Math.random() * 1.2,
+    life: 1,
+    hue: HUES[Math.floor(Math.random() * HUES.length)]
+  });
+}
+function resetSpawner() {
+  if (spawnTimer) clearInterval(spawnTimer);
+  spawnTimer = setInterval(spawn, spawnMs);
+}
+function countEscaped() {
+  escaped = escaped + 1;
+  escapedEl.textContent = String(escaped);
+}
+function popAt(x, y) {
+  for (var i = bubbles.length - 1; i >= 0; i = i - 1) {
+    var b = bubbles[i];
+    var dx = x - b.x;
+    var dy = y - b.y;
+    if (Math.sqrt(dx * dx + dy * dy) <= b.r + 14) {
+      bubbles.splice(i, 1);
+      score = score + 1;
+      scoreEl.textContent = String(score);
+      if (sound && K.soundOn && K.tone) K.tone(520 + score * 20, 90, "sine");
+      if (speedUp && score % 10 === 0 && spawnMs > 250) {
+        spawnMs = Math.max(250, spawnMs - 120);
+        resetSpawner();
+      }
+      return;
+    }
+  }
+}
+canvas.addEventListener("pointerdown", function (e) {
+  var rect = canvas.getBoundingClientRect();
+  popAt(e.clientX - rect.left, e.clientY - rect.top);
+});
+function loop() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (var i = bubbles.length - 1; i >= 0; i = i - 1) {
+    var b = bubbles[i];
+    if (reduce) {
+      b.life = b.life - 0.003;
+      if (b.life <= 0) { bubbles.splice(i, 1); countEscaped(); continue; }
+    } else {
+      b.y = b.y - b.vy;
+      if (b.y < -b.r) { bubbles.splice(i, 1); countEscaped(); continue; }
+    }
+    ctx.globalAlpha = reduce ? Math.max(0, b.life) * 0.9 : 0.85;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fillStyle = "hsl(" + b.hue + " " + SAT + "% 70%)";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(255,255,255,0.8)";
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(loop);
+}
+resetSpawner();
+loop();
+console.log("Bubble game ready.");`;
+
+  return { html, css, js };
+}
+
+const popTheBubbles = popTheBubblesFiles(POP_BUBBLES_DEFAULTS);
+
 // The gallery list. `apps/web/scripts/check-templates.ts` gates its invariants
 // in CI (fragment HTML, valid JS, no banned APIs, unique ids, label coverage,
 // and the mirror in apps/api/src/routes/config.ts). Keep the two lists in sync.
@@ -1006,6 +1139,65 @@ export const TEMPLATES: StarterTemplate[] = [
       generate: tapPetFiles,
     },
   },
+  {
+    id: "pop-the-bubbles",
+    title: "Pop the Bubbles",
+    description: "Pop the bubbles before they float away.",
+    tier: "explorer",
+    emoji: "🫧",
+    files: popTheBubbles,
+    knobs: {
+      specs: [
+        {
+          kind: "slider",
+          id: "spawnSpeed",
+          label: "Spawn speed",
+          hint: "How quickly new bubbles appear.",
+          min: 1,
+          max: 10,
+          step: 1,
+          default: 4,
+        },
+        {
+          kind: "slider",
+          id: "bubbleSize",
+          label: "Bubble size",
+          hint: "Big bubbles are easier to pop.",
+          min: 24,
+          max: 64,
+          step: 4,
+          default: 40,
+        },
+        {
+          kind: "choice",
+          id: "colourSet",
+          label: "Colours",
+          hint: "Pick the bubble colours.",
+          options: [
+            { value: "sea", label: "Sea", swatch: "#38bdf8" },
+            { value: "candy", label: "Candy", swatch: "#f472b6" },
+            { value: "mono", label: "Mono", swatch: "#94a3b8" },
+          ],
+          default: "sea",
+        },
+        {
+          kind: "toggle",
+          id: "speedsUp",
+          label: "Speeds up",
+          hint: "Get a little faster every 10 pops.",
+          default: true,
+        },
+        {
+          kind: "toggle",
+          id: "sound",
+          label: "Sound",
+          hint: "Play a pop sound.",
+          default: true,
+        },
+      ],
+      generate: popTheBubblesFiles,
+    },
+  },
 ];
 
 /**
@@ -1036,6 +1228,7 @@ export const PROJECT_KINDS: Record<string, string> = {
   "mini-chatbot": "Chatbot",
   "silly-sound-machine": "Sound machine",
   "tap-pet": "Tap pet",
+  "pop-the-bubbles": "Bubble pop",
 };
 
 /** Human label for a project's template id — never show `lesson:*` to a child. */
