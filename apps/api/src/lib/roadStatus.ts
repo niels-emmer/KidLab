@@ -40,3 +40,26 @@ export function deriveRoadStatus(profileId: string): DerivedRoadStatus {
     : STATUS_LADDER[0];
   return { status, chaptersDone: completedChapters.length };
 }
+
+/** One chapter complete: every lesson understood and every required gate passed. */
+export function chapterCompleted(profileId: string, chapterSlug: string): boolean {
+  const rows = getDb().select().from(schema.progress).where(eq(schema.progress.profileId, profileId)).all();
+  const lessons = new Set<string>();
+  const challenges = new Set<string>();
+  for (const row of rows) {
+    if (row.kind === 'lesson') lessons.add(row.slug);
+    else challenges.add(row.slug);
+  }
+  const chapterLessons = Object.entries(LESSON_ROAD).filter(([, road]) => road.chapterSlug === chapterSlug);
+  return (
+    chapterLessons.length > 0 &&
+    chapterLessons.every(
+      ([slug, road]) =>
+        lessons.has(slug) && road.requiredChallengeSlugs.every((gate) => challenges.has(gate)),
+    )
+  );
+}
+
+export function allChaptersCompleted(profileId: string): boolean {
+  return ROAD_CHAPTERS.every((chapter) => chapterCompleted(profileId, chapter.slug));
+}

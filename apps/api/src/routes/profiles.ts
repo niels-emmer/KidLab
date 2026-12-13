@@ -126,6 +126,8 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
       // weekly wins so a removed kid cannot linger as a champion.
       sqlite.prepare('DELETE FROM activity_events WHERE profile_id = ?').run(id);
       sqlite.prepare('DELETE FROM weekly_champions WHERE profile_id = ?').run(id);
+      // Certificates are personal data too; remove them with the learner.
+      sqlite.prepare('DELETE FROM certificates WHERE profile_id = ?').run(id);
       sqlite.prepare('DELETE FROM profiles WHERE id = ?').run(id);
       if (accountId) {
         sqlite.prepare('DELETE FROM sessions WHERE account_id = ?').run(accountId);

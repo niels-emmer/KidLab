@@ -2,6 +2,7 @@ import * as React from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
+  Award,
   BookOpen,
   ChevronDown,
   ChevronRight,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import { ThemeToggle } from "@/contexts/ThemeProvider";
 import { tierLabel, useProfile } from "@/contexts/ProfileProvider";
+import { CertificateOverlay } from "@/components/CertificateOverlay";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -237,6 +239,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onNavigate={() => setStuffOpen(false)}
               >
                 My trophies
+              </SheetLink>
+              <SheetLink
+                to="/certificates"
+                icon={<Award className="size-5" />}
+                onNavigate={() => setStuffOpen(false)}
+              >
+                My certificates
               </SheetLink>
             </ul>
 
@@ -546,6 +555,7 @@ export function ShellLayout() {
   return (
     <AppShell>
       <Outlet />
+      <CertificateOverlay />
     </AppShell>
   );
 }

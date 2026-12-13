@@ -196,6 +196,71 @@ export interface Road {
   showStatusSummary: boolean;
 }
 
+// --- Certificates (P5) ------------------------------------------------------
+
+export interface CertificateLesson {
+  slug: string;
+  title: string;
+}
+
+export interface ChapterCertificatePayload {
+  kind: "chapter";
+  chapterSlug: string;
+  chapterTitle: string;
+  chapterOrder: number;
+  themeLine: string;
+  status: RoadStatus;
+  lessons: CertificateLesson[];
+  lessonCount: number;
+  nextChapterTitle: string | null;
+}
+
+export interface FinalCertificatePayload {
+  kind: "final";
+  status: RoadStatus;
+  roadTitle: string;
+  chapters: Array<{
+    slug: string;
+    title: string;
+    order: number;
+    themeLine: string;
+    lessons: CertificateLesson[];
+  }>;
+  lessonCount: number;
+  exerciseCount: number;
+}
+
+export type CertificatePayload = ChapterCertificatePayload | FinalCertificatePayload;
+
+/**
+ * An issued certificate. `childName`, `statusName` and `payload` are snapshots
+ * captured at issue time, so a later rename or chapter edit never changes them.
+ */
+export interface Certificate {
+  id: string;
+  profileId: string;
+  kind: "chapter" | "final";
+  chapterSlug: string | null;
+  serial: string;
+  childName: string;
+  statusId: string;
+  statusName: string;
+  issuedAt: string;
+  seenAt: string | null;
+  payload: CertificatePayload;
+}
+
+export interface CertificatesResponse {
+  certificates: Certificate[];
+  /** The one unseen chapter certificate that should fire the overlay. */
+  pending: Certificate | null;
+}
+
+export interface ParentCertificates {
+  kids: Array<{ id: string; name: string; avatar: string; tier: Tier }>;
+  certificates: Certificate[];
+}
+
 export interface ChallengeCheckSpec {
   id: string;
   label: string;
@@ -1034,6 +1099,15 @@ function jsonBody(body: unknown): RequestInit {
   return { method: "POST", body: JSON.stringify(body) };
 }
 
+/**
+ * P5: a completed exercise or understand-press can issue a chapter certificate.
+ * The overlay listens for this event and re-reads `/certificates`, so it appears
+ * on the page the child is already on.
+ */
+export function notifyProgressChanged(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("kidlab:progress"));
+}
+
 export const api = {
   health: () => request<HealthStatus>("/health"),
   config: () => request<AppConfig>("/config"),
@@ -1118,7 +1192,7 @@ export const api = {
     ),
   getChallenge: (slug: string) =>
     request<Challenge>(`/challenges/${encodeURIComponent(slug)}`),
-  checkChallenge: (
+  checkChallenge: async (
     slug: string,
     files: ProjectFiles,
     extra?: {
@@ -1131,13 +1205,19 @@ export const api = {
       order?: string[];
       tree?: HtmlLabNode[];
     },
-  ) =>
-    request<ChallengeCheckResponse>(`/challenges/${encodeURIComponent(slug)}/check`, {
-      // The contract names the body `{files}`; the behaviour notes say `{html,css,js}`.
-      // Send both shapes so either API reader is satisfied.
-      method: "POST",
-      body: JSON.stringify({ ...files, files, ...(extra ?? {}) }),
-    }),
+  ) => {
+    const result = await request<ChallengeCheckResponse>(
+      `/challenges/${encodeURIComponent(slug)}/check`,
+      {
+        // The contract names the body `{files}`; the behaviour notes say `{html,css,js}`.
+        // Send both shapes so either API reader is satisfied.
+        method: "POST",
+        body: JSON.stringify({ ...files, files, ...(extra ?? {}) }),
+      },
+    );
+    notifyProgressChanged();
+    return result;
+  },
   simulateChallenge: (slug: string, ruleIds: string[], ticks?: number) =>
     request<SimulateResponse>(`/challenges/${encodeURIComponent(slug)}/simulate`, {
       method: "POST",
@@ -1160,11 +1240,30 @@ export const api = {
 
   // --- Progress -----------------------------------------------------------
   getProgress: () => request<ProgressSummary>("/progress"),
-  markProgress: (kind: "challenge" | "lesson", slug: string) =>
-    request<{ ok: true; mastered: boolean | null }>("/progress", jsonBody({ kind, slug })),
+  markProgress: async (kind: "challenge" | "lesson", slug: string) => {
+    const result = await request<{ ok: true; mastered: boolean | null }>(
+      "/progress",
+      jsonBody({ kind, slug }),
+    );
+    notifyProgressChanged();
+    return result;
+  },
   /** The derived Road state for this profile (chapters, states, resume, status). */
   getRoad: () => request<Road>("/road"),
   markRoadSummarySeen: () => request<{ ok: true }>("/road/summary-seen", { method: "POST" }),
+
+  // --- Certificates (P5) --------------------------------------------------
+  getCertificates: () => request<CertificatesResponse>("/certificates"),
+  getCertificate: (id: string) =>
+    request<{ certificate: Certificate }>(`/certificates/${encodeURIComponent(id)}`),
+  markCertificateSeen: (id: string) =>
+    request<{ ok: true }>(`/certificates/${encodeURIComponent(id)}/seen`, { method: "POST" }),
+  parentCertificates: (profileId?: string) =>
+    parentFetch<ParentCertificates>(
+      profileId
+        ? `/parent/certificates?profileId=${encodeURIComponent(profileId)}`
+        : "/parent/certificates",
+    ),
   importProgress: (body: { challenges?: string[]; lessons?: string[] }) =>
     request<{ ok: true; imported: number }>("/progress/import", jsonBody(body)),
 

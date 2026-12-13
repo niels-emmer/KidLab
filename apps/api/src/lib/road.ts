@@ -13,6 +13,7 @@ import {
   awardRoad,
   roadAwardsCutoverAt,
 } from './gamification';
+import { ensureChapterCertificate, ensureFinalCertificate } from './certificates';
 import { deriveRoadStatus } from './roadStatus';
 
 /**
@@ -185,8 +186,12 @@ export function ensureLessonMastery(profileId: string, slug: string): LessonMast
 
   if (chapter && chapterComplete(profileId, chapter.slug, rows, sets)) {
     awardChapter(profileId, { slug: chapter.slug, title: chapter.title }, at);
+    // P5: issue the chapter keepsake on the same real transition. It is
+    // idempotent on (profile, chapter), so a re-read never duplicates it.
+    ensureChapterCertificate(profileId, chapter.slug, at);
     if (ROAD_CHAPTERS.every((candidate) => chapterComplete(profileId, candidate.slug, rows, sets))) {
       awardRoad(profileId, at);
+      ensureFinalCertificate(profileId, at);
     }
   }
   return mastery;

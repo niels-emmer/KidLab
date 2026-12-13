@@ -6,6 +6,7 @@ import { FamilyStatsCard } from "@/components/FamilyStatsCard";
 import { ProfilesTab } from "@/pages/parent/ProfilesTab";
 import { InvitesTab } from "@/pages/parent/InvitesTab";
 import { LessonsTab } from "@/pages/parent/LessonsTab";
+import { CertificatesTab } from "@/pages/parent/CertificatesTab";
 import { LogsTab } from "@/pages/parent/LogsTab";
 import { SettingsTab } from "@/pages/parent/SettingsTab";
 import { StatsTab } from "@/pages/parent/StatsTab";
@@ -59,6 +60,7 @@ export function ParentPage() {
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="profiles">Kids</TabsTrigger>
+          <TabsTrigger value="certificates">Certificates</TabsTrigger>
           <TabsTrigger value="stats">Stats</TabsTrigger>
           <TabsTrigger value="invites">Invites</TabsTrigger>
           <TabsTrigger value="lessons">Lessons</TabsTrigger>
@@ -68,6 +70,9 @@ export function ParentPage() {
 
         <TabsContent value="profiles">
           <ProfilesTab />
+        </TabsContent>
+        <TabsContent value="certificates">
+          <CertificatesTab />
         </TabsContent>
         <TabsContent value="stats">
           <StatsTab

@@ -133,6 +133,28 @@ Rules for editing the map:
   is embedded). Passing there writes the same `progress(kind='challenge')` row, so
   the gate has one server truth regardless of where it was passed.
 
+### Certificate copy (P5)
+
+Chapter and final certificates take their wording from this map and the seed:
+
+- a chapter certificate uses `ROAD_CHAPTERS[].title` / `themeLine` / `statusId`
+  and the lesson titles from the `lessons` rows;
+- the final certificate uses all six chapter titles, the lesson counts and the
+  `coding-wizard` status.
+
+**The issue-time snapshot is authoritative.** Issued certificates store
+`child_name`, `status_name` and a `payload` copy of those titles and counts, so
+editing a chapter title, a lesson title or a child's name changes only
+*certificates issued afterwards*; an existing print view keeps the words it was
+awarded with. There is no `CONTENT_REVISION` bump for that reason (no seed row
+changes), but if you rename a chapter, expect new certificates to use the new
+name while old ones stay as printed.
+
+Serial format is `KIDLAB-<UTC year>-<4 digits>`; the format and the
+"family keepsake, not an official qualification" footer live in
+`apps/api/src/lib/certificates.ts` and
+`apps/web/src/components/CertificateSheet.tsx`, not in the curriculum seed.
+
 ### Lesson Q&A chips (P3)
 
 Every lesson gets three curated suggested questions in

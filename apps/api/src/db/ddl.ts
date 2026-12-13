@@ -213,6 +213,26 @@ CREATE TABLE IF NOT EXISTS weekly_champions (
   points INTEGER NOT NULL,
   awarded_at INTEGER NOT NULL
 );
+
+-- P5 certificates. The payload is an immutable snapshot of what was awarded, so a
+-- later profile rename or chapter edit never rewrites an issued certificate.
+CREATE TABLE IF NOT EXISTS certificates (
+  id TEXT PRIMARY KEY,
+  profile_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('chapter','final')),
+  chapter_slug TEXT,
+  serial TEXT NOT NULL,
+  child_name TEXT NOT NULL,
+  status_id TEXT NOT NULL,
+  status_name TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  issued_at INTEGER NOT NULL,
+  seen_at INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS certificates_once_idx
+  ON certificates(profile_id, kind, IFNULL(chapter_slug, ''));
+CREATE UNIQUE INDEX IF NOT EXISTS certificates_serial_idx ON certificates(serial);
+CREATE INDEX IF NOT EXISTS certificates_profile_idx ON certificates(profile_id, issued_at);
 `;
 
 /**

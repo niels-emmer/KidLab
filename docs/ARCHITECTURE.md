@@ -62,7 +62,7 @@ apps/api/
                           simulators, allowlist validation and grading. Dependency-free.
   src/routes/*.ts         health, config, auth, setup, invites, profiles,
                           progress, projects, lessons, challenges, run, mentor,
-                          agent, parent, scoreboard, road.
+                          agent, parent, scoreboard, road, certificates.
   src/lib/password.ts     scrypt hashes, password policy, invite codes.
   src/lib/session.ts      httpOnly session cookie <-> hashed sessions row; preview cookie.
   src/lib/runtime.ts      DB-backed operator settings that override .env at runtime.
@@ -78,6 +78,8 @@ apps/api/
   src/lib/gamification.ts server-authoritative points, ISO weeks, caps, badges,
                           backfill and weekly-champion sweep.
   src/lib/roadStatus.ts   The single status derivation from completed chapters.
+  src/lib/certificates.ts Idempotent chapter/final issuance, serial allocation,
+                          name/payload snapshots, migration backfill, overlay marker.
   src/lib/store.ts        settings helpers, dayKey, ai_usage counters.
   src/lib/validate.ts     Zod schemas for every request body.
   src/lib/http.ts         fail/notFound/badRequest, requireParent, toIso.
@@ -86,6 +88,8 @@ apps/web/
   src/main.tsx            ErrorBoundary > ThemeProvider > ToastProvider > Router > Profile.
   src/App.tsx             Routes; lazy-loads ChallengeDetail and StudioEditor (CodeMirror).
   src/components/AppShell.tsx  Header nav, profile chip, theme toggle, footer, PageHeading.
+  src/components/CertificateOverlay.tsx  One-time chapter celebration (CSS confetti).
+  src/components/CertificateSheet.tsx    The printable black-on-white keepsake.
   src/components/Art.tsx       Tier room backdrops, mascot poses, artefact icons.
   src/components/RoadArt.tsx   Road art renderer: inline SVG data + RoadPoster fallback.
   src/components/RoadPoster.tsx  Local poster fallback (accent tile + concept icon).
@@ -106,8 +110,9 @@ apps/web/
   src/components/SettingsDialogs.tsx AI/email/server dialogs (used by Parent).
   src/pages/*.tsx         Launch, Login, Join, Migration, Reset, Home, Road, Learn,
                           LessonDetail, Challenges, ChallengeDetail, Studio,
-                          StudioEditor, Scoreboard, Parent (+ parent/ tabs:
-                          Profiles, Stats, Invites, Lessons, Logs, Settings).
+                          StudioEditor, Scoreboard, Certificates, CertificatePrint,
+                          Parent (+ parent/ tabs: Profiles, Certificates, Stats,
+                          Invites, Lessons, Logs, Settings).
   src/lib/api.ts          Typed fetch client, ApiError, session cookie.
   src/lib/templates.ts    20 starter templates with per-template knob schemas.
   src/lib/sandboxes.ts    File trios for the four learning-flow sandboxes
@@ -146,7 +151,8 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | `ai_usage` | `id` PK · `profile_id` · `day` TEXT `YYYY-MM-DD` · `count` INT — unique `(profile_id, day)` |
 | `activity_events` | `id` PK · `profile_id` (idx) · `kind` CHECK(lesson,challenge,project,version,agent_test,streak,lesson_mastered,chapter,road) · `slug` · `points` INT · `meta` JSON null · `created_at` (idx) — unique `(profile_id, kind, slug)`; the P4 kinds are added by a one-time table rebuild in `db/migrations.ts` |
 | `weekly_champions` | `week_start` TEXT `YYYY-MM-DD` PK · `profile_id` · `points` INT · `awarded_at` |
-| `settings` | `key` PK · `value` JSON — holds `parent_pin` (legacy only), `daily_ai_limit_default`, `leaderboard_enabled`, `runtime_config`, `activity_backfill_v1`, `seeded_v1`, `seeded_v2`, `content_revision`, `setup_complete` |
+| `certificates` | `id` PK · `profile_id` (idx) · `kind` CHECK(chapter,final) · `chapter_slug` null · `serial` (unique) · `child_name` (snapshot) · `status_id` · `status_name` · `payload` JSON (immutable chapter/lesson/status snapshot) · `issued_at` · `seen_at` null — unique `(profile_id, kind, IFNULL(chapter_slug,''))` makes issuance idempotent |
+| `settings` | `key` PK · `value` JSON — holds `parent_pin` (legacy only), `daily_ai_limit_default`, `leaderboard_enabled`, `runtime_config`, `activity_backfill_v1`, `road_awards_cutover_v1`, `schema_activity_kinds_v2`, `certificates_backfill_v1`, `seeded_v1`, `seeded_v2`, `content_revision`, `setup_complete` |
 
 `projects.files` and `project_versions.files` hold `{ html, css, js, state? }`;
 `challenges.starter_files` and `mentor_logs.code` hold `{ html, css, js }`.
@@ -194,6 +200,10 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | POST | `/api/progress/import` | One-time localStorage import (no lock check) | session |
 | GET | `/api/road` | Derived road: chapters, lesson states, resume, status, progress, `showStatusSummary` | session |
 | POST | `/api/road/summary-seen` | Idempotently dismiss the grandfathered status card for this profile | session |
+| GET | `/api/certificates` | The child's certificates plus the one unseen chapter certificate (`pending`) | learner profile |
+| POST | `/api/certificates/:id/seen` | Record the overlay dismissal (idempotent); owner or parent | own profile / **Parent** |
+| GET | `/api/certificates/:id` | The print payload; owner or parent, never another kid | own profile / **Parent** |
+| GET | `/api/parent/certificates` | `?profileId=`; kids plus issued certificates for the Grown-ups tab | **Parent** |
 | GET | `/api/lessons` | `?tier=` filter (includes `both`); each row has `challengeSlugs`, `makeTemplateId`, `alternativeTemplateIds`, `chapterSlug`, `chapterPosition`, `requiredChallengeSlugs`, `heroArt` | — |
 | GET | `/api/lessons/:slug` | Full lesson incl. `starter`, `challengeSlugs` and the road fields; adds `ask` (`used/limit/remaining`) when a learner session is present | — |
 | POST | `/api/lessons/:slug/ask` | Lesson Q&A; locked `409`, caps `429` with `remaining`, offline `503`; returns reply + counter | session |
@@ -351,12 +361,57 @@ profile has a non-`noob` status and `profiles.road_summary_seen` is false. The
 Road page dismisses it through the idempotent `POST /api/road/summary-seen`, so a
 second device never shows the card again; a fresh `noob` profile never sees it.
 
+## Certificates (P5)
+
+`lib/certificates.ts` owns issuance. A row is an **immutable snapshot**: `child_name`,
+`status_id` / `status_name` and `payload` (chapter/lesson titles, counts, next chapter)
+are copied at issue time, so a later profile rename or chapter edit never rewrites an
+already-issued certificate. The payload is what the print view renders; the live
+chapter map is never consulted for an existing row.
+
+**Issuance is idempotent.** The unique index on
+`(profile_id, kind, IFNULL(chapter_slug,''))` means one chapter certificate per
+profile+chapter and one final certificate per profile. `ensureChapterCertificate()`
+is called from `ensureLessonMastery()` on the same real transition that writes
+`lesson_mastered`/`chapter`; `ensureFinalCertificate()` runs when `road:v2` lands.
+Both re-check completion themselves, so an incomplete or locked chapter never
+issues. Preview profiles are excluded.
+
+**Serials** are human-readable per UTC year: `KIDLAB-<year>-<4 digits>` (for
+example `KIDLAB-2026-0007`). `nextSerial()` reads the highest serial for that year
+and adds one; the unique serial index turns a concurrent collision into a retry
+with the next number rather than a duplicate.
+
+**Grandfathering.** `backfillCertificates()` runs once behind
+`settings.certificates_backfill_v1` at boot. For every non-preview profile it
+issues a certificate for each **already completed** chapter (and the final if
+every chapter is complete). A chapter completed after the P4 cutover (there is a
+`chapter` event at/after `road_awards_cutover_v1`) is live: its certificate is
+unseen so the child gets the overlay. Older evidence is issued at the cutover
+timestamp and marked seen, so a 1.6 child is not ambushed by old celebrations.
+Re-running the backfill adds nothing.
+
+**Overlay.** `certificates.seen_at` is the server marker. `GET /api/certificates`
+returns `pending` = the oldest unseen chapter certificate; `POST
+/api/certificates/:id/seen` sets it idempotently. The overlay is mounted in
+`AppShell` for learner pages and listens for a `kidlab:progress` event fired by
+the progress/challenge-check client methods, so it appears immediately after the
+last exercise without a reload. Dismissing on one device therefore hides it on
+every device; the final certificate is marked seen at issue and never fires the
+chapter overlay.
+
+**Print.** `/certificates/:id` (owner or parent) renders `CertificateSheet`, always
+black on white. `index.css` sizes it to one page at 186 mm × 255 mm, which fits
+both A4 (210×297) and Letter (216×279) at 10 mm margins, and hides the app header,
+footer and mobile nav. Printing needs no external assets; the browser's own
+header/footer is the only thing the print dialog must turn off.
+
 ## Startup and seed sequence
 
 1. `start()` → `initDb()`: create `DATA_DIR`, `DATA_DIR/media`, open
    `kidlab.sqlite`, set WAL / `foreign_keys` / `busy_timeout`, run `DDL` (which
-   also creates `activity_events` and `weekly_champions` on an older database),
-   apply `COLUMN_MIGRATIONS` + `POST_MIGRATION_DDL`, then run
+   also creates `activity_events`, `weekly_champions` and `certificates` on an
+   older database), apply `COLUMN_MIGRATIONS` + `POST_MIGRATION_DDL`, then run
    `migrateActivityKinds()` and `ensureRoadAwardsCutover()` (P4).
 2. `seedIfNeeded()` runs in generations, all idempotent:
    - **v1** (`seeded_v1`): demo profiles (`prof_alex` builder 🚀, `prof_sam`
@@ -389,8 +444,10 @@ second device never shows the card again; a fresh `noob` profile never sees it.
    issues claim invites for passwordless profiles. `GET /api/config` exposes both
    flags. The `setup_complete` sentinel is still written for compatibility.
    Then `backfillActivity()` turns pre-gamification `progress` and `projects`
-   rows into `activity_events` once (sentinel `activity_backfill_v1`), and
-   `sweepChampions()` settles every ISO week that closed while the app was off.
+   rows into `activity_events` once (sentinel `activity_backfill_v1`),
+   `sweepChampions()` settles every ISO week that closed while the app was off,
+   and `backfillCertificates()` issues grandfathered chapter/final certificates
+   once (sentinel `certificates_backfill_v1`).
 3. `buildApp()`: helmet (CSP disabled here because the SPA sets its own iframe CSP),
    body parser that accepts empty JSON bodies as `{}`, CORS only when not production,
    rate-limit plugin registered but non-global, routes, `/media`, static SPA.

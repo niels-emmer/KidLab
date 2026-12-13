@@ -25,8 +25,10 @@ import { inviteRoutes } from './routes/invites';
 import { progressRoutes } from './routes/progress';
 import { scoreboardRoutes } from './routes/scoreboard';
 import { roadRoutes } from './routes/road';
+import { certificateRoutes } from './routes/certificates';
 import { purgeExpiredSessions } from './lib/session';
 import { backfillActivity, sweepChampions } from './lib/gamification';
+import { backfillCertificates } from './lib/certificates';
 import { ensurePreviewProfiles } from './lib/preview';
 import { initSetupToken } from './lib/setupToken';
 import { trustProxySetting } from './lib/runtime';
@@ -120,6 +122,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(progressRoutes, { prefix: '/api' });
   await app.register(scoreboardRoutes, { prefix: '/api' });
   await app.register(roadRoutes, { prefix: '/api' });
+  await app.register(certificateRoutes, { prefix: '/api' });
 
   // --- Media (Range-capable) -----------------------------------------
   app.get('/media/*', async (req, reply) => {
@@ -161,6 +164,8 @@ export async function start(): Promise<void> {
   // History -> events once, then settle any week that closed while we were off.
   backfillActivity();
   sweepChampions();
+  // P5: issue grandfathered chapter/final certificates once, on the release date.
+  backfillCertificates();
   purgeExpiredSessions();
 
   fs.mkdirSync(paths.media, { recursive: true });

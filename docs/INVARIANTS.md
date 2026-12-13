@@ -559,3 +559,46 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
   `apps/api/src/routes/road.ts`, `apps/api/src/routes/profiles.ts`,
   `apps/web/src/pages/Home.tsx`, `Scoreboard.tsx`, `Road.tsx`,
   `pages/parent/ProfilesTab.tsx`.
+
+### INV-29 — Certificates are issued once, only on completion, and never rewritten
+
+- **Rule.** A certificate exists only because a real chapter (or the whole road)
+  is complete. Issuance is **idempotent**: the unique index on
+  `(profile_id, kind, IFNULL(chapter_slug,''))` permits one chapter certificate
+  per profile+chapter and one final certificate per profile, so a duplicate
+  completion, a retry or a re-read never creates a second row. A chapter
+  certificate is created from `ensureLessonMastery()` on the same transition that
+  writes the path awards; the final from the `road:v2` transition. Both helpers
+  re-check completion themselves, so a locked or incomplete chapter and a
+  preview/demo profile never issue.
+  `child_name`, `status_id` / `status_name` and `payload` are **snapshots captured
+  at issue**. A later profile rename, chapter rename or status edit must not
+  rewrite an issued certificate; the print view renders the snapshot, not the
+  live map. Serials are `KIDLAB-<year>-<4 digits>` and unique; a collision is
+  retried with the next number.
+  The grandfathered backfill runs once behind `certificates_backfill_v1`, issues
+  only chapters that are already complete, dates them at the P4 cutover
+  (`road_awards_cutover_v1`) and marks them seen so no old celebration fires. A
+  chapter completed after the cutover is live and keeps its unseen overlay
+  marker. The overlay is once per chapter per profile, recorded server-side in
+  `certificates.seen_at`; dismissing on one device hides it on every device.
+  Access is scoped: `GET /api/certificates` returns only the session profile's
+  certificates; `GET`/`POST /api/certificates/:id[/seen]` allow the owning kid or
+  a parent and never another kid (403, no IDOR); the parent list is
+  parent-only. Deleting a profile deletes its certificates.
+- **Why.** A reprint must be the certificate that was actually earned, not a
+  rewrite of history; a non-idempotent issue would let a reload mint duplicates;
+  and a certificate reachable by profile id alone would leak another child's
+  name and status.
+- **Where.** `apps/api/src/lib/certificates.ts` (`ensureChapterCertificate`,
+  `ensureFinalCertificate`, `insertCertificate`, `nextSerial`,
+  `backfillCertificates`, `firstUnseenChapterCertificate`, `markCertificateSeen`,
+  `listCertificates`, `parentCertificates`),
+  `apps/api/src/lib/road.ts` (issuance on the mastery transition),
+  `apps/api/src/routes/certificates.ts`, `apps/api/src/db/ddl.ts` / `schema.ts`,
+  `apps/api/src/routes/profiles.ts` (cascade delete),
+  `apps/web/src/components/CertificateOverlay.tsx`,
+  `apps/web/src/components/CertificateSheet.tsx`,
+  `apps/web/src/pages/Certificates.tsx`, `CertificatePrint.tsx`,
+  `apps/web/src/pages/parent/CertificatesTab.tsx`, `apps/web/src/index.css`
+  (print sheet).

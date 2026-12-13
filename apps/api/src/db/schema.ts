@@ -308,6 +308,21 @@ export const weeklyChampions = sqliteTable('weekly_champions', {
   awardedAt: integer('awarded_at').notNull(),
 });
 
+export const certificates = sqliteTable('certificates', {
+  id: text('id').primaryKey(),
+  profileId: text('profile_id').notNull(),
+  kind: text('kind', { enum: ['chapter', 'final'] }).notNull(),
+  chapterSlug: text('chapter_slug'),
+  serial: text('serial').notNull(),
+  childName: text('child_name').notNull(),
+  statusId: text('status_id').notNull(),
+  statusName: text('status_name').notNull(),
+  /** Immutable snapshot: chapter(s), status, lesson count, titles at issue. */
+  payload: text('payload', { mode: 'json' }).notNull(),
+  issuedAt: integer('issued_at').notNull(),
+  seenAt: integer('seen_at'),
+});
+
 export type Account = typeof accounts.$inferSelect;
 export type Profile = typeof profiles.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
@@ -323,3 +338,4 @@ export type AiUsage = typeof aiUsage.$inferSelect;
 export type Setting = typeof settings.$inferSelect;
 export type ActivityEvent = typeof activityEvents.$inferSelect;
 export type WeeklyChampion = typeof weeklyChampions.$inferSelect;
+export type Certificate = typeof certificates.$inferSelect;

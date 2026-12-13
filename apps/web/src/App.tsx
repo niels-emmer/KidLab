@@ -14,6 +14,8 @@ import { ChallengesPage } from "@/pages/Challenges";
 import { StudioPage } from "@/pages/Studio";
 import { ParentPage } from "@/pages/Parent";
 import { ScoreboardPage } from "@/pages/Scoreboard";
+import { CertificatesPage } from "@/pages/Certificates";
+import { CertificatePrintPage } from "@/pages/CertificatePrint";
 
 // CodeMirror lives in these routes, so load them on demand to keep the initial bundle small.
 const ChallengeDetailPage = React.lazy(() =>
@@ -42,6 +44,14 @@ function RequireKid({ children }: { children: React.ReactNode }) {
   if (!account) return <Navigate to="/" replace state={{ from: location.pathname }} />;
   if (account.role === "parent" && !isPreview) return <Navigate to="/parent" replace />;
   if (!profile) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
+/** Any signed-in account (the certificate print view is kid-owned or parent-read). */
+function RequireSession({ children }: { children: React.ReactNode }) {
+  const { account, loading } = useProfile();
+  if (loading) return <LoadingState label="Checking your access…" className="py-24" />;
+  if (!account) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 
@@ -126,6 +136,22 @@ export function App() {
             <RequireKid>
               <ScoreboardPage />
             </RequireKid>
+          }
+        />
+        <Route
+          path="/certificates"
+          element={
+            <RequireKid>
+              <CertificatesPage />
+            </RequireKid>
+          }
+        />
+        <Route
+          path="/certificates/:id"
+          element={
+            <RequireSession>
+              <CertificatePrintPage />
+            </RequireSession>
           }
         />
         <Route

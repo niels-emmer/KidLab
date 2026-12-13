@@ -1,10 +1,10 @@
 # PLAN — Road to Coding (KidLab 2.0)
 
-**Status:** **P0 (foundations) + P1 (the gated road) + P2 (anatomy and art) +
-P3 (lesson Q&A) + P4 (points, status, grandfathering) implemented** on
-`feat/road-2.0`, cut from `origin/main` (`fd04517`). P5 is **not started**.
-This file records what shipped, what is deliberately deferred, and the decisions
-still owed before P5.
+**Status:** **2.0 complete — P0 (foundations) + P1 (the gated road) + P2
+(anatomy and art) + P3 (lesson Q&A) + P4 (points, status, grandfathering) + P5
+(certificates) implemented** on `feat/road-2.0`, cut from `origin/main`
+(`fd04517`). This file records what shipped, what is deliberately deferred, and
+the decisions still owed after 2.0.
 
 Source of truth: the approved proposal
 `road-to-coding-proposal.md` (sections 3, 4, 9, 12, 13).
@@ -186,6 +186,34 @@ exercise-then-understand reach the same state. P4 hangs the
   1.6-fixture migration test; light/dark 390/1280 screenshots of Home, the
   trophy board and the summary card.
 
+## 2d. What P5 delivered (certificates)
+
+- **Table** — `certificates` (additive DDL): `id`, `profile_id`, `kind`
+  (`chapter|final`), nullable `chapter_slug`, unique human-readable `serial`,
+  issue-time `child_name`, `status_id`/`status_name`, immutable `payload` JSON
+  (chapter/lesson titles, counts, next chapter), `issued_at`, `seen_at`.
+- **Issuance** — `ensureChapterCertificate()` from `ensureLessonMastery()` on the
+  same real transition as the `chapter` award; `ensureFinalCertificate()` on
+  `road:v2`. Unique `(profile_id, kind, chapter_slug)` makes both idempotent;
+  incomplete chapters and preview profiles never issue.
+- **Serials** — `KIDLAB-<year>-<4 digits>`; highest-for-year + 1, unique serial
+  index, retry on collision.
+- **Snapshots** — name, status and payload are copied at issue, so a later
+  rename or chapter edit never rewrites a printed certificate.
+- **Grandfathering** — `backfillCertificates()` once behind
+  `certificates_backfill_v1`: completed chapters only, issued at the P4 cutover
+  date and marked seen; a post-cutover chapter keeps its unseen overlay.
+- **Overlay** — full-screen chapter celebration with status, chapter name, child
+  name and "Next: …"; once per chapter per profile via the server `seen_at`
+  marker, CSS confetti, reduced-motion and Radix focus handling.
+- **Pages** — `/certificates` shelf, `/certificates/:id` A4/Letter print view
+  (186 × 255 mm sheet, black on white, no external assets), child nav entry, and
+  the Grown-ups Certificates tab with reprint of any child's kept name.
+- **Evidence** — P5 tests for issuance/idempotence/completion-only/serials/
+  snapshot/backfill/scoping/cascade; headless PDFs at A4 and Letter (one page,
+  no clipping); light/dark 390/1280 screenshots of the overlay, shelf and print
+  view.
+
 ## 3. Deliberate deviations from the proposal
 
 | Proposal | Shipped | Why |
@@ -224,18 +252,45 @@ Booting the new build against it produced:
 | **P2 · Make it legible** | **Complete (P2a + P2b):** the lesson anatomy, the full 32-key art set (19 heroes, 6 banners, 7 badges), the registry/renderer/fallback, `docs/ROAD-ART.md`, the Noob/Tinkerer correction, and `check:art` requiring every key. |
 | **P3 · Ask about this lesson** | **Shipped:** `POST /api/lessons/:slug/ask`, the per-lesson/daily/AI caps, offline FAQ, `mentor_logs.kind` + `lesson_slug`, curated chips, the lesson ask box, and the parent setting. |
 | **P4 · Points & status** | **Shipped:** the `lesson_mastered` / `chapter` / `road` awards, the cutover/no-retro-pay migration, the project/agent-test caps, derived status on the board/Home/ Grown-ups, and the server-side summary marker. |
-| **P5 · Certificates** | `certificates` table, chapter overlay, `/certificates[/:id]`, print CSS, final certificate, parent print path. |
+| **P5 · Certificates** | **Shipped:** the `certificates` table, idempotent chapter/final issuance, serials and snapshots, the one-time grandfather backfill, the chapter overlay, `/certificates[/:id]`, A4/Letter print CSS, and the parent reprint path. |
 
 ---
 
-## 6. Decisions owed before P5
+## 6. Decisions left after 2.0
 
 1. **Code gates** — keep the link-out, or invest in an embedded editor? Embedding
    is the bigger job and overlaps the challenge page.
 2. **Chapters table** — keep seed constants (current), or promote to a table so a
-   parent can rename/reorder chapters?
-3. **Summary card dismissal** — currently localStorage per browser/profile. If a
-   child uses two devices, the card can appear twice. Acceptable, or store a
-   per-profile "seen" marker on the server?
+   parent can rename/reorder chapters? Certificate snapshots make a rename safe
+   for already-issued rows, so this is now a purely editorial decision.
+3. **Certificate presentation** — the current sheet is typographic and
+   monochrome. Adding the Paper Path chapter art is possible later, but it would
+   make the print view larger and heavier; keep print simple unless asked.
 
-The art style is approved ("Paper Path") and P2b completed the set.
+The former summary-dismissal question is resolved: P4 stores
+`profiles.road_summary_seen` on the server, and P5 does the same for the
+certificate overlay (`certificates.seen_at`).
+
+## 7. Deploy order for 2.0 (no data loss)
+
+The upgrade is in-place and additive; the only destructive SQL is a one-time
+table rebuild that copies every row.
+
+1. **Back up before pulling.** Stop the container (or quiesce writes), then copy
+   `${DATA_DIR}/kidlab.sqlite` **and** its `-wal`/`-shm` siblings (or run the
+   documented SQLite `.backup`). Copy `${DATA_DIR}/media` too. Record the running
+   image tag.
+2. **Deploy the 2.0 image, keep the same `/data` volume.** Do not delete the
+   volume. Do not run a fresh install against the old DB.
+3. **First boot applies, in order:** `DDL` (adds `certificates` and the P4
+   columns), `COLUMN_MIGRATIONS`, `migrateActivityKinds()` (rebuild
+   `activity_events` once, preserving rows/indexes),
+   `ensureRoadAwardsCutover()` (writes `road_awards_cutover_v1`),
+   `backfillActivity()`, `sweepChampions()`, `backfillCertificates()`
+   (`certificates_backfill_v1`). Each is a sentinel and safe to re-run.
+4. **Verify:** `/api/health`; log in as a kid; `/api/road` shows the same status
+   and no reset; `/api/certificates` shows only chapters that were actually
+   complete; the trophy board totals are unchanged; a grandfathered certificate
+   exists without an overlay.
+5. **Rollback:** stop, restore the backed-up SQLite file and media, redeploy the
+   previous image. Do not "downgrade" the rebuilt DB in place.
