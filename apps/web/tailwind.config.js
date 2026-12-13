@@ -107,6 +107,8 @@ export default {
         e2: "0 12px 32px -16px hsl(230 40% 12% / .28)",
         e3: "0 24px 64px -24px hsl(230 40% 12% / .40)",
         sticker: "0 6px 0 hsl(var(--secondary))",
+        button: "var(--shadow-button)",
+        "button-hover": "var(--shadow-button-hover)",
       },
       keyframes: {
         "fade-in": {

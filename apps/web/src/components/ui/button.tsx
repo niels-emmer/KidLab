@@ -9,17 +9,17 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-accent-coral text-[#1B1206] shadow-[var(--shadow-button)] hover:brightness-105 hover:shadow-[var(--shadow-button-hover)] active:translate-y-0.5",
+          "bg-accent-coral text-[#1B1206] shadow-button hover:brightness-105 hover:shadow-button-hover active:translate-y-0.5",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-[var(--shadow-button)] hover:bg-destructive/90 hover:shadow-[var(--shadow-button-hover)] active:translate-y-0.5",
+          "bg-destructive text-destructive-foreground shadow-button hover:bg-destructive/90 hover:shadow-button-hover active:translate-y-0.5",
         outline:
-          "border-2 border-border bg-card text-foreground shadow-[var(--shadow-button)] hover:border-accent-coral/60 hover:bg-accent-coral-soft hover:shadow-[var(--shadow-button-hover)] active:translate-y-0.5",
+          "border-2 border-border bg-card text-foreground shadow-button hover:border-accent-coral/60 hover:bg-accent-coral-soft hover:shadow-button-hover active:translate-y-0.5",
         secondary:
-          "bg-secondary text-secondary-foreground shadow-[var(--shadow-button)] hover:bg-secondary/80 hover:shadow-[var(--shadow-button-hover)] active:translate-y-0.5",
+          "bg-secondary text-secondary-foreground shadow-button hover:bg-secondary/80 hover:shadow-button-hover active:translate-y-0.5",
         ghost: "hover:bg-secondary hover:text-secondary-foreground",
         link: "text-primary underline-offset-4 hover:underline",
         success:
-          "bg-success text-success-foreground shadow-[var(--shadow-button)] hover:bg-success/90 hover:shadow-[var(--shadow-button-hover)] active:translate-y-0.5",
+          "bg-success text-success-foreground shadow-button hover:bg-success/90 hover:shadow-button-hover active:translate-y-0.5",
       },
       size: {
         default: "h-12 px-6 text-[17px]",
