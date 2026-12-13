@@ -125,12 +125,6 @@ function LessonCard({
             {makeRouteLabel(lesson.makeTemplateId)}
           </span>
         ) : null}
-        {lesson.videoUrl || lesson.videoPath ? (
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
-            <PlayCircle className="size-4" />
-            Video
-          </span>
-        ) : null}
       </span>
     </Link>
   );
