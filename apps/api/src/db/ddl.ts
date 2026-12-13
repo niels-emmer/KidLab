@@ -157,9 +157,14 @@ CREATE TABLE IF NOT EXISTS mentor_logs (
   id TEXT PRIMARY KEY,
   profile_id TEXT NOT NULL,
   mode TEXT NOT NULL,
+  -- 'mentor' for the drawer, 'lesson' for "Ask about this lesson". mode keeps
+  -- the existing mentor modes (explain|debug|hint|challenge) and is 'lesson'
+  -- for lesson questions, so the old log contract keeps working.
+  kind TEXT NOT NULL DEFAULT 'mentor',
   provider TEXT NOT NULL,
   code TEXT NOT NULL,
   question TEXT,
+  lesson_slug TEXT,
   reply TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
@@ -218,6 +223,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS profiles_account_idx
   ON profiles(account_id) WHERE account_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS accounts_email_idx
   ON accounts(email) WHERE email IS NOT NULL;
+CREATE INDEX IF NOT EXISTS mentor_logs_lesson_idx
+  ON mentor_logs(profile_id, lesson_slug);
 `;
 
 /**
@@ -307,5 +314,17 @@ export const COLUMN_MIGRATIONS: Array<{ table: string; column: string; ddl: stri
     table: 'lessons',
     column: 'hero_art',
     ddl: 'ALTER TABLE lessons ADD COLUMN hero_art TEXT',
+  },
+  // Lesson Q&A (P3): keep `mode` for the existing mentor modes, add a `kind`
+  // discriminator and the lesson slug. Existing rows become kind='mentor'.
+  {
+    table: 'mentor_logs',
+    column: 'kind',
+    ddl: "ALTER TABLE mentor_logs ADD COLUMN kind TEXT NOT NULL DEFAULT 'mentor'",
+  },
+  {
+    table: 'mentor_logs',
+    column: 'lesson_slug',
+    ddl: 'ALTER TABLE mentor_logs ADD COLUMN lesson_slug TEXT',
   },
 ];

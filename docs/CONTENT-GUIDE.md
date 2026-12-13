@@ -133,6 +133,27 @@ Rules for editing the map:
   is embedded). Passing there writes the same `progress(kind='challenge')` row, so
   the gate has one server truth regardless of where it was passed.
 
+### Lesson Q&A chips (P3)
+
+Every lesson gets three curated suggested questions in
+`apps/web/src/lib/lessonQuestions.ts` (keyed by the real lesson slug). The
+"Ask about this lesson" box shows them when it opens; tapping one asks it
+immediately and uses one of the lesson's questions.
+
+- **Answerable from the lesson.** The tutor receives only the public title,
+  slug, summary and key idea (diagram title), never `contentMd`. A chip that
+  needs outside facts would be unfair; phrase it around a concept the lesson
+  already teaches.
+- **Three, not more.** The per-lesson cap is 3 by default (parent-tunable
+  3–10), so three chips are the natural starting set.
+- **No invented lessons.** Keys must match a real lesson slug. Do not add a
+  chip key for a lesson that is not in the seed.
+- **Gate.** `npm --prefix apps/web run check:flow` fails if a lesson has no
+  chips, a chip is empty, the count is not three, or a key names an unknown
+  lesson. When adding a lesson, add its three chips in the same change.
+- **Not a quiz.** The chips are help, not a comprehension test; never encode a
+  gating exercise's answer in a chip.
+
 ### The flow contract (one mission set, one Make)
 
 Every lesson is a three-step path — **Learn → Play → Make** — and the written

@@ -275,6 +275,8 @@ export const runtimeSettingsSchema = z.object({
 export const parentSettingsSchema = z.object({
   dailyAiLimitDefault: z.number().int().min(0).max(100000).optional(),
   leaderboardEnabled: z.boolean().optional(),
+  /** Per-lesson lifetime cap for "Ask about this lesson"; the UI allows 3..10. */
+  lessonQuestionsPerLesson: z.number().int().min(3).max(10).optional(),
   runtime: runtimeSettingsSchema.optional(),
 });
 

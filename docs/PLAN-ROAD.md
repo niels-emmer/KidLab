@@ -1,9 +1,9 @@
 # PLAN — Road to Coding (KidLab 2.0)
 
-**Status:** **P0 (foundations) + P1 (the gated road) + P2a/P2b (lesson anatomy
-and the full art set) implemented** on `feat/road-2.0`, cut from `origin/main`
-(`fd04517`). P3–P5 are **not started**. This file records what shipped, what is
-deliberately deferred, and the decisions still owed before P3.
+**Status:** **P0 (foundations) + P1 (the gated road) + P2 (anatomy and art) +
+P3 (lesson Q&A) implemented** on `feat/road-2.0`, cut from `origin/main`
+(`fd04517`). P4–P5 are **not started**. This file records what shipped, what is
+deliberately deferred, and the decisions still owed before P4.
 
 Source of truth: the approved proposal
 `road-to-coding-proposal.md` (sections 3, 4, 9, 12, 13).
@@ -131,6 +131,36 @@ exercise-then-understand reach the same state. P4 hangs the
 - **Responsive fix** — the long "Next: <title>" button now wraps; the embedded
   exercise stage no longer overflows at 390 px.
 
+## 2b. What P3 delivered (Ask about this lesson)
+
+- **Endpoint** — `POST /api/lessons/:slug/ask` (session + learner profile):
+  lesson unlocked (`409`), question trimmed 1–280 (`400`), per-lesson lifetime
+  cap from `lesson_questions_per_lesson` (default 3, 3–10), hard daily ceiling
+  12, existing `ai_usage`/`dailyAiLimit` cap, and the mentor rate limiter — all
+  before any model call. Counts come from `mentor_logs kind='lesson'`; cap
+  responses carry `used/limit/remaining`.
+- **Offline** — no LLM → `503 offline`, nothing written; the page shows the
+  static lesson FAQ (summary, worked example, first exercise) with no counter.
+- **Logging** — additive `mentor_logs.kind` (`mentor|lesson`, default mentor for
+  existing rows) and `lesson_slug`; lesson rows use `mode='lesson'`; the parent
+  Mentor logs tab shows "Lesson question — <title>".
+- **Prompt** — `MENTOR_SYSTEM_PROMPT` + a suffix from public lesson fields only
+  (title, slug, summary, key idea); the user message is the current question
+  only. No `contentMd`, exercise instructions, puzzle answer, sandbox state,
+  profile data or history. The contract is ≤90 words, explanation + analogy +
+  question back, never the exercise answer, ≤4 lines of code, off-topic →
+  grown-up.
+- **Web** — a collapsed box under the CTA: 3 curated chips per lesson
+  (`lib/lessonQuestions.ts`, gated by `check:flow`), one-line 280-char input,
+  visible per-lesson counter, answer in the existing markdown bubble, aria-live,
+  cap-reached copy, and the offline FAQ. Parent Settings gains "Lesson questions
+  per lesson" (3–10); the daily 12 is read-only.
+- **Evidence** — 21 API tests (locked → no model, 4th ask → 429/ai_usage
+  unchanged, ai_limit, 13th/day, oversize, offline consumes nothing, prompt
+  excludes the exercise answer, mentor flow unchanged); light/dark 390/1280
+  screenshots for the box/chips/counter/answer/cap/offline, plus the parent
+  setting and mentor log.
+
 ## 3. Deliberate deviations from the proposal
 
 | Proposal | Shipped | Why |
@@ -167,13 +197,13 @@ Booting the new build against it produced:
 | Phase | Still to build |
 |---|---|
 | **P2 · Make it legible** | **Complete (P2a + P2b):** the lesson anatomy, the full 32-key art set (19 heroes, 6 banners, 7 badges), the registry/renderer/fallback, `docs/ROAD-ART.md`, the Noob/Tinkerer correction, and `check:art` requiring every key. |
-| **P3 · Ask about this lesson** | `POST /api/lessons/:slug/ask`, suggestion chips, per-lesson cap, offline FAQ, `mentor_logs.lesson_slug`, parent log tab. |
+| **P3 · Ask about this lesson** | **Shipped:** `POST /api/lessons/:slug/ask`, the per-lesson/daily/AI caps, offline FAQ, `mentor_logs.kind` + `lesson_slug`, curated chips, the lesson ask box, and the parent setting. |
 | **P4 · Points & status** | New `activity_events` kinds (`lesson_mastered`, `chapter`, `road`) via the one-time table rebuild, caps (project/agent-test), awards hung off `ensureLessonMastery`, scoreboard status, release-day grandfather summary. |
 | **P5 · Certificates** | `certificates` table, chapter overlay, `/certificates[/:id]`, print CSS, final certificate, parent print path. |
 
 ---
 
-## 6. Decisions owed before P3
+## 6. Decisions owed before P4
 
 1. **Code gates** — keep the link-out, or invest in an embedded editor? Embedding
    is the bigger job and overlaps the challenge page.

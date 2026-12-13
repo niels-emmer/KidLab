@@ -55,6 +55,7 @@ apps/api/
   src/data/road.ts        Road 2.0: chapter map, lesson positions, gating slugs, status ladder.
   src/lib/road.ts         Derived road state: lesson/chapter state, resume, status, mastery.
   src/lib/roadMap.ts      Structural integrity checks for data/road.ts (seed + CI).
+  src/lib/lessonQuestions.ts  Lesson Q&A caps/counters, ask state, tutor suffix.
   src/lib/ruleworld.ts    Rule-world/choice/turtle/builder/sequence/htmllab types,
                           simulators, allowlist validation and grading. Dependency-free.
   src/routes/*.ts         health, config, auth, setup, invites, profiles,
@@ -85,6 +86,7 @@ apps/web/
   src/components/Art.tsx       Tier room backdrops, mascot poses, artefact icons.
   src/components/RoadArt.tsx   Road art renderer: inline SVG data + RoadPoster fallback.
   src/components/RoadPoster.tsx  Local poster fallback (accent tile + concept icon).
+  src/components/LessonAsk.tsx  "Ask about this lesson" box + offline FAQ.
   src/assets/road/art.ts       Road art registry (lesson/, chapter/, status/ keys).
   src/components/SandboxPreview.tsx  buildSrcdoc + console/sound/export bridges + message-source check.
   src/components/EditorWorkspace.tsx Code/Preview/Console panes, resizable split (lg+).
@@ -110,6 +112,7 @@ apps/web/
                           page-builder) that templates.ts registers.
   src/lib/flow.ts         The Learn ↔ Play ↔ Make contract (LESSON_FLOW,
                           CHALLENGE_MAKE, CHALLENGE_KINDS).
+  src/lib/lessonQuestions.ts  Three curated ask chips per lesson (check:flow).
   src/lib/storage.ts      Legacy completed-challenge import, theme/reading prefs.
   src/assets/             Bundled illustrations: illustrations/, mascot/, icons/ (hashed WebP).
   src/index.css           HSL design tokens, .touch-target, prose styles.
@@ -136,7 +139,7 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | `challenges` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` · `ord` (idx) · `instructions_md` · `starter_files` JSON · `hints` JSON · `checks` JSON · `kind` (`code,ruleworld,choice,turtle,builder,sequence,htmllab`) default `code` · `puzzle` JSON null · `make_template_id` null (overrides the kind default) · `created_at` |
 | `projects` | `id` PK · `profile_id` (idx) · `title` · `template` · `files` JSON · `source_kind` CHECK(lesson,challenge,template) default `template` · `source_slug` null (lesson/challenge slug or gallery id) · `created_at` · `updated_at` |
 | `project_versions` | `id` PK · `project_id` (idx) · `label` · `files` JSON · `created_at` |
-| `mentor_logs` | `id` PK · `profile_id` (idx) · `mode` · `provider` · `code` JSON · `question` null · `reply` · `created_at` |
+| `mentor_logs` | `id` PK · `profile_id` (idx) · `mode` (mentor mode, or `lesson`) · `kind` (`mentor|lesson`, default mentor) · `provider` · `code` JSON · `question` null · `lesson_slug` null · `reply` · `created_at` |
 | `ai_usage` | `id` PK · `profile_id` · `day` TEXT `YYYY-MM-DD` · `count` INT — unique `(profile_id, day)` |
 | `activity_events` | `id` PK · `profile_id` (idx) · `kind` CHECK(lesson,challenge,project,version,agent_test,streak) · `slug` · `points` INT · `meta` JSON null · `created_at` (idx) — unique `(profile_id, kind, slug)` |
 | `weekly_champions` | `week_start` TEXT `YYYY-MM-DD` PK · `profile_id` · `points` INT · `awarded_at` |
@@ -188,7 +191,8 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | POST | `/api/progress/import` | One-time localStorage import (no lock check) | session |
 | GET | `/api/road` | Derived road: chapters, lesson states, resume, status, progress | session |
 | GET | `/api/lessons` | `?tier=` filter (includes `both`); each row has `challengeSlugs`, `makeTemplateId`, `alternativeTemplateIds`, `chapterSlug`, `chapterPosition`, `requiredChallengeSlugs`, `heroArt` | — |
-| GET | `/api/lessons/:slug` | Full lesson incl. `starter`, `challengeSlugs` and the road fields | — |
+| GET | `/api/lessons/:slug` | Full lesson incl. `starter`, `challengeSlugs` and the road fields; adds `ask` (`used/limit/remaining`) when a learner session is present | — |
+| POST | `/api/lessons/:slug/ask` | Lesson Q&A; locked `409`, caps `429` with `remaining`, offline `503`; returns reply + counter | session |
 | POST/PUT/DELETE | `/api/lessons[/:id]` | Write lessons; optional `challengeSlugs` validated against real challenges | **Parent** |
 | GET | `/api/challenges` | `?tier=` filter; includes `completed` | — |
 | GET | `/api/challenges/:slug` | Full challenge; answer keys stripped | — |
@@ -236,7 +240,7 @@ A pass calls `recordProgress`, which awards the normal 30-point challenge event.
 Malformed bodies (wrong types, oversized arrays) are rejected with `400` before
 grading. `TurtleCommand` is `{op:'forward',steps} | {op:'turn',dir} | {op:'repeat',times,body}`.
 
-## Road to Coding (2.0, P0 + P1)
+## Road to Coding (2.0)
 
 Learn is a gated six-chapter road. The **map** is authored in
 `apps/api/src/data/road.ts` (`ROAD_CHAPTERS`, `LESSON_ROAD`, `STATUS_LADDER`,
@@ -267,6 +271,43 @@ retro-pay is possible.
   rendered by `RoadArt` with `RoadPoster` as the deliberate-missing-key fallback
   (`docs/ROAD-ART.md`, `check:art` requires every key). P4 owns the new award
   kinds and the `activity_events` rebuild; P5 owns certificates.
+
+## Lesson Q&A — "Ask about this lesson" (P3)
+
+`POST /api/lessons/:slug/ask` is session + learner-profile only and runs these
+checks **before any model call**, in order:
+
+1. the lesson exists and is unlocked for this profile (`409 lesson_locked`);
+2. the question is non-empty, trimmed and ≤280 characters (`400`);
+3. the per-lesson lifetime cap from `settings.lesson_questions_per_lesson`
+   (default 3, clamped 3–10) → `429 lesson_question_limit`;
+4. the hard per-profile daily ceiling of **12** → `429 lesson_question_daily`;
+5. the existing `dailyAiLimit` / `ai_usage` counter → `429 ai_limit`;
+6. the existing mentor rate limiter (`rateLimitMentorMax()`, 1 minute).
+
+Counters are derived from persisted `mentor_logs` rows with `kind='lesson'`; the
+client never supplies a count. Cap responses carry `used/limit/remaining` (and
+the daily fields). With no LLM (`llmConfigured()` false) the route returns
+`503 offline` and writes nothing; the lesson page then shows its static FAQ
+instead of the box.
+
+A successful ask calls the same `callLlm` path with `MENTOR_SYSTEM_PROMPT` plus a
+lesson-tutor suffix built only from public fields (title, slug, summary, key
+idea / diagram title). The user message is the current question only; no
+`contentMd`, exercise instructions, puzzle answers, sandbox state, profile data
+or history is sent. The prompt requires ≤90 words, one plain explanation, one
+analogy, one question back, never the exercise answer, ≤4 lines of code, and an
+off-topic redirect to a grown-up. A successful reply increments `ai_usage` and
+writes one row: `kind='lesson'`, `mode='lesson'`, `provider='llm'`,
+`lesson_slug`, question and reply. `mode` keeps the existing mentor modes for
+the old drawer rows; `kind` is the discriminator (existing rows default to
+`mentor`). The parent **Mentor logs** tab labels lesson rows
+"Lesson question — <title>".
+
+The web pieces are `components/LessonAsk.tsx` (collapsed box, three curated
+chips from `lib/lessonQuestions.ts`, 280-char input, visible counter, aria-live
+answer, cap/offline states) and the new "Lesson questions per lesson" field in
+Grown-ups → Settings. The daily ceiling is read-only at 12.
 
 ## Startup and seed sequence
 

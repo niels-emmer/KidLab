@@ -481,3 +481,38 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
   `apps/api/src/data/road.ts`, `apps/api/src/lib/roadMap.ts`,
   `apps/api/scripts/check-road.ts`, `apps/web/src/pages/Road.tsx`,
   `apps/web/src/pages/LessonDetail.tsx`.
+
+### INV-27 — Lesson Q&A is server-capped, state-free, and never the exercise answer
+
+- **Rule.** `POST /api/lessons/:slug/ask` requires a session **and** a learner
+  profile. It checks, in order and before any model call: the lesson exists and
+  is unlocked (`409 lesson_locked`); the question is non-empty, trimmed and
+  ≤280 characters (`400`); the per-lesson lifetime cap from
+  `settings.lesson_questions_per_lesson` (default 3, clamped 3–10) →
+  `429 lesson_question_limit`; the hard per-profile daily ceiling of **12** →
+  `429 lesson_question_daily`; the existing `dailyAiLimit` / `ai_usage`
+  counter → `429 ai_limit`; and the existing mentor rate limiter. Counts are
+  derived from persisted `mentor_logs` rows with `kind='lesson'`; no client
+  count is trusted, and cap responses carry `used/limit/remaining`. With no LLM
+  the route returns `503 offline` and writes nothing; the lesson page shows a
+  static FAQ instead of the box. A successful ask uses `MENTOR_SYSTEM_PROMPT`
+  plus a lesson-tutor suffix built **only** from public lesson fields (title,
+  slug, summary, key idea/diagram title); the user message is the current
+  question only. It never sends `contentMd`, exercise instructions, puzzle
+  answers, sandbox state, profile data or history. The prompt requires ≤90
+  words, one explanation, one analogy, one question back, never the exercise
+  answer, ≤4 lines of code, and an off-topic redirect to a grown-up. Logging is
+  `kind='lesson'`, `mode='lesson'`, `lesson_slug`, question and reply (the
+  existing mentor rows keep their modes; existing rows default to
+  `kind='mentor'`), and a successful call increments `ai_usage`.
+- **Why.** A client-side counter is forgeable, an unbounded box becomes the
+  activity and an unbounded bill, and a prompt that includes the reviewed body
+  or the puzzle can hand over the answer. Keeping the lesson fields public-only
+  and the question/answer pair as the only stored content also keeps child PII
+  and sandbox state out of the model and the log.
+- **Where.** `apps/api/src/routes/lessons.ts`, `apps/api/src/lib/lessonQuestions.ts`,
+  `apps/api/src/lib/mentor.ts` (`callLlm` suffix/user-content seam),
+  `apps/api/src/db/ddl.ts` / `schema.ts` (`mentor_logs.kind`, `lesson_slug`),
+  `apps/api/src/routes/mentor.ts` (log `kind`), `apps/api/src/routes/parent.ts`
+  (`lesson_questions_per_lesson`), `apps/web/src/components/LessonAsk.tsx`,
+  `apps/web/src/lib/lessonQuestions.ts`.

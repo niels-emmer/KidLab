@@ -98,6 +98,8 @@ export interface Lesson {
   chapterSlug?: string | null;
   chapterPosition?: number | null;
   requiredChallengeSlugs?: string[];
+  /** P3: per-profile Q&A state, present when the session has a learner profile. */
+  ask?: LessonAskState;
   heroArt?: string | null;
 }
 
@@ -112,6 +114,28 @@ export interface ChallengeSummary {
   /** Per-challenge Make override; null means "use the kind default". */
   makeTemplateId?: string | null;
   completed?: boolean;
+}
+
+/** P3 — per-profile "Ask about this lesson" state. */
+export interface LessonAskState {
+  used: number;
+  limit: number;
+  remaining: number;
+  dailyUsed: number;
+  dailyLimit: number;
+  dailyRemaining: number;
+}
+
+export interface LessonAskResponse {
+  reply: string;
+  provider: "llm";
+  remaining: number;
+  limit: number;
+  used: number;
+  dailyRemaining: number;
+  dailyLimit: number;
+  usage: MentorUsage;
+  logId: string;
 }
 
 // --- Road to Coding (2.0) ---------------------------------------------------
@@ -542,10 +566,12 @@ export type MentorMode = "explain" | "debug" | "hint" | "challenge";
 export interface MentorLog {
   id: string;
   profileId: string;
-  mode: MentorMode;
+  mode: MentorMode | "lesson";
+  kind: "mentor" | "lesson";
   provider: "llm" | "offline";
   code: ProjectFiles;
   question: string;
+  lessonSlug: string | null;
   reply: string;
   createdAt: string;
 }
@@ -759,6 +785,8 @@ export interface ParentSettings {
   llmConfigured: boolean;
   llmModel: string | null;
   dailyAiLimitDefault: number;
+  lessonQuestionsPerLesson: number;
+  lessonQuestionsDaily: number;
   smtpConfigured: boolean;
   appUrlConfigured: boolean;
   leaderboardEnabled: boolean;
@@ -1061,6 +1089,8 @@ export const api = {
   listLessons: (tier?: LessonTier) =>
     request<Lesson[]>(tier ? `/lessons?tier=${encodeURIComponent(tier)}` : "/lessons"),
   getLesson: (slug: string) => request<Lesson>(`/lessons/${encodeURIComponent(slug)}`),
+  askLesson: (slug: string, question: string) =>
+    request<LessonAskResponse>(`/lessons/${encodeURIComponent(slug)}/ask`, jsonBody({ question })),
   createLesson: (body: unknown) => parentFetch<Lesson>("/lessons", jsonBody(body)),
   updateLesson: (id: string, body: unknown) =>
     parentFetch<Lesson>(`/lessons/${id}`, { method: "PUT", body: JSON.stringify(body) }),
@@ -1169,6 +1199,7 @@ export const api = {
   updateParentSettings: (body: {
     dailyAiLimitDefault?: number;
     leaderboardEnabled?: boolean;
+    lessonQuestionsPerLesson?: number;
     runtime?: ParentRuntimeUpdate;
   }) =>
     parentFetch<{ ok: true }>("/parent/settings", {

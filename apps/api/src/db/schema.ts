@@ -224,10 +224,14 @@ export const mentorLogs = sqliteTable(
   {
     id: text('id').primaryKey(),
     profileId: text('profile_id').notNull(),
+    /** Existing mentor mode (explain|debug|hint|challenge) or 'lesson'. */
     mode: text('mode').notNull(),
+    /** Discriminator: 'mentor' for the drawer, 'lesson' for the lesson Q&A. */
+    kind: text('kind', { enum: ['mentor', 'lesson'] }).notNull().default('mentor'),
     provider: text('provider').notNull(),
     code: text('code', { mode: 'json' }).notNull(),
     question: text('question'),
+    lessonSlug: text('lesson_slug'),
     reply: text('reply').notNull(),
     createdAt: integer('created_at').notNull(),
   },

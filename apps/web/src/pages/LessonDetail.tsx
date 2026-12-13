@@ -13,7 +13,7 @@ import {
   Unlock,
   Wand2,
 } from "lucide-react";
-import { api, type ChallengeSummary, type Lesson, type Road, type RoadLesson } from "@/lib/api";
+import { api, type AppConfig, type ChallengeSummary, type Lesson, type Road, type RoadLesson } from "@/lib/api";
 import { getTemplate, type StarterTemplate } from "@/lib/templates";
 import { LESSON_FLOW, MAKE_FROM_STARTER, isPendingTemplate } from "@/lib/flow";
 import { useProfile } from "@/contexts/ProfileProvider";
@@ -26,6 +26,7 @@ import { ReadAloud } from "@/components/ReadAloud";
 import { Breadcrumb } from "@/components/AppShell";
 import { RoadArt } from "@/components/RoadArt";
 import { GateExercise } from "@/components/GateExercise";
+import { LessonAsk } from "@/components/LessonAsk";
 import { Progress } from "@/components/Progress";
 import { ErrorState, LoadingState } from "@/components/States";
 import { tierBadgeTone, tierName } from "@/pages/Learn";
@@ -182,6 +183,7 @@ export function LessonDetailPage() {
   const [lesson, setLesson] = React.useState<Lesson | null>(null);
   const [road, setRoad] = React.useState<Road | null>(null);
   const [challenges, setChallenges] = React.useState<ChallengeSummary[]>([]);
+  const [config, setConfig] = React.useState<AppConfig | null>(null);
   const [passedGates, setPassedGates] = React.useState<Set<string>>(new Set());
   const [justUnderstood, setJustUnderstood] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
@@ -194,15 +196,17 @@ export function LessonDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const [data, nextRoad, allChallenges, progress] = await Promise.all([
+      const [data, nextRoad, allChallenges, progress, appConfig] = await Promise.all([
         api.getLesson(slug),
         api.getRoad().catch(() => null),
         api.listChallenges().catch(() => [] as ChallengeSummary[]),
         api.getProgress().catch(() => ({ challenges: [] as string[], lessons: [] as string[] })),
+        api.config().catch(() => null),
       ]);
       setLesson(data);
       setRoad(nextRoad);
       setChallenges(allChallenges);
+      setConfig(appConfig);
       setPassedGates(new Set(progress.challenges ?? []));
       // If the server already has evidence (a 1.6 read, or a gate passed on the
       // challenge page), the exercise stage is open on arrival.
@@ -483,86 +487,102 @@ export function LessonDetailPage() {
         </section>
       ) : null}
 
-      {/* The gate */}
+      {/* The gate, then the ask box, then the exercises (proposal §7 order). */}
       {!locked ? (
-        <section aria-label="Lesson gate" className="mt-8">
+        <>
           {!understood ? (
-            <div className="rounded-3xl border-[3px] border-accent-coral/60 bg-accent-coral-soft p-5 text-center sm:p-6">
-              <p className="text-sm font-extrabold uppercase tracking-[0.14em] text-[hsl(var(--primary-strong))]">
-                Ready to try?
-              </p>
-              <p className="mx-auto mt-1 max-w-md text-[17px] font-semibold text-foreground">
-                Say you understand, then do the exercises to finish this lesson.
-              </p>
-              <Button size="lg" className="mt-4 w-full sm:w-auto" onClick={() => void understand()} disabled={marking}>
-                {marking ? <Loader2 className="size-5 animate-spin" /> : <Unlock className="size-5" />}
-                I understand, let me try now
-              </Button>
-            </div>
-          ) : (
-            <div>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="inline-flex items-center gap-2 text-xl font-extrabold">
-                  <Sparkles className="size-5 text-[hsl(var(--accent-coral))]" />
-                  Exercises
-                </h2>
-                <p className="text-sm font-bold text-muted-foreground">
-                  {gatesDone} of {gates.length} done · {gates.length - gatesDone} to go
+            <section aria-label="Lesson gate" className="mt-8">
+              <div className="rounded-3xl border-[3px] border-accent-coral/60 bg-accent-coral-soft p-5 text-center sm:p-6">
+                <p className="text-sm font-extrabold uppercase tracking-[0.14em] text-[hsl(var(--primary-strong))]">
+                  Ready to try?
                 </p>
+                <p className="mx-auto mt-1 max-w-md text-[17px] font-semibold text-foreground">
+                  Say you understand, then do the exercises to finish this lesson.
+                </p>
+                <Button size="lg" className="mt-4 w-full sm:w-auto" onClick={() => void understand()} disabled={marking}>
+                  {marking ? <Loader2 className="size-5 animate-spin" /> : <Unlock className="size-5" />}
+                  I understand, let me try now
+                </Button>
               </div>
-              <Progress
-                value={gates.length > 0 ? Math.round((gatesDone / gates.length) * 100) : 100}
-                aria-label="Exercise progress"
-              />
+            </section>
+          ) : null}
 
-              <div className="mt-4 space-y-4">
-                {gates.map((gate, index) => (
-                  <GateExercise
-                    key={gate}
-                    slug={gate}
-                    index={index + 1}
-                    total={gates.length}
-                    passed={passedGates.has(gate)}
-                    onPassed={() => void handleGatePassed()}
-                  />
-                ))}
-              </div>
+          <LessonAsk
+            slug={lesson.slug}
+            summary={lesson.summary}
+            diagramTitle={lesson.diagram?.title ?? null}
+            exerciseSlug={gates[0] ?? lesson.challengeSlugs?.[0] ?? null}
+            exerciseTitle={missionBySlug.get(gates[0] ?? lesson.challengeSlugs?.[0] ?? "")?.title ?? null}
+            llmConfigured={config?.llmConfigured ?? false}
+            ask={lesson.ask ?? null}
+          />
 
-              {mastered ? (
-                <div className="mt-4 rounded-3xl border-[3px] border-success/50 bg-success-soft p-5">
-                  <p className="text-xl font-extrabold text-success">Lesson done!</p>
-                  <p className="mt-1 text-[15px] text-muted-foreground">
-                    You understood it and passed every exercise.
+          {understood ? (
+            <section aria-label="Lesson exercises" className="mt-6">
+              <div>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="inline-flex items-center gap-2 text-xl font-extrabold">
+                    <Sparkles className="size-5 text-[hsl(var(--accent-coral))]" />
+                    Exercises
+                  </h2>
+                  <p className="text-sm font-bold text-muted-foreground">
+                    {gatesDone} of {gates.length} done · {gates.length - gatesDone} to go
                   </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {nextLesson ? (
-                      <Button asChild size="lg" className="h-auto max-w-full whitespace-normal py-3 text-left">
-                        <Link to={`/learn/${nextLesson.slug}`}>
-                          <span className="min-w-0">Next: {nextLesson.title}</span>
-                          <ArrowRight className="size-5 shrink-0" />
-                        </Link>
-                      </Button>
-                    ) : (
-                      <Button asChild size="lg">
-                        <Link to="/road">
-                          See my road
-                          <ArrowRight className="size-5" />
-                        </Link>
-                      </Button>
-                    )}
-                    <Button asChild variant="outline" size="lg">
-                      <Link to="/road">Back to the road</Link>
-                    </Button>
-                  </div>
                 </div>
-              ) : (
-                <p className="mt-3 text-sm font-semibold text-muted-foreground">
-                  Pass every exercise above. A miss is normal — that is the loop doing its job.
-                </p>
-              )}
-            </div>
-          )}
-        </section>
+                <Progress
+                  value={gates.length > 0 ? Math.round((gatesDone / gates.length) * 100) : 100}
+                  aria-label="Exercise progress"
+                />
+
+                <div className="mt-4 space-y-4">
+                  {gates.map((gate, index) => (
+                    <GateExercise
+                      key={gate}
+                      slug={gate}
+                      index={index + 1}
+                      total={gates.length}
+                      passed={passedGates.has(gate)}
+                      onPassed={() => void handleGatePassed()}
+                    />
+                  ))}
+                </div>
+
+                {mastered ? (
+                  <div className="mt-4 rounded-3xl border-[3px] border-success/50 bg-success-soft p-5">
+                    <p className="text-xl font-extrabold text-success">Lesson done!</p>
+                    <p className="mt-1 text-[15px] text-muted-foreground">
+                      You understood it and passed every exercise.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {nextLesson ? (
+                        <Button asChild size="lg" className="h-auto max-w-full whitespace-normal py-3 text-left">
+                          <Link to={`/learn/${nextLesson.slug}`}>
+                            <span className="min-w-0">Next: {nextLesson.title}</span>
+                            <ArrowRight className="size-5 shrink-0" />
+                          </Link>
+                        </Button>
+                      ) : (
+                        <Button asChild size="lg">
+                          <Link to="/road">
+                            See my road
+                            <ArrowRight className="size-5" />
+                          </Link>
+                        </Button>
+                      )}
+                      <Button asChild variant="outline" size="lg">
+                        <Link to="/road">Back to the road</Link>
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-3 text-sm font-semibold text-muted-foreground">
+                    Pass every exercise above. A miss is normal — that is the loop doing its job.
+                  </p>
+                )}
+              </div>
+            </section>
+          ) : null}
+        </>
       ) : null}
 
       {/* The Make is the reward after the gate, never a competing primary action. */}

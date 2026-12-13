@@ -2,7 +2,25 @@ import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { getDb, schema } from '../db';
-import { badRequest, notFound, requireParentSession, zodMessage } from '../lib/http';
+import {
+  activeProfile,
+  badRequest,
+  fail,
+  notFound,
+  requireKidProfile,
+  requireParentSession,
+  requireSession,
+  zodMessage,
+} from '../lib/http';
+import { resolveSession } from '../lib/session';
+import { isLessonUnlocked, unlockingLesson } from '../lib/road';
+import {
+  askState,
+  lessonTutorSuffix,
+} from '../lib/lessonQuestions';
+import { llmConfigured, rateLimitMentorMax } from '../lib/runtime';
+import { callLlm } from '../lib/mentor';
+import { dayKey, getUsageCount, incrementUsage } from '../lib/store';
 import { lessonBodySchema, lessonUpdateSchema } from '../lib/validate';
 
 function toLesson(l: typeof schema.lessons.$inferSelect) {
@@ -63,8 +81,160 @@ export async function lessonRoutes(app: FastifyInstance): Promise<void> {
     const db = getDb();
     const rows = db.select().from(schema.lessons).where(eq(schema.lessons.slug, slug)).all();
     if (rows.length === 0) return notFound(reply, 'Lesson not found');
-    return toLesson(rows[0]);
+    const payload = toLesson(rows[0]);
+    // The lesson page needs its Q&A counter before the box opens. This is
+    // per-profile, so only a resolved learner (or a previewing parent) gets it.
+    const session = resolveSession(req);
+    const profile = session ? activeProfile(session, req) : null;
+    return profile ? { ...payload, ask: askState(profile.id, slug) } : payload;
   });
+
+  /**
+   * P3 — "Ask about this lesson".
+   *
+   * Order (all before any model call): lesson unlocked, question valid, offline,
+   * per-lesson lifetime cap, per-profile daily ceiling, existing ai_usage cap.
+   * The existing mentor rate limiter guards the route. Counters are derived from
+   * persisted `mentor_logs` rows (`kind='lesson'`), never from the client.
+   */
+  app.post(
+    '/lessons/:slug/ask',
+    { config: { rateLimit: { max: () => rateLimitMentorMax(), timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const session = requireSession(req, reply);
+      if (!session) return;
+      const profile = requireKidProfile(session, reply, req);
+      if (!profile) return;
+
+      const { slug } = req.params as { slug: string };
+      const db = getDb();
+      const rows = db.select().from(schema.lessons).where(eq(schema.lessons.slug, slug)).all();
+      if (rows.length === 0) return notFound(reply, 'Lesson not found');
+      const lesson = rows[0];
+
+      if (!isLessonUnlocked(profile.id, slug)) {
+        const blocker = unlockingLesson(slug);
+        return fail(
+          reply,
+          409,
+          'lesson_locked',
+          blocker
+            ? `Finish "${blocker.title}" to unlock this lesson.`
+            : 'Finish the earlier lessons to unlock this one.',
+        );
+      }
+
+      const body = (req.body ?? {}) as { question?: unknown };
+      const question = typeof body.question === 'string' ? body.question.trim() : '';
+      if (!question) return fail(reply, 400, 'question_required', 'Type a question first.');
+      if (question.length > 280) {
+        return fail(reply, 400, 'question_too_long', 'Keep your question to 280 characters or fewer.');
+      }
+
+      // No model: return a clear offline code and consume nothing. The lesson
+      // page shows its static FAQ instead of the ask box in this state.
+      if (!llmConfigured()) {
+        return reply.code(503).send({
+          error: {
+            code: 'offline',
+            message: 'Lesson help needs an AI connection. Ask a grown-up or use the lesson FAQ.',
+          },
+        });
+      }
+
+      const state = askState(profile.id, slug);
+      if (state.remaining <= 0) {
+        return reply.code(429).send({
+          error: {
+            code: 'lesson_question_limit',
+            message: 'That was your last question here. Ask a grown-up, or re-read the example above.',
+          },
+          ...state,
+        });
+      }
+      if (state.dailyRemaining <= 0) {
+        return reply.code(429).send({
+          error: {
+            code: 'lesson_question_daily',
+            message: 'That is 12 lesson questions today. Try again tomorrow, or ask a grown-up.',
+          },
+          ...state,
+        });
+      }
+
+      const aiLimit = profile.dailyAiLimit;
+      let aiUsed = getUsageCount(profile.id, dayKey());
+      if (aiUsed >= aiLimit) {
+        return reply.code(429).send({
+          error: { code: 'ai_limit', message: 'Daily AI limit reached for this profile.' },
+          ...state,
+          aiUsed,
+          aiLimit,
+        });
+      }
+
+      const diagram = lesson.diagram as { title?: string } | null;
+      const replyText = await callLlm({
+        mode: 'explain',
+        code: { html: '', css: '', js: '' },
+        message: question,
+        lessonSlug: slug,
+        systemSuffix: lessonTutorSuffix({
+          title: lesson.title,
+          slug: lesson.slug,
+          summary: lesson.summary,
+          diagram,
+        }),
+        // Send the current question only; no code, console, profile or history.
+        userContent: question,
+      });
+      if (!replyText) {
+        return reply.code(503).send({
+          error: {
+            code: 'offline',
+            message: 'The lesson tutor is not available right now. Ask a grown-up or use the lesson FAQ.',
+          },
+          ...state,
+        });
+      }
+
+      aiUsed = incrementUsage(profile.id, dayKey());
+      const logId = 'log_' + randomUUID();
+      db.insert(schema.mentorLogs)
+        .values({
+          id: logId,
+          profileId: profile.id,
+          // Keep the existing `mode` contract: lesson rows say 'lesson', mentor
+          // rows keep explain|debug|hint|challenge. `kind` is the discriminator.
+          mode: 'lesson',
+          kind: 'lesson',
+          provider: 'llm',
+          code: { html: '', css: '', js: '' },
+          question,
+          lessonSlug: slug,
+          reply: replyText,
+          createdAt: Date.now(),
+        })
+        .run();
+
+      const next = askState(profile.id, slug);
+      return {
+        reply: replyText,
+        provider: 'llm',
+        remaining: next.remaining,
+        limit: next.limit,
+        used: next.used,
+        dailyRemaining: next.dailyRemaining,
+        dailyLimit: next.dailyLimit,
+        usage: {
+          used: aiUsed,
+          limit: aiLimit,
+          remaining: Math.max(0, aiLimit - aiUsed),
+        },
+        logId,
+      };
+    },
+  );
 
   app.post('/lessons', async (req, reply) => {
     const session = requireParentSession(req, reply);
