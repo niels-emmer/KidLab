@@ -262,11 +262,11 @@ retro-pay is possible.
   lesson_locked`; `POST /api/progress/import` is exempt so history replays in any
   order.
 - Chapter metadata is seed data, not a table; the four lesson columns are the only
-  schema change. P2a ships chapter 1 art as inline SVG data in
-  `apps/web/src/assets/road/art.ts`, rendered by `RoadArt` with `RoadPoster` as
-  the fallback for every key that has no art yet (`docs/ROAD-ART.md`,
-  `check:art`). P2b supplies the rest; P4 owns the new award kinds and the
-  `activity_events` rebuild; P5 owns certificates.
+  schema change. P2 completes the art set as inline SVG data in
+  `apps/web/src/assets/road/art.ts` (19 lessons, 6 chapters, 7 statuses),
+  rendered by `RoadArt` with `RoadPoster` as the deliberate-missing-key fallback
+  (`docs/ROAD-ART.md`, `check:art` requires every key). P4 owns the new award
+  kinds and the `activity_events` rebuild; P5 owns certificates.
 
 ## Startup and seed sequence
 

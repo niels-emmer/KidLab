@@ -1,9 +1,9 @@
 # PLAN — Road to Coding (KidLab 2.0)
 
-**Status:** **P0 (foundations) + P1 (the gated road) + P2a (lesson anatomy and
-chapter 1 art) implemented** on `feat/road-2.0`, cut from `origin/main`
-(`fd04517`). P2b–P5 are **not started**. This file records what shipped, what is
-deliberately deferred, and the decisions still owed before P2b.
+**Status:** **P0 (foundations) + P1 (the gated road) + P2a/P2b (lesson anatomy
+and the full art set) implemented** on `feat/road-2.0`, cut from `origin/main`
+(`fd04517`). P3–P5 are **not started**. This file records what shipped, what is
+deliberately deferred, and the decisions still owed before P3.
 
 Source of truth: the approved proposal
 `road-to-coding-proposal.md` (sections 3, 4, 9, 12, 13).
@@ -101,7 +101,7 @@ exercise-then-understand reach the same state. P4 hangs the
 
 ---
 
-## 2a. What P2a delivered (lesson anatomy + chapter 1 art)
+## 2a. What P2a + P2b delivered (lesson anatomy + the full art set)
 
 - **Lesson anatomy** — the lesson page now opens with the chapter strip, the
   illustrated hero, the title/promise, **The big idea** (the first prose
@@ -115,16 +115,19 @@ exercise-then-understand reach the same state. P4 hangs the
   the fallback. Keys are `lesson/<slug>`, `chapter/<slug>`, `status/<id>`.
   The style and rules live in `docs/ROAD-ART.md` ("Paper Path"): 2-tone accent
   tokens, 3 px rounded strokes, no text, no remote/embedded assets.
-- **Chapter 1 only** — `lesson/rules-around-you`, `lesson/turtle-first-steps`,
-  `lesson/turtle-repeat`, `chapter/wake-up-robot`, `status/tinkerer` (the sprout).
-  The other 32 keys deliberately fall back.
+- **Full set (P2b)** — all 19 lesson heroes, 6 chapter banners and 7 status
+  badges are real; 0 fallback keys. The status correction is applied: **Noob** is
+  the sprout; **Tinkerer** is a wind-up robot with a key in its back. Each hero
+  carries one explanatory idea (e.g. `when-then` = a falling domino,
+  `remembering-things` = a jar of marbles, `logic-state-debugging` = three
+  machines under a magnifier).
 - **Wiring** — lesson hero, `/road` chapter banner and status badge (summary +
   progress card), `/learn` chapter header and lesson thumbnails. The API seed
   keys moved to the same convention (`CONTENT_REVISION` 10).
-- **Gate** — `npm --prefix apps/web run check:art` (in CI) asserts every key
-  resolves to art or the fallback, P2a coverage, alt text, palette, viewBox,
-  no text/image shapes and no remote reference. A fallback is still proven by
-  temporarily removing a key.
+- **Gate** — `npm --prefix apps/web run check:art` (in CI) requires every
+  chapter/lesson/status key to have real art (a new lesson without art fails),
+  and checks alt text, palette, viewBox, no text/image shapes and no remote
+  reference. The poster fallback is still proven by temporarily removing a key.
 - **Responsive fix** — the long "Next: <title>" button now wraps; the embedded
   exercise stage no longer overflows at 390 px.
 
@@ -163,21 +166,21 @@ Booting the new build against it produced:
 
 | Phase | Still to build |
 |---|---|
-| **P2 · Make it legible** | **P2a shipped:** the lesson anatomy and chapter 1 art (3 heroes, 1 banner, the Tinkerer badge), the art registry/renderer/fallback, `docs/ROAD-ART.md`, and `check:art`. **P2b still owes:** the other 18 lesson heroes, 5 chapter banners, 6 status badges, and any anatomy polish the parent approves after seeing the style. |
+| **P2 · Make it legible** | **Complete (P2a + P2b):** the lesson anatomy, the full 32-key art set (19 heroes, 6 banners, 7 badges), the registry/renderer/fallback, `docs/ROAD-ART.md`, the Noob/Tinkerer correction, and `check:art` requiring every key. |
 | **P3 · Ask about this lesson** | `POST /api/lessons/:slug/ask`, suggestion chips, per-lesson cap, offline FAQ, `mentor_logs.lesson_slug`, parent log tab. |
 | **P4 · Points & status** | New `activity_events` kinds (`lesson_mastered`, `chapter`, `road`) via the one-time table rebuild, caps (project/agent-test), awards hung off `ensureLessonMastery`, scoreboard status, release-day grandfather summary. |
 | **P5 · Certificates** | `certificates` table, chapter overlay, `/certificates[/:id]`, print CSS, final certificate, parent print path. |
 
 ---
 
-## 6. Decisions owed before P2
+## 6. Decisions owed before P3
 
-1. **Art production** — the 37-asset schedule risk is unchanged; P1 ships a
-   poster fallback. Approve the metaphor list and who draws the heroes.
-2. **Code gates** — keep the link-out, or invest in an embedded editor in P2?
-   Embedding is the bigger job and overlaps the challenge page.
-3. **Chapters table** — keep seed constants (current), or promote to a table so a
+1. **Code gates** — keep the link-out, or invest in an embedded editor? Embedding
+   is the bigger job and overlaps the challenge page.
+2. **Chapters table** — keep seed constants (current), or promote to a table so a
    parent can rename/reorder chapters?
-4. **Summary card dismissal** — currently localStorage per browser/profile. If a
+3. **Summary card dismissal** — currently localStorage per browser/profile. If a
    child uses two devices, the card can appear twice. Acceptable, or store a
    per-profile "seen" marker on the server?
+
+The art style is approved ("Paper Path") and P2b completed the set.

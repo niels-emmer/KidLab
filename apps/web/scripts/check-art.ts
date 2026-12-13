@@ -1,12 +1,14 @@
-// Gate for the Road art registry (P2a). Runs dependency-free with Node's
+// Gate for the Road art registry (P2). Runs dependency-free with Node's
 // built-in type stripping, like check:flow / check:templates:
 //   npm --prefix apps/web run check:art
 //
 // It asserts:
 //   1. every defined key follows lesson/<slug>, chapter/<slug>, status/<id>;
 //   2. every defined key is a real chapter/lesson/status (no orphan art);
-//   3. the P2a keys (chapter 1 heroes, banner, Tinkerer badge) all exist;
-//   4. every expected key resolves to a real asset or the RoadPoster fallback;
+//   3. every chapter, lesson and status in the road map has real art (0
+//      unintended fallbacks; a new lesson without art fails CI);
+//   4. every expected key is a real asset (the RoadPoster fallback stays for a
+//      deliberately removed key);
 //   5. alt text is non-empty, viewBox/size is right, shapes are non-empty;
 //   6. no text/image shape, only the accent-token palette, sane widths/dashes;
 //   7. no remote URL, <image>, xlink:href or @import sneaks into the art;
@@ -19,7 +21,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   ROAD_ART,
-  ROAD_ART_P2A_KEYS,
   type RoadArtDefinition,
   type RoadArtShape,
 } from "../src/assets/road/art.ts";
@@ -95,14 +96,16 @@ function main(): void {
     failures.push(...definitionProblems(key, ROAD_ART[key]));
   }
 
-  // P2a must ship chapter 1, not just the fallback.
-  for (const key of ROAD_ART_P2A_KEYS) {
-    if (!ROAD_ART[key]) failures.push(`P2a asset '${key}' is missing`);
-  }
+  // P2b: every chapter, lesson and status in the road map must have real art.
+  // A new lesson without an entry fails this gate (the fallback stays only for a
+  // deliberately removed key).
+  const missing = [...expected].filter((key) => !ROAD_ART[key]);
+  for (const key of missing) failures.push(`missing art for '${key}'`);
 
   const real = [...expected].filter((key) => Boolean(ROAD_ART[key]));
   const fallback = [...expected].filter((key) => !ROAD_ART[key]);
-  console.log(`OK   ${real.length} real asset(s), ${fallback.length} fallback key(s) of ${expected.size}`);
+  const coverage = `${real.length} real asset(s), ${fallback.length} fallback key(s) of ${expected.size}`;
+  console.log(`${fallback.length === 0 ? "OK  " : "FAIL"} ${coverage}`);
   for (const key of real) console.log(`     art  ${key}`);
   for (const key of fallback) console.log(`     fall ${key}`);
 
@@ -156,7 +159,7 @@ function main(): void {
     console.log(`${failures.length} problem(s) in the Road art registry.`);
     process.exit(1);
   }
-  console.log(`Road art is sound: ${real.length} real, ${fallback.length} fallback, chapter 1 complete.`);
+  console.log(`Road art is sound: ${real.length} real, ${fallback.length} fallback, every chapter/lesson/status covered.`);
 }
 
 main();

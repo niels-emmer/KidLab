@@ -54,10 +54,11 @@ The API (`apps/api/src/data/road.ts`) declares the same keys on
 
 Any key without an entry renders `RoadPoster` (accent tile + Lucide concept icon
 + lesson/chapter number). It is a real, pleasant poster — never a grey box,
-never alt-text-only. P2a intentionally ships only chapter 1; the other 32 keys
-fall back until their phase.
+never alt-text-only. P2b completes the set: every chapter, lesson and status key
+has real art, and `check:art` fails if one is missing. The poster remains the
+deliberate-missing-key fallback.
 
-## P2a assets
+## The approved chapter-1 sample (corrected)
 
 | Key | What it shows |
 |---|---|
@@ -65,7 +66,11 @@ fall back until their phase.
 | `lesson/rules-around-you` | A rule card (sun → arrow → open door) with a cat walking out. |
 | `lesson/turtle-first-steps` | A turtle on a grid following forward/turn commands to a star. |
 | `lesson/turtle-repeat` | The same square path drawn again and again, with a repeat loop. |
-| `status/tinkerer` | The Tinkerer badge: a sprout with two leaves. |
+| `status/noob` | The Noob badge: a sprout with two leaves — everyone starts here. |
+| `status/tinkerer` | The Tinkerer badge: a small wind-up robot with a key in its back. |
+
+P2b added the other 18 lesson heroes, 5 chapter banners and 6 status badges to
+the same guide. The P2b report's contact sheet shows the complete 32-key set.
 
 ## Adding an asset
 

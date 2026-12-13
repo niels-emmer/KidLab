@@ -122,10 +122,10 @@ Rules for editing the map:
   every lesson has a non-empty `heroArt`. `check:road` fails CI otherwise, and the
   seed throws at boot.
 - `heroArt` / `chapter.art` are registry keys (`lesson/<slug>`,
-  `chapter/<slug>`). A missing key renders the local `RoadPoster`; P2a ships
-  chapter 1 as inline SVG data in `apps/web/src/assets/road/art.ts`, and
-  `npm --prefix apps/web run check:art` guards the registry. See
-  `docs/ROAD-ART.md`.
+  `chapter/<slug>`). A missing key renders the local `RoadPoster`; P2 completes
+  the set as inline SVG data in `apps/web/src/assets/road/art.ts`, and
+  `npm --prefix apps/web run check:art` requires every chapter/lesson/status key.
+  See `docs/ROAD-ART.md`.
 - Changing a chapter, position, gate or status is a content change: edit
   `road.ts`, bump `CONTENT_REVISION`, update `docs/PLAN-ROAD.md`, and run
   `npm --prefix apps/api run check:road`.
