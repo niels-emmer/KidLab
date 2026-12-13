@@ -12,6 +12,7 @@ import {
 import { CHALLENGE_KINDS, LESSON_MAKE, MAKE_FROM_STARTER } from '../data/flow';
 import { LESSON_ROAD } from '../data/road';
 import { validateLessonChallengeLinks } from '../lib/contentLinks';
+import { lessonConceptProblems } from '../lib/lessonConcepts';
 import { validateRoadMap } from '../lib/roadMap';
 
 const SEED_SENTINEL = 'seeded_v1';
@@ -31,7 +32,7 @@ const PROVENANCE_SENTINEL = 'provenance_backfill_v1';
  * Bump CONTENT_REVISION whenever a lesson or challenge body changes, and add the
  * slug to one of the lists below. Nothing else is needed.
  */
-const CONTENT_REVISION = 10;
+const CONTENT_REVISION = 11;
 const CONTENT_REVISION_KEY = 'content_revision';
 
 /** Lessons whose authored fields are overwritten on upgrade. */
@@ -165,6 +166,7 @@ function insertLessons(db: DB, now: number): void {
         chapterPosition: road?.position ?? null,
         requiredChallengeSlugs: road?.requiredChallengeSlugs ?? [],
         heroArt: road?.heroArt ?? null,
+        concept: l.concept ?? null,
         createdAt: now,
       })
       .onConflictDoNothing()
@@ -277,6 +279,15 @@ function applyContentRevisions(db: DB, now: number): void {
         requiredChallengeSlugs: road?.requiredChallengeSlugs ?? [],
         heroArt: road?.heroArt ?? null,
       })
+      .where(eq(schema.lessons.slug, seed.slug))
+      .run();
+  }
+
+  // The "A closer look" concept block (content_revision 11): a paragraph and an
+  // examples table for every lesson. Additive; no progress row is touched.
+  for (const seed of LESSON_SEEDS) {
+    db.update(schema.lessons)
+      .set({ concept: seed.concept ?? null })
       .where(eq(schema.lessons.slug, seed.slug))
       .run();
   }
@@ -416,6 +427,8 @@ function validateChallengeKinds(): string[] {
  *   `data/road.ts`. Additive; no progress, project or point row is touched.
  *   content_revision 10 — the art keys move to the P2a convention
  *   `lesson/<slug>` and `chapter/<slug>` (was `lessons/` and `chapters/`).
+ *   content_revision 11 — the "A closer look" concept block (`lessons.concept`)
+ *   on every lesson: a short paragraph and a WHEN/THEN-style examples table.
  *
  * Safe to run on every boot. Fresh installs get every generation in one pass;
  * existing installs get only the generations they are missing.
@@ -446,6 +459,15 @@ export function seedIfNeeded(db: DB = getDb()): void {
   });
   if (roadProblems.length > 0) {
     throw new Error(`Road map is invalid:\n  ${roadProblems.join('\n  ')}`);
+  }
+
+  // The 2.1 "A closer look" block: a malformed concept must stop the boot, the
+  // same way a dead mission link or a missing Make does.
+  const conceptProblems = LESSON_SEEDS.flatMap((lesson) =>
+    lessonConceptProblems(lesson.slug, lesson.concept),
+  );
+  if (conceptProblems.length > 0) {
+    throw new Error(`Lesson concept blocks are invalid:\n  ${conceptProblems.join('\n  ')}`);
   }
 
   const kindProblems = validateChallengeKinds();

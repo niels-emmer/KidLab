@@ -21,7 +21,7 @@ import { chapterLessonSlugs, deriveRoadStatus } from './roadStatus';
  *
  * Nothing here is stored: lesson/chapter state, the resume point and the status
  * ladder are computed from `progress` rows on every call. `progress(kind='lesson')`
- * means "the child pressed *I understand*"; `progress(kind='challenge')` means a
+ * means "the child passed the lesson gate"; `progress(kind='challenge')` means a
  * gating exercise passed. Because both are real evidence, a 1.6 profile is
  * grandfathered automatically — no retro-pay, no reset.
  *
@@ -239,7 +239,7 @@ export function isLessonUnlocked(profileId: string, slug: string): boolean {
   const index = order.indexOf(slug);
   // A lesson the parent created through POST /api/lessons has no chapter and is
   // absent from the authored road. The road must not strand it: treat it as
-  // unlocked so "I understand" still works (it simply does not appear on /road).
+  // unlocked so the lesson gate still works (it simply does not appear on /road).
   if (index < 0) return true;
   for (let i = 0; i < index; i += 1) {
     const prior = order[i];

@@ -50,8 +50,9 @@ databases. Revision 7 added the Make half (`make_template_id` +
 linked mission(s) and primary Make. Revision 9 adds the Road grouping
 (`chapter_slug`, `chapter_position`, `required_challenge_slugs`, `hero_art`) from
 `data/road.ts`; revision 10 moves the art keys to the P2a convention
-(`lesson/<slug>`, `chapter/<slug>`). The current seed is 19 lessons / 34
-challenges.
+(`lesson/<slug>`, `chapter/<slug>`); revision 11 adds the **"A closer look"**
+concept block (`lessons.concept`) to every lesson. The current seed is 19 lessons
+/ 34 challenges.
 
 **`CONTENT_REVISION`** guards *authored text*, which has to overwrite rows that
 already exist. Inserting a row that is already present is a no-op, so without
@@ -132,6 +133,45 @@ Rules for editing the map:
 - A `code`-kind gate is linked out to its challenge page in P1 (the puzzle gate
   is embedded). Passing there writes the same `progress(kind='challenge')` row, so
   the gate has one server truth regardless of where it was passed.
+
+### A closer look (concept block, 2.1)
+
+Every lesson page shows, directly under **The big idea**, a short concept
+paragraph and a small examples table. The authored content lives in
+`apps/api/src/data/lesson-concepts.ts` as `LESSON_CONCEPTS`, keyed by lesson slug,
+and `curriculum.ts` copies it onto each `LessonSeed.concept`. The seed writes it
+to the JSON column `lessons.concept` under `CONTENT_REVISION` 11.
+
+```ts
+interface LessonConcept {
+  intro: string;      // 2-3 kid-readable sentences
+  headers: string[];  // 2 or 3
+  rows: string[][];   // 3 or 4 rows, each row.length === headers.length
+}
+```
+
+Authoring rules (enforced by `npm --prefix apps/api run check:content`):
+
+- **One paragraph, 2–3 sentences.** `intro` is at least 40 characters and
+  expands the big idea; it does not repeat the exercise instructions.
+- **2 or 3 columns.** Use the lesson's own vocabulary: `WHEN`/`THEN`,
+  `COMMAND`/`WHAT IT DOES`, `SYMBOL`/`MEANING`, `STEP`/`WHY`. The headers are
+  the labels a child already met in the body.
+- **3 or 4 rows.** Every row has exactly one cell per header. No duplicate rows,
+  no `TODO`/placeholder cells, and each cell is short (at most 60 characters).
+- **True for this lesson, never the exercise answer.** Examples teach the
+  concept; they must not hand over a gating puzzle's solution.
+- **`rules-around-you` is literally a WHEN/THEN table** with four rows, because
+  the parent asked for that shape by name.
+- **All 19 lessons.** `check:content` also fails if `LESSON_CONCEPTS` is missing
+  a lesson or names an unknown slug, so a new lesson cannot ship without a
+  concept block.
+
+Rendering is in `apps/web/src/pages/LessonDetail.tsx`: a real `<table>` with
+`th scope="col"` and zebra rows at 16–18 px. A 3-column table stacks into
+labelled cards below the `sm` breakpoint (the table returns above it), so the
+page never gets a horizontal scrollbar at 390 px; a 2-column table fits at
+390 px as a table.
 
 ### Certificate copy (P5)
 

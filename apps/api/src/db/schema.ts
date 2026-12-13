@@ -148,6 +148,12 @@ export const lessons = sqliteTable(
       .default([]),
     /** Art registry key; null means "fall back to a poster" (P2 fills it). */
     heroArt: text('hero_art'),
+    /** KidLab 2.1: the "A closer look" concept paragraph + examples table. */
+    concept: text('concept', { mode: 'json' }).$type<{
+      intro: string;
+      headers: string[];
+      rows: string[][];
+    } | null>(),
     createdAt: integer('created_at').notNull(),
   },
   (t) => ({

@@ -26,7 +26,7 @@ export async function progressRoutes(app: FastifyInstance): Promise<void> {
 
     const { kind, slug } = parsed.data;
 
-    // Road to Coding (P1): pressing "I understand" on a lesson whose earlier
+    // Road to Coding (P1): pressing the lesson gate on a lesson whose earlier
     // lesson is not mastered is a 409. The lock check lives here, not in
     // `recordProgress()`, so `POST /progress/import` can still replay historical
     // slugs in any order (proposal §12).

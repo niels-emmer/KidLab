@@ -31,7 +31,7 @@ Two kids can have the same score and different statuses.
 | Re-read / replay / repeat | — | **0** | explicit |
 
 The legacy `lesson` kind (20 points) remains in the table **for backfill and
-history only**. A new "I understand" press no longer pays 20; the 60-point
+history only**. A new lesson-gate press no longer pays 20; the 60-point
 `lesson_mastered` event lands only when the exercises also pass. Existing 1.6
 events are untouched. Any "lessons finished" count must include **both** kinds:
 the Grown-ups Stats aggregation (`lib/stats.ts`) and the timeline both count

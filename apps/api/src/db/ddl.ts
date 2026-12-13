@@ -108,6 +108,9 @@ CREATE TABLE IF NOT EXISTS lessons (
   chapter_position INTEGER,
   required_challenge_slugs TEXT NOT NULL DEFAULT '[]',
   hero_art TEXT,
+  -- KidLab 2.1 "A closer look" block. Additive; a 1.6 install gains it via
+  -- COLUMN_MIGRATIONS and the seed revision fills it from data/lesson-concepts.ts.
+  concept TEXT,
   created_at INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS lessons_slug_idx ON lessons(slug);
@@ -341,6 +344,12 @@ export const COLUMN_MIGRATIONS: Array<{ table: string; column: string; ddl: stri
     table: 'lessons',
     column: 'hero_art',
     ddl: 'ALTER TABLE lessons ADD COLUMN hero_art TEXT',
+  },
+  // KidLab 2.1: the "A closer look" concept block on every lesson.
+  {
+    table: 'lessons',
+    column: 'concept',
+    ddl: 'ALTER TABLE lessons ADD COLUMN concept TEXT',
   },
   // Lesson Q&A (P3): keep `mode` for the existing mentor modes, add a `kind`
   // discriminator and the lesson slug. Existing rows become kind='mentor'.

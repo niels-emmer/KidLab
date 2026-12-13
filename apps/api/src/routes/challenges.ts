@@ -318,7 +318,7 @@ export async function challengeRoutes(app: FastifyInstance): Promise<void> {
       if (profile) {
         recordProgress(profile.id, 'challenge', c.slug);
         // A pass satisfies every lesson gate that names this challenge. The
-        // helper is idempotent, so passing here and then pressing "I understand"
+        // helper is idempotent, so passing here and then pressing the lesson gate
         // (or the reverse) always reaches the same mastered state.
         for (const lessonSlug of lessonsGatingChallenge(c.slug)) {
           ensureLessonMastery(profile.id, lessonSlug);

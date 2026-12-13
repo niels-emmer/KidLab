@@ -22,6 +22,7 @@ import { llmConfigured, rateLimitMentorMax } from '../lib/runtime';
 import { callLlm } from '../lib/mentor';
 import { dayKey, getUsageCount, incrementUsage } from '../lib/store';
 import { lessonBodySchema, lessonUpdateSchema } from '../lib/validate';
+import type { LessonConcept } from '../data/lesson-concepts';
 
 function toLesson(l: typeof schema.lessons.$inferSelect) {
   return {
@@ -46,6 +47,8 @@ function toLesson(l: typeof schema.lessons.$inferSelect) {
     chapterPosition: l.chapterPosition ?? null,
     requiredChallengeSlugs: (l.requiredChallengeSlugs as string[] | null) ?? [],
     heroArt: l.heroArt ?? null,
+    /** KidLab 2.1 "A closer look": concept paragraph + examples table. */
+    concept: (l.concept as LessonConcept | null) ?? null,
   };
 }
 
@@ -271,6 +274,7 @@ export async function lessonRoutes(app: FastifyInstance): Promise<void> {
       challengeSlugs: data.challengeSlugs ?? [],
       makeTemplateId: data.makeTemplateId ?? null,
       alternativeTemplateIds: data.alternativeTemplateIds ?? [],
+      concept: data.concept ?? null,
       createdAt: Date.now(),
     };
     db.insert(schema.lessons).values(row).run();
@@ -310,6 +314,7 @@ export async function lessonRoutes(app: FastifyInstance): Promise<void> {
         ...(d.alternativeTemplateIds !== undefined
           ? { alternativeTemplateIds: d.alternativeTemplateIds }
           : {}),
+        ...(d.concept !== undefined ? { concept: d.concept } : {}),
       })
       .where(eq(schema.lessons.id, id))
       .run();
