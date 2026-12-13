@@ -91,7 +91,13 @@ exercise-then-understand reach the same state. P4 hangs the
 - `/challenges/:slug` — a "Step N of lesson M · <title>" strip with a back-link
   when the challenge is a gate.
 - Nav — four kid tabs become **Road · Play · Make · Trophies**; desktop adds
-  **Pick a lesson**. No CDN, no new asset.
+  **Pick a lesson** only once the header fits (`min-[1060px]`). No CDN, no new
+  asset.
+- Browser regression — `npm --prefix apps/web run check:header` boots the built
+  app, logs in as the demo learner, and asserts in headless Chrome that the
+  signed-in header does not overflow at 900/1024/1280 px and that the fifth link
+  stays hidden below 1060 px. (It is a local browser gate: it needs a Chrome
+  binary and the two builds, so it is not in the default CI job.)
 
 ---
 

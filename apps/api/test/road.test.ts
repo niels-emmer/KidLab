@@ -221,6 +221,62 @@ test('deep link: a locked lesson still returns its lesson payload (read-only)', 
   assert.ok(Array.isArray(body.requiredChallengeSlugs));
 });
 
+// --- Parent-authored lessons are outside the road, never stranded by it -----
+
+test('a parent-authored lesson is unlocked and can be completed', async () => {
+  const slug = 'my-own-lesson';
+  getDb()
+    .insert(schema.lessons)
+    .values({
+      id: `lsn_${randomUUID()}`,
+      slug,
+      title: 'My Own Lesson',
+      summary: 'A lesson a parent made.',
+      tier: 'both',
+      ord: 999,
+      contentMd: 'Read this.',
+      diagram: null,
+      videoUrl: null,
+      videoPath: null,
+      starter: { title: 'Starter', files: { html: '', css: '', js: '' } },
+      kind: 'code',
+      challengeSlugs: [],
+      makeTemplateId: null,
+      alternativeTemplateIds: [],
+      chapterSlug: null,
+      chapterPosition: null,
+      requiredChallengeSlugs: [],
+      heroArt: null,
+      createdAt: Date.now(),
+    })
+    .onConflictDoNothing()
+    .run();
+
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/progress',
+    cookies: { kidlab_session: samCookie },
+    payload: { kind: 'lesson', slug },
+  });
+  assert.equal(res.statusCode, 200, res.body);
+  assert.equal(JSON.parse(res.body).mastered, true, 'no gates means understood alone masters it');
+
+  // It is not placed on the road, and completing it awards only the existing
+  // lesson/streak events — there is no road award in P1.
+  const road = buildRoad('prof_sam');
+  assert.equal(
+    road.chapters.flatMap((chapter) => chapter.lessons).some((lesson) => lesson.slug === slug),
+    false,
+  );
+  const events = getDb()
+    .select()
+    .from(schema.activityEvents)
+    .where(eq(schema.activityEvents.profileId, 'prof_sam'))
+    .all()
+    .filter((event) => event.slug === slug);
+  assert.ok(events.every((event) => event.kind === 'lesson' || event.kind === 'streak'));
+});
+
 // --- Idempotent mastery -----------------------------------------------------
 
 test('idempotent mastery: understand → exercise and exercise → understand agree', () => {

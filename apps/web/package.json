@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "check:templates": "node --experimental-strip-types scripts/check-templates.ts",
-    "check:flow": "node --experimental-strip-types scripts/check-flow.ts"
+    "check:flow": "node --experimental-strip-types scripts/check-flow.ts",
+    "check:header": "node scripts/check-header-band.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.4",

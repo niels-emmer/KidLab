@@ -169,7 +169,10 @@ export function isLessonUnlocked(profileId: string, slug: string): boolean {
   const sets = progressSets(profileId);
   const order = orderedSupportedSlugs(rows);
   const index = order.indexOf(slug);
-  if (index < 0) return false;
+  // A lesson the parent created through POST /api/lessons has no chapter and is
+  // absent from the authored road. The road must not strand it: treat it as
+  // unlocked so "I understand" still works (it simply does not appear on /road).
+  if (index < 0) return true;
   for (let i = 0; i < index; i += 1) {
     const prior = order[i];
     if (!evaluateLessonMastery(profileId, prior, rows, sets).mastered) return false;
