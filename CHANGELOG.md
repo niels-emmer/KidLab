@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-13
+
+**Button polish.** One soft, translucent shadow now carries every button with a
+surface; the hard opaque offset shadows are gone.
+
+### Changed
+
+- `--shadow-button` / `--shadow-button-hover` tokens in light and dark. The
+  `default`, `destructive`, `outline`, `secondary` and `success` button variants
+  share the same soft shadow; hover deepens it and active only translates.
+- The Scoreboard window selector and the Road “Continue” CTA use the same token.
+- Ghost and link variants keep no shadow. Decorative logo squares and cards keep
+  their existing treatment.
+
 ## [2.1.0] - 2026-12-13
 
 **Lesson clarity.** A parent-driven pass over the lesson page: the unclear “Watch

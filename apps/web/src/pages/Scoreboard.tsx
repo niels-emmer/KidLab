@@ -144,7 +144,7 @@ function WindowToggle({
             "focus-ring min-h-12 flex-1 whitespace-nowrap rounded-xl px-4 text-[15px] font-bold transition-colors",
             big && "text-[17px]",
             value === option.value
-              ? "bg-accent-coral text-[#1B1206] shadow-[0_3px_0_hsl(var(--primary-strong))]"
+              ? "bg-accent-coral text-[#1B1206] shadow-button hover:shadow-button-hover"
               : "text-muted-foreground hover:bg-secondary hover:text-foreground",
           )}
         >

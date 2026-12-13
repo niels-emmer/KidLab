@@ -13,7 +13,7 @@
 #
 #   PROXY_NETWORK   external network shared with the proxy (default proxy-net)
 #   KIDLAB_VOLUME   external named data volume (default kidlab-data; create it first)
-#   KIDLAB_IMAGE    image to run (default kidlab:local; set e.g. kidlab:2.1.0)
+#   KIDLAB_IMAGE    image to run (default kidlab:local; set e.g. kidlab:2.1.1)
 #
 # The data volume is external on purpose: Compose never owns or deletes the
 # family's database. install.sh/install.ps1 create it before starting. For a
