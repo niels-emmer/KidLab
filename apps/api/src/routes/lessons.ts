@@ -23,6 +23,11 @@ function toLesson(l: typeof schema.lessons.$inferSelect) {
     /** The lesson's one primary Make: a gallery template id, or the 'starter' sentinel. */
     makeTemplateId: l.makeTemplateId ?? null,
     alternativeTemplateIds: (l.alternativeTemplateIds as string[] | null) ?? [],
+    /** Road to Coding (2.0): chapter grouping and gating exercises. */
+    chapterSlug: l.chapterSlug ?? null,
+    chapterPosition: l.chapterPosition ?? null,
+    requiredChallengeSlugs: (l.requiredChallengeSlugs as string[] | null) ?? [],
+    heroArt: l.heroArt ?? null,
   };
 }
 

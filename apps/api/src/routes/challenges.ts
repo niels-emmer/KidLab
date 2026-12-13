@@ -5,6 +5,7 @@ import { activeProfile, badRequest, notFound, requireSession, zodMessage } from 
 import { checkSubmissionSchema, simulateSchema } from '../lib/validate';
 import { resolveSession } from '../lib/session';
 import { isCompleted, recordProgress } from '../lib/progress';
+import { ensureLessonMastery, lessonsGatingChallenge } from '../lib/road';
 import { runChecks, type CheckResult } from '../lib/checks';
 import {
   gradeChoice,
@@ -314,7 +315,15 @@ export async function challengeRoutes(app: FastifyInstance): Promise<void> {
 
     if (passed) {
       const profile = activeProfile(session, req);
-      if (profile) recordProgress(profile.id, 'challenge', c.slug);
+      if (profile) {
+        recordProgress(profile.id, 'challenge', c.slug);
+        // A pass satisfies every lesson gate that names this challenge. The
+        // helper is idempotent, so passing here and then pressing "I understand"
+        // (or the reverse) always reaches the same mastered state.
+        for (const lessonSlug of lessonsGatingChallenge(c.slug)) {
+          ensureLessonMastery(profile.id, lessonSlug);
+        }
+      }
     }
 
     const earnedHint = passed ? null : hints[Math.min(passedCount, hints.length - 1)] ?? null;

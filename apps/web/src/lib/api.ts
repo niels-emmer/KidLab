@@ -94,6 +94,11 @@ export interface Lesson {
   makeTemplateId?: string | null;
   /** Extra "another way" Make projects, in display order. */
   alternativeTemplateIds?: string[];
+  /** Road to Coding (2.0): chapter grouping and gating exercises. */
+  chapterSlug?: string | null;
+  chapterPosition?: number | null;
+  requiredChallengeSlugs?: string[];
+  heroArt?: string | null;
 }
 
 export interface ChallengeSummary {
@@ -107,6 +112,62 @@ export interface ChallengeSummary {
   /** Per-challenge Make override; null means "use the kind default". */
   makeTemplateId?: string | null;
   completed?: boolean;
+}
+
+// --- Road to Coding (2.0) ---------------------------------------------------
+
+export type RoadLessonState = "locked" | "available" | "in-progress" | "mastered";
+export type RoadChapterState = "complete" | "current" | "locked";
+
+export interface RoadStatus {
+  id: string;
+  name: string;
+  meaning: string;
+}
+
+export interface RoadLesson {
+  slug: string;
+  title: string;
+  position: number;
+  state: RoadLessonState;
+  understood: boolean;
+  gateCount: number;
+  gatesPassed: number;
+  requiredChallengeSlugs: string[];
+  /** For a locked lesson: the lesson whose mastery opens it. */
+  unlockedBy: { slug: string; title: string } | null;
+}
+
+export interface RoadChapter {
+  slug: string;
+  title: string;
+  themeLine: string;
+  order: number;
+  statusId: string;
+  accent: string;
+  art: string;
+  state: RoadChapterState;
+  progress: { done: number; total: number; percent: number };
+  lessons: RoadLesson[];
+}
+
+export interface Road {
+  status: RoadStatus;
+  nextStatus: (RoadStatus & { lessonsAway: number }) | null;
+  progress: {
+    lessonsDone: number;
+    lessonsTotal: number;
+    exercisesDone: number;
+    exercisesTotal: number;
+    percent: number;
+  };
+  resume: {
+    chapterSlug: string;
+    lessonSlug: string;
+    step: number;
+    stepTotal: number;
+  } | null;
+  chapters: RoadChapter[];
 }
 
 export interface ChallengeCheckSpec {
@@ -1054,7 +1115,9 @@ export const api = {
   // --- Progress -----------------------------------------------------------
   getProgress: () => request<ProgressSummary>("/progress"),
   markProgress: (kind: "challenge" | "lesson", slug: string) =>
-    request<{ ok: true }>("/progress", jsonBody({ kind, slug })),
+    request<{ ok: true; mastered: boolean | null }>("/progress", jsonBody({ kind, slug })),
+  /** The derived Road state for this profile (chapters, states, resume, status). */
+  getRoad: () => request<Road>("/road"),
   importProgress: (body: { challenges?: string[]; lessons?: string[] }) =>
     request<{ ok: true; imported: number }>("/progress/import", jsonBody(body)),
 

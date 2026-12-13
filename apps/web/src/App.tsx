@@ -7,6 +7,7 @@ import { LaunchPage } from "@/pages/Launch";
 import { JoinPage } from "@/pages/Join";
 import { ResetPage } from "@/pages/Reset";
 import { HomePage } from "@/pages/Home";
+import { RoadPage } from "@/pages/Road";
 import { LearnPage } from "@/pages/Learn";
 import { LessonDetailPage } from "@/pages/LessonDetail";
 import { ChallengesPage } from "@/pages/Challenges";
@@ -66,6 +67,14 @@ export function App() {
           element={
             <RequireKid>
               <HomePage />
+            </RequireKid>
+          }
+        />
+        <Route
+          path="/road"
+          element={
+            <RequireKid>
+              <RoadPage />
             </RequireKid>
           }
         />

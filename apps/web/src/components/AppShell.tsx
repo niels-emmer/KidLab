@@ -10,6 +10,7 @@ import {
   FolderOpen,
   Home,
   LogOut,
+  Map,
   Shield,
   Sparkles,
   Swords,
@@ -32,11 +33,14 @@ import { cn } from "@/lib/utils";
 import { setSoundEnabled, useSoundEnabled } from "@/lib/storage";
 
 const NAV_ITEMS = [
-  { to: "/learn", label: "Learn", icon: BookOpen, accent: "sky" },
+  { to: "/road", label: "Road", icon: Map, accent: "sky" },
   { to: "/challenges", label: "Play", icon: Swords, accent: "bubblegum" },
   { to: "/studio", label: "Make", icon: Wand2, accent: "grape" },
   { to: "/scoreboard", label: "Trophies", icon: Trophy, accent: "sunshine" },
 ] as const;
+
+/** Desktop has room for the second learning door; the four-tab bar does not. */
+const DESKTOP_EXTRA_NAV = { to: "/learn", label: "Pick a lesson", icon: BookOpen } as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { profile, account, isParent, isPreview, logout } = useProfile();
@@ -89,6 +93,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {item.label}
                 </NavLink>
               ))}
+              <NavLink
+                to={DESKTOP_EXTRA_NAV.to}
+                className={({ isActive }) =>
+                  cn(
+                    "focus-ring ml-1 flex min-h-12 items-center gap-2 whitespace-nowrap rounded-xl border-2 border-border px-4 text-[15px] font-bold transition-colors",
+                    isActive
+                      ? "border-accent-coral/50 bg-card text-foreground shadow-e1"
+                      : "text-muted-foreground hover:bg-card hover:text-foreground",
+                  )
+                }
+              >
+                <DESKTOP_EXTRA_NAV.icon className="size-5" />
+                {DESKTOP_EXTRA_NAV.label}
+              </NavLink>
             </nav>
           ) : null}
 

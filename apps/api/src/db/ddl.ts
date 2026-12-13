@@ -101,6 +101,11 @@ CREATE TABLE IF NOT EXISTS lessons (
   challenge_slugs TEXT NOT NULL DEFAULT '[]',
   make_template_id TEXT,
   alternative_template_ids TEXT NOT NULL DEFAULT '[]',
+  -- Road to Coding (2.0). Additive; a 1.6 install gains these via COLUMN_MIGRATIONS.
+  chapter_slug TEXT,
+  chapter_position INTEGER,
+  required_challenge_slugs TEXT NOT NULL DEFAULT '[]',
+  hero_art TEXT,
   created_at INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS lessons_slug_idx ON lessons(slug);
@@ -280,5 +285,27 @@ export const COLUMN_MIGRATIONS: Array<{ table: string; column: string; ddl: stri
     table: 'projects',
     column: 'source_slug',
     ddl: 'ALTER TABLE projects ADD COLUMN source_slug TEXT',
+  },
+  // Road to Coding (2.0) — additive lesson grouping. A 1.6 database gains these
+  // empty columns; the seed revision fills them from data/road.ts.
+  {
+    table: 'lessons',
+    column: 'chapter_slug',
+    ddl: 'ALTER TABLE lessons ADD COLUMN chapter_slug TEXT',
+  },
+  {
+    table: 'lessons',
+    column: 'chapter_position',
+    ddl: 'ALTER TABLE lessons ADD COLUMN chapter_position INTEGER',
+  },
+  {
+    table: 'lessons',
+    column: 'required_challenge_slugs',
+    ddl: "ALTER TABLE lessons ADD COLUMN required_challenge_slugs TEXT NOT NULL DEFAULT '[]'",
+  },
+  {
+    table: 'lessons',
+    column: 'hero_art',
+    ddl: 'ALTER TABLE lessons ADD COLUMN hero_art TEXT',
   },
 ];

@@ -454,3 +454,30 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
   `handleMessage`), `apps/web/src/pages/StudioEditor.tsx` (`handleStateChange`),
   `apps/web/src/lib/sandboxes.ts`, `apps/api/src/lib/validate.ts` (`filesSchema`,
   `MAX_STATE_BYTES`).
+
+### INV-26 — Road unlock is derived, and grandfathering never resets evidence
+
+- **Rule.** Road state is **derived**, never stored: lesson/chapter state, the
+  resume point and status are computed from `progress` rows on every
+  `GET /api/road`. A lesson is mastered only when `progress(kind='lesson')`
+  (understood) and every `requiredChallengeSlugs` entry in
+  `progress(kind='challenge')` exist. The next lesson unlocks only when every
+  earlier lesson is mastered; a locked lesson still returns its payload and
+  renders read-only. `POST /api/progress {kind:'lesson'}` on a locked lesson is
+  `409 lesson_locked`, while `POST /api/progress/import` is exempt so historical
+  slugs replay in any order. Status is the highest completed chapter's status id
+  and never comes from points. Existing 1.6 `progress` rows count as evidence:
+  reads are understood, challenge passes are gates, and **nothing is reset or
+  retro-paid**. The chapter map is seed-gated (`check:road`), and chapters are
+  non-empty with contiguous positions.
+- **Why.** Storing "mastered" would let the map and the evidence drift, and a
+  reset on upgrade would punish the family's best customer. Deriving mastery from
+  the two real proofs makes understand-then-exercise and exercise-then-understand
+  identical, makes a late-arriving gate safe, and keeps a locked lesson readable
+  instead of a dead end.
+- **Where.** `apps/api/src/lib/road.ts` (`buildRoad`,
+  `ensureLessonMastery`, `isLessonUnlocked`), `apps/api/src/routes/road.ts`,
+  `apps/api/src/routes/progress.ts`, `apps/api/src/routes/challenges.ts`,
+  `apps/api/src/data/road.ts`, `apps/api/src/lib/roadMap.ts`,
+  `apps/api/scripts/check-road.ts`, `apps/web/src/pages/Road.tsx`,
+  `apps/web/src/pages/LessonDetail.tsx`.

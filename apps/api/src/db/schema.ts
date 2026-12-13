@@ -135,6 +135,17 @@ export const lessons = sqliteTable(
       .$type<string[]>()
       .notNull()
       .default([]),
+    /** Road to Coding (2.0): the chapter this lesson belongs to. */
+    chapterSlug: text('chapter_slug'),
+    /** 1-based position inside its chapter. */
+    chapterPosition: integer('chapter_position'),
+    /** Challenges that must pass before the lesson counts as mastered. */
+    requiredChallengeSlugs: text('required_challenge_slugs', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    /** Art registry key; null means "fall back to a poster" (P2 fills it). */
+    heroArt: text('hero_art'),
     createdAt: integer('created_at').notNull(),
   },
   (t) => ({

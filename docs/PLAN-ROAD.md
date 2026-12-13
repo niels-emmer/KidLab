@@ -1,0 +1,150 @@
+# PLAN — Road to Coding (KidLab 2.0)
+
+**Status:** **P0 (foundations) + P1 (the gated road) implemented** on
+`feat/road-2.0`, cut from `origin/main` (`fd04517`). P2–P5 are **not started**.
+This file records what shipped, what is deliberately deferred, and the decisions
+still owed before P2.
+
+Source of truth: the approved proposal
+`road-to-coding-proposal.md` (sections 3, 4, 9, 12, 13).
+
+---
+
+## 1. What P0 delivered
+
+| Piece | Where |
+|---|---|
+| Chapter map (6 chapters, 19 lessons, 26 gates) and status ladder | `apps/api/src/data/road.ts` (`ROAD_CHAPTERS`, `LESSON_ROAD`, `STATUS_LADDER`, `ROAD_LESSON_ORDER`) |
+| Additive lesson columns: `chapter_slug`, `chapter_position`, `required_challenge_slugs`, `hero_art` | `apps/api/src/db/ddl.ts`, `schema.ts`, `seed.ts` (`CONTENT_REVISION` 9) |
+| Derived road state: chapter/lesson state, resume, status, progress | `apps/api/src/lib/road.ts` (`buildRoad`, `evaluateLessonMastery`, `ensureLessonMastery`, `isLessonUnlocked`, `lessonsGatingChallenge`) |
+| `GET /api/road` | `apps/api/src/routes/road.ts` |
+| One idempotent mastery predicate shared by both entry points | `ensureLessonMastery()` called from `routes/progress.ts` (understand) and `routes/challenges.ts` (a passed gate) |
+| CI gate | `apps/api/scripts/check-road.ts` → `npm --prefix apps/api run check:road` (also in `.github/workflows/ci.yml`) |
+| Tests | `apps/api/test/road.test.ts` → `npm --prefix apps/api run test` |
+| In-place upgrade | `COLUMN_MIGRATIONS` + content revision 9; verified against a 1.6-shaped fixture (see §4) |
+
+### `GET /api/road` shape
+
+```jsonc
+{
+  "status": { "id": "rule-keeper", "name": "Rule Keeper", "meaning": "..." },
+  "nextStatus": { "id": "loop-tamer", "name": "Loop Tamer", "meaning": "...", "lessonsAway": 2 },
+  "progress": { "lessonsDone": 7, "lessonsTotal": 19, "exercisesDone": 11, "exercisesTotal": 26, "percent": 37 },
+  "resume": { "chapterSlug": "think-in-rules", "lessonSlug": "otherwise", "step": 3, "stepTotal": 4 },
+  "chapters": [
+    {
+      "slug": "wake-up-robot", "title": "Wake Up, Robot", "themeLine": "...",
+      "order": 1, "statusId": "tinkerer", "accent": "sky", "art": "chapters/wake-up-robot",
+      "state": "complete", "progress": { "done": 3, "total": 3, "percent": 100 },
+      "lessons": [
+        {
+          "slug": "rules-around-you", "title": "Rules All Around You", "position": 1,
+          "state": "mastered", "understood": true,
+          "gateCount": 2, "gatesPassed": 2,
+          "requiredChallengeSlugs": ["rule-cat-and-mouse", "rule-sun-or-lamp"],
+          "unlockedBy": null
+        }
+      ]
+    }
+  ]
+}
+```
+
+`state` is `locked | available | in-progress | mastered`. `unlockedBy` is set only
+on a locked lesson. Status is derived from **completed chapters**, never points.
+`resume` is the first lesson that is not mastered (null when the road is done).
+
+### Mastery (P1 has no economy)
+
+`progress(kind='lesson')` = "the child pressed *I understand*";
+`progress(kind='challenge')` = "this gate passed". A lesson is mastered when both
+proofs exist. `ensureLessonMastery()` is **derived and idempotent**: it reads the
+two proofs and writes nothing, so understand-then-exercise and
+exercise-then-understand reach the same state. P4 hangs the
+`lesson_mastered` / `chapter` / `road` awards off this same helper.
+
+---
+
+## 2. What P1 delivered
+
+- `/road` — six chapter cards on a vertical path, node states (colour + icon +
+  word), chapter progress, resume CTA `Continue: <lesson>`, current status,
+  next-status line, and one dismissible "already a <status>" summary card on the
+  first visit after an upgrade (localStorage per profile, never a modal).
+- `/learn` — the same card list, regrouped by chapter with the theme line and a
+  lock/ready/done chip; tier filter kept and `?tier=` still honoured.
+- `/learn/:slug` — P1 shell: chapter strip, poster illustration slot (P2 fills
+  the real art), the reviewed content, the single primary CTA **“I understand,
+  let me try now”**, then the embedded exercise stage. Locked lessons render
+  read-only with a lock ribbon and "Finish *<lesson>* to unlock" — never a 404.
+- Exercise stage — puzzle gates reuse the existing players (`RuleWorld`,
+  `ChoicePuzzle`, `TurtlePuzzle`, `BuilderPuzzle`, `SequencePuzzle`,
+  `HtmlBoxPuzzle`) and the existing `POST /api/challenges/:slug/check`. Code
+  gates link to the challenge page; passing there satisfies the same gate.
+- Unlock rule — the next lesson opens only when the current one is understood
+  **and** every gate passed. `POST /api/progress {kind:'lesson'}` on a locked
+  lesson is `409 lesson_locked`; `POST /progress/import` is exempt so history
+  replays in any order.
+- Resume — `/road` and `/home` both point at the first incomplete lesson of the
+  first incomplete chapter; `/home` says "Continue your road" and names the
+  lesson.
+- `/challenges/:slug` — a "Step N of lesson M · <title>" strip with a back-link
+  when the challenge is a gate.
+- Nav — four kid tabs become **Road · Play · Make · Trophies**; desktop adds
+  **Pick a lesson**. No CDN, no new asset.
+
+---
+
+## 3. Deliberate deviations from the proposal
+
+| Proposal | Shipped | Why |
+|---|---|---|
+| `chapters` table | Chapter metadata lives in `data/road.ts`; lessons carry `chapter_slug` | The response shape is what the client needs. Chapter rows would be read-only seed data; deriving them avoids a second source to migrate and keeps state non-drifting. Add the table only if a parent needs to edit chapters. |
+| `activity_events` kind rebuild | **Not done** | P1 state is derived from `progress`, and P4 owns the new award kinds. Rebuilding a CHECK constraint now would be risk without a P0/P1 payoff. The rebuild lands with P4. |
+| Embedded editor for `code` gates | Code gates link to `/challenges/:slug`; puzzle gates embed | Embedding CodeMirror + preview per gate duplicates the challenge page and its autosave. The gate is still one server truth (`progress`). |
+| `certificates: []` in `/api/road` | Omitted | P5 owns certificates; an always-empty field would imply a feature that does not exist. |
+| `status:'complete'` on lessons | `mastered` | Matches the proposal's state vocabulary and the mastery model. |
+
+---
+
+## 4. Migration evidence (1.6 → 2.0)
+
+A fixture was built from the current seed, then regressed to a 1.6 shape: the four
+new lesson columns dropped, `content_revision` set to 8, the `activity_backfill_v1`
+sentinel present, and a realistic profile inserted (3 lessons understood, 5 gates
+passed, 10 activity events / 225 points, one closed week at 120).
+
+Booting the new build against it produced:
+
+- the four columns added by `COLUMN_MIGRATIONS`;
+- `content_revision` 9 and all 19 lessons with a chapter, a hero key and gates;
+- **unchanged** `activity_events` (10 rows / 225 points), `progress` (3 lesson +
+  5 challenge), `weekly_champions`, lesson count (19) and challenge count (34);
+- `GET /api/road` for the profile: chapter 1 complete, status `tinkerer`, 5 of 26
+  exercises done, resume `order-matters`, career points 275 (225 + the existing
+  50-point champion bonus). No retro-pay, no reset.
+
+---
+
+## 5. What P2–P5 still owe
+
+| Phase | Still to build |
+|---|---|
+| **P2 · Make it legible** | 19 lesson heroes, 6 chapter banners, 7 status badges, the full lesson anatomy (section order from proposal §7), `roadArt.ts` registry and the real-art path in place of `RoadPoster`. |
+| **P3 · Ask about this lesson** | `POST /api/lessons/:slug/ask`, suggestion chips, per-lesson cap, offline FAQ, `mentor_logs.lesson_slug`, parent log tab. |
+| **P4 · Points & status** | New `activity_events` kinds (`lesson_mastered`, `chapter`, `road`) via the one-time table rebuild, caps (project/agent-test), awards hung off `ensureLessonMastery`, scoreboard status, release-day grandfather summary. |
+| **P5 · Certificates** | `certificates` table, chapter overlay, `/certificates[/:id]`, print CSS, final certificate, parent print path. |
+
+---
+
+## 6. Decisions owed before P2
+
+1. **Art production** — the 37-asset schedule risk is unchanged; P1 ships a
+   poster fallback. Approve the metaphor list and who draws the heroes.
+2. **Code gates** — keep the link-out, or invest in an embedded editor in P2?
+   Embedding is the bigger job and overlaps the challenge page.
+3. **Chapters table** — keep seed constants (current), or promote to a table so a
+   parent can rename/reorder chapters?
+4. **Summary card dismissal** — currently localStorage per browser/profile. If a
+   child uses two devices, the card can appear twice. Acceptable, or store a
+   per-profile "seen" marker on the server?

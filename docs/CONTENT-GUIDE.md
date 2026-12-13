@@ -47,8 +47,9 @@ ahead of markup; revision 5 inserted the HTML-is-boxes bridge; revision 6 added
 the lesson → challenge links (`lessons.challenge_slugs`), backfilled for existing
 databases. Revision 7 added the Make half (`make_template_id` +
 `alternative_template_ids`); revision 8 rewrote every lesson body to name its
-linked mission(s) and primary Make. The current seed is 19 lessons / 34
-challenges.
+linked mission(s) and primary Make. Revision 9 adds the Road grouping
+(`chapter_slug`, `chapter_position`, `required_challenge_slugs`, `hero_art`) from
+`data/road.ts`. The current seed is 19 lessons / 34 challenges.
 
 **`CONTENT_REVISION`** guards *authored text*, which has to overwrite rows that
 already exist. Inserting a row that is already present is a no-op, so without
@@ -85,6 +86,48 @@ challenge page shows a "From lesson" link back.
   is missing from the table.
 - Parent CRUD (`POST/PUT /api/lessons`) accepts an optional `challengeSlugs`
   array and rejects unknown slugs with `400`.
+
+### Road grouping and gating exercises (2.0)
+
+The learn order is now a gated road. The map lives in
+`apps/api/src/data/road.ts`:
+
+- `ROAD_CHAPTERS` — six chapters, each with `slug`, `title`, `themeLine`, `ord`,
+  `statusId`, `accent` and an `art` key.
+- `LESSON_ROAD` — one entry per lesson: `chapterSlug`, `position` (1-based,
+  contiguous inside the chapter), `requiredChallengeSlugs` (the exercises that
+  must pass) and `heroArt`.
+- `ROAD_LESSON_ORDER` — the derived 19-lesson order; `check:road` compares it (and
+  the chapter order/titles) to the approved proposal map, independently of the
+  seed.
+- `STATUS_LADDER` — `noob` → `tinkerer` → `box-builder` → `rule-keeper` →
+  `loop-tamer` → `bug-hunter` → `coding-wizard`. Status is derived from completed
+  chapters, never from points.
+
+The seed copies the four per-lesson fields onto the `lessons` columns
+(`chapter_slug`, `chapter_position`, `required_challenge_slugs`, `hero_art`) under
+`CONTENT_REVISION` 9. A 1.6 database gains the columns and values in place; no
+`progress`, project or point row is touched.
+
+Rules for editing the map:
+
+- A **gate** must be a real `CHALLENGE_SEEDS` slug. Puzzle kinds are fine; a
+  `choice` gate is only allowed when named in `INTENTIONAL_CHOICE_GATES` (the
+  approved map uses `rules-of-the-world` and `order-the-steps`). A one-tap
+  multiple-choice gate is the weakest evidence, so it needs a reason.
+- Every lesson appears exactly once; every chapter is non-empty with positions
+  `1..n`; every chapter has a status id from the ladder and a non-empty art key;
+  every lesson has a non-empty `heroArt`. `check:road` fails CI otherwise, and the
+  seed throws at boot.
+- `heroArt` / `chapter.art` are registry keys (`lessons/<slug>`,
+  `chapters/<slug>`). P1 renders a local poster fallback; P2 supplies the SVG
+  files at the same keys.
+- Changing a chapter, position, gate or status is a content change: edit
+  `road.ts`, bump `CONTENT_REVISION`, update `docs/PLAN-ROAD.md`, and run
+  `npm --prefix apps/api run check:road`.
+- A `code`-kind gate is linked out to its challenge page in P1 (the puzzle gate
+  is embedded). Passing there writes the same `progress(kind='challenge')` row, so
+  the gate has one server truth regardless of where it was passed.
 
 ### The flow contract (one mission set, one Make)
 

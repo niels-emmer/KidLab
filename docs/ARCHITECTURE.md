@@ -52,11 +52,14 @@ apps/api/
   src/data/logic-curriculum.ts  Stage 1 seeds (modules 6-13): unplugged + puzzles.
   src/data/precode-curriculum.ts  Stage 0 seeds (modules 1-4): unplugged + no-typing puzzles.
   src/data/htmllab-curriculum.ts  HTML-is-boxes bridge (module 5): lesson + 4 htmllab puzzles.
+  src/data/road.ts        Road 2.0: chapter map, lesson positions, gating slugs, status ladder.
+  src/lib/road.ts         Derived road state: lesson/chapter state, resume, status, mastery.
+  src/lib/roadMap.ts      Structural integrity checks for data/road.ts (seed + CI).
   src/lib/ruleworld.ts    Rule-world/choice/turtle/builder/sequence/htmllab types,
                           simulators, allowlist validation and grading. Dependency-free.
   src/routes/*.ts         health, config, auth, setup, invites, profiles,
                           progress, projects, lessons, challenges, run, mentor,
-                          agent, parent, scoreboard.
+                          agent, parent, scoreboard, road.
   src/lib/password.ts     scrypt hashes, password policy, invite codes.
   src/lib/session.ts      httpOnly session cookie <-> hashed sessions row; preview cookie.
   src/lib/runtime.ts      DB-backed operator settings that override .env at runtime.
@@ -93,7 +96,7 @@ apps/web/
   src/components/HtmlBoxPuzzle.tsx   Drag-elements-into-page-boxes player (htmllab).
   src/components/SetupWizard.tsx     First-run parent-account wizard.
   src/components/SettingsDialogs.tsx AI/email/server dialogs (used by Parent).
-  src/pages/*.tsx         Launch, Login, Join, Migration, Reset, Home, Learn,
+  src/pages/*.tsx         Launch, Login, Join, Migration, Reset, Home, Road, Learn,
                           LessonDetail, Challenges, ChallengeDetail, Studio,
                           StudioEditor, Scoreboard, Parent (+ parent/ tabs:
                           Profiles, Stats, Invites, Lessons, Logs, Settings).
@@ -124,7 +127,7 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | `password_resets` | `id` PK · `account_id` (idx) · `token_hash` (unique) · `created_at` · `expires_at` · `used_at` |
 | `login_attempts` | `id` PK · `username` · `ip` · `success` INT · `at` (idx on username+ip+at) |
 | `progress` | `id` PK · `profile_id` · `kind` CHECK(challenge,lesson) · `slug` · `created_at` — unique `(profile_id, kind, slug)` |
-| `lessons` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` CHECK(explorer,builder,both) · `ord` (idx) · `content_md` · `diagram` JSON null · `video_url` null · `video_path` null · `starter` JSON · `kind` CHECK(code,unplugged) default `code` · `challenge_slugs` JSON default `[]` (lesson → mission) · `make_template_id` null (gallery id or `starter`) · `alternative_template_ids` JSON default `[]` · `created_at` |
+| `lessons` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` CHECK(explorer,builder,both) · `ord` (idx) · `content_md` · `diagram` JSON null · `video_url` null · `video_path` null · `starter` JSON · `kind` CHECK(code,unplugged) default `code` · `challenge_slugs` JSON default `[]` (lesson → mission) · `make_template_id` null (gallery id or `starter`) · `alternative_template_ids` JSON default `[]` · `chapter_slug` null · `chapter_position` null · `required_challenge_slugs` JSON default `[]` · `hero_art` null · `created_at` |
 | `challenges` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` · `ord` (idx) · `instructions_md` · `starter_files` JSON · `hints` JSON · `checks` JSON · `kind` (`code,ruleworld,choice,turtle,builder,sequence,htmllab`) default `code` · `puzzle` JSON null · `make_template_id` null (overrides the kind default) · `created_at` |
 | `projects` | `id` PK · `profile_id` (idx) · `title` · `template` · `files` JSON · `source_kind` CHECK(lesson,challenge,template) default `template` · `source_slug` null (lesson/challenge slug or gallery id) · `created_at` · `updated_at` |
 | `project_versions` | `id` PK · `project_id` (idx) · `label` · `files` JSON · `created_at` |
@@ -176,10 +179,11 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | POST | `/api/projects/:id/versions` | Manual snapshot | own profile |
 | POST | `/api/projects/:id/versions/:versionId/restore` | Restore files | own profile |
 | GET | `/api/progress` | `{challenges,lessons}` for the session profile | session |
-| POST | `/api/progress` | `{kind,slug}` mark | session |
-| POST | `/api/progress/import` | One-time localStorage import | session |
-| GET | `/api/lessons` | `?tier=` filter (includes `both`); each row has `challengeSlugs`, `makeTemplateId`, `alternativeTemplateIds` | — |
-| GET | `/api/lessons/:slug` | Full lesson incl. `starter` and `challengeSlugs` | — |
+| POST | `/api/progress` | `{kind,slug}` mark; a locked lesson is `409 lesson_locked` | session |
+| POST | `/api/progress/import` | One-time localStorage import (no lock check) | session |
+| GET | `/api/road` | Derived road: chapters, lesson states, resume, status, progress | session |
+| GET | `/api/lessons` | `?tier=` filter (includes `both`); each row has `challengeSlugs`, `makeTemplateId`, `alternativeTemplateIds`, `chapterSlug`, `chapterPosition`, `requiredChallengeSlugs`, `heroArt` | — |
+| GET | `/api/lessons/:slug` | Full lesson incl. `starter`, `challengeSlugs` and the road fields | — |
 | POST/PUT/DELETE | `/api/lessons[/:id]` | Write lessons; optional `challengeSlugs` validated against real challenges | **Parent** |
 | GET | `/api/challenges` | `?tier=` filter; includes `completed` | — |
 | GET | `/api/challenges/:slug` | Full challenge; answer keys stripped | — |
@@ -227,6 +231,36 @@ A pass calls `recordProgress`, which awards the normal 30-point challenge event.
 Malformed bodies (wrong types, oversized arrays) are rejected with `400` before
 grading. `TurtleCommand` is `{op:'forward',steps} | {op:'turn',dir} | {op:'repeat',times,body}`.
 
+## Road to Coding (2.0, P0 + P1)
+
+Learn is a gated six-chapter road. The **map** is authored in
+`apps/api/src/data/road.ts` (`ROAD_CHAPTERS`, `LESSON_ROAD`, `STATUS_LADDER`,
+`ROAD_LESSON_ORDER`) and copied onto each `lessons` row by content revision 9.
+The **state** is derived on every `GET /api/road` from this profile's `progress`
+rows; nothing is stored, so a 1.6 profile is grandfathered by evidence and no
+retro-pay is possible.
+
+- `progress(kind='lesson')` means "the child pressed *I understand*" (written on
+  click, never on mount). `progress(kind='challenge')` means a gate passed.
+- A lesson is **mastered** when both proofs exist. `ensureLessonMastery()` — the
+  single predicate in `lib/road.ts` — is called from both entry points
+  (`POST /api/progress` and a passed `/api/challenges/:slug/check`) and is
+  idempotent: it reads evidence and writes nothing. P4 will attach the
+  `lesson_mastered` / `chapter` / `road` awards here.
+- Lesson state: `mastered` > `locked` > `in-progress` > `available`, computed in
+  road order with prefix mastery. The next lesson opens only when every earlier
+  lesson is mastered. A locked lesson still returns its payload and renders
+  read-only.
+- Status is the highest completed chapter's `statusId` (default `noob`); it never
+  comes from points. `nextStatus` is the first incomplete chapter's status.
+- `POST /api/progress {kind:'lesson'}` on a locked lesson is `409
+  lesson_locked`; `POST /api/progress/import` is exempt so history replays in any
+  order.
+- Chapter metadata is seed data, not a table; the four lesson columns are the only
+  schema change. P2 supplies the art keys; until then the web renders a local
+  poster (`RoadPoster`). P4 owns the new award kinds and the `activity_events`
+  rebuild; P5 owns certificates.
+
 ## Startup and seed sequence
 
 1. `start()` → `initDb()`: create `DATA_DIR`, `DATA_DIR/media`, open
@@ -248,7 +282,9 @@ grading. `TurtleCommand` is `{op:'forward',steps} | {op:'turn',dir} | {op:'repea
      `CONTENT_REVISION` 5 inserts the HTML-is-boxes bridge (1 lesson, 4 `htmllab`
      puzzles) between Stage 0 and the markup modules. `CONTENT_REVISION` 6 fills
      `lessons.challenge_slugs` so an unplugged lesson's "Go to Play" opens its own
-     mission.
+     mission. Revisions 7–8 added the Make half and the learning-flow prose pass;
+     revision 9 adds the Road grouping (`chapter_slug`, `chapter_position`,
+     `required_challenge_slugs`, `hero_art`) from `data/road.ts`.
    - **demo top-up**: if demo mode is on and no parent account exists, link the
      Alex/Sam profiles to demo accounts so an older dev database can log in.
    Total seed: **19 lessons, 34 challenges** (8 code, 7 rule world, 4 choice,

@@ -42,6 +42,25 @@ The agent test award uses an optional `projectId` in the request (the Studio
 passes it). Without one it is keyed to `none` for the day, so it still cannot be
 farmed more than once a day.
 
+## Road status (2.0 P1: state only, no new values)
+
+The Road to Coding adds **derived status**, not points:
+
+- A lesson is **mastered** when the child pressed *I understand*
+  (`progress(kind='lesson')`) **and** every one of its `requiredChallengeSlugs`
+  passed (`progress(kind='challenge')`). That state is computed on every
+  `GET /api/road`; it is not an `activity_events` row.
+- **Status** (`noob` → … → `coding-wizard`) is the highest completed chapter's
+  status id. It is derived from completed chapters and is never bought with
+  points.
+- Existing awards are unchanged: mastering a lesson does **not** add a new point
+  value in P1, and there is no `lesson_mastered` / `chapter` / `road` kind yet.
+  Those land in **P4**, hung off the same `ensureLessonMastery()` helper, with the
+  one-time `activity_events` CHECK rebuild and the project/agent-test caps.
+- Grandfathering: existing `lesson` and `challenge` events are untouched, career
+  and weekly totals keep working, and no retroactive points are paid for chapters
+  a 1.6 child already completed.
+
 ## Time: ISO weeks, UTC days
 
 - A week is an **ISO week in UTC**: Monday 00:00 UTC to the next Monday 00:00 UTC.
