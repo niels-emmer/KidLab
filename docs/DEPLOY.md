@@ -334,14 +334,23 @@ LM Studio, vLLM, and so on.
 ```bash
 cd /path/to/KidLab
 git pull --ff-only
-docker compose -f docker/docker-compose.homeserver.yml up -d --build
-docker image prune -f          # optional: drop the old image layer
+docker build -f docker/Dockerfile -t kidlab:<new> -t kidlab:latest .
+KIDLAB_IMAGE=kidlab:<new> docker compose -f docker/docker-compose.homeserver.yml up -d
+# keep kidlab:<previous> and the backup until the new version is verified
 ```
 
 Schema changes are additive (`CREATE TABLE IF NOT EXISTS`) and run on boot.
 Authored curriculum updates are gated by `CONTENT_REVISION` and also run on
 boot. There is no separate migration command. **Back up first** — a bad build or
 a wrong volume name is indistinguishable from data loss.
+
+Do not prune the image you may need to roll back to. Keep the previous
+`kidlab:<version>` tag and the pre-upgrade backup until the new image has passed
+health, data and UI checks. Roll back with:
+
+```bash
+KIDLAB_IMAGE=kidlab:<previous> docker compose -f docker/docker-compose.homeserver.yml up -d
+```
 
 ## Backup and restore
 
@@ -375,6 +384,15 @@ docker run --rm -v kidlab-data:/data:ro -v "$PWD/backups":/backup \
   alpine sh -c 'cd /data && tar czf /backup/kidlab-live-$(date +%F-%H%M).tgz kidlab.sqlite media'
 ```
 
+### Verify the backup and record counts
+
+Open the copied database read-only and run `PRAGMA integrity_check`; it must
+return `ok`. Before the upgrade, record `profiles`, `activity_events`,
+`COALESCE(SUM(points),0)`, `progress`, `certificates` and
+`settings.content_revision`. After the upgrade, repeat the same query and compare:
+`content_revision` may advance, every other count must match. If a count moved,
+stop and restore the backup before investigating.
+
 ### Restore
 
 ```bash
@@ -403,15 +421,33 @@ git pull --ff-only
 git merge --ff-only <release-branch>
 git push origin main
 
-# 3. Tag the release commit and publish notes.
-git tag -a v2.1.1 -m "KidLab 2.1.1"
+# 3. Tag the merged main commit (the squash/merge SHA), never a feature-branch head.
+git tag -a v2.1.1 -m "KidLab 2.1.1" <merged-main-sha>
+git tag --points-at <merged-main-sha>   # must print v2.1.1
 git push origin v2.1.1
 gh release create v2.1.1 --notes-from-tag
 ```
 
-Do not tag from an unmerged branch, and do not move an existing tag. The
+Tag the commit that is on `main` after the merge, not a branch head. Keep the
+root, `apps/api` and `apps/web` package versions and `APP_VERSION` aligned with
+the tag. Do not tag from an unmerged branch, and do not move an existing tag. The
 container does not need a registry image: the home server builds from the
 checked-out commit.
+
+## Showcase site (GitHub Pages)
+
+`site/` is deployed by `.github/workflows/pages.yml` on `site/**` pushes to
+`main`, or by `workflow_dispatch`. Pages must use the Actions build type:
+
+```bash
+gh api --method POST repos/<owner>/<repo>/pages -f build_type=workflow
+# If a Pages site already exists, use PUT with the same build_type.
+```
+
+A run can report `Found 0 artifact(s)` even after the upload step says success.
+Rerun that workflow run, then verify the live project URL
+(`https://<owner>.github.io/<repo>/`), the page title, `site/assets/*` (including
+the classroom backdrop) and the served `site.css` — not just the green run status.
 
 ## Troubleshooting
 
