@@ -15,7 +15,7 @@ Two rules decide the whole design:
 Status is a third rule: **status comes from completed chapters, never points.**
 Two kids can have the same score and different statuses.
 
-## Scoring (P4)
+## Scoring
 
 | Action | Kind / slug | Points | Cap / repeat |
 | --- | --- | --- | --- |
@@ -96,19 +96,18 @@ Scoreboard sorting and point totals are unchanged; the status fields are
 additive. Preview/demo profiles keep their existing privacy rules.
 
 The one-time "you're already a <status>" summary is **grandfathered-only**: it
-appears only when the latest completed chapter's evidence predates the P4
-cutover. A status earned in 2.0 is never labelled "already" and never shows it.
+appears only when the latest completed chapter's evidence predates the cutover. A status earned after the cutover is never labelled "already" and never shows it.
 
 ## No retro-pay and the grandfather migration
 
-P4 changes `activity_events.kind` (a SQLite CHECK), so `db/migrations.ts`
+The cutover migration changes `activity_events.kind` (a SQLite CHECK), so `db/migrations.ts`
 rebuilds the table **once** behind `settings.schema_activity_kinds_v2`, copying
 every row and recreating all three indexes. It includes every kind we expect to
 need, so it never runs again.
 
 **A 1.6 profile that was already a Tinkerer at upgrade gets zero new path
 events.** The cutover is an explicit setting, `road_awards_cutover_v1`, written
-at the first boot after P4. `ensureLessonMastery` compares the lesson's latest
+at the first boot after the cutover migration. `ensureLessonMastery` compares the lesson's latest
 evidence timestamp (the understand row or its last gate pass) with that marker:
 
 - evidence **before** the marker → grandfathered, no `lesson_mastered` /
@@ -197,5 +196,5 @@ Badges are derived from events, never stored per profile.
   timestamps, and old projects become project events. Every award is idempotent.
 - A week that closed before the upgrade can still produce its champion; existing
   `weekly_champions` rows are never rewritten.
-- `sweepChampions()` and the P4 cutover marker are safe to re-run; both use
+- `sweepChampions()` and the cutover marker are safe to re-run; both use
   sentinels/primary keys.

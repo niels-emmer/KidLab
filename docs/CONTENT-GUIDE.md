@@ -3,7 +3,7 @@
 Conventions, hard constraints and known traps for editing KidLab's lessons,
 challenges and puzzles. Read this before changing any seed content.
 
-Related: [`PLAN.md`](./PLAN.md) for what is built and what is next.
+Related: [`ROADMAP.md`](./ROADMAP.md) for current state and future work.
 
 ---
 
@@ -11,10 +11,10 @@ Related: [`PLAN.md`](./PLAN.md) for what is built and what is next.
 
 | File | Contents |
 |---|---|
-| `apps/api/src/data/precode-curriculum.ts` | Stage 0, modules 1–4 (unplugged + no-typing puzzles) |
+| `apps/api/src/data/precode-curriculum.ts` | Pre-code track, lessons 1–4 (unplugged + no-typing puzzles) |
 | `apps/api/src/data/htmllab-curriculum.ts` | HTML-is-boxes bridge: lesson 5, challenges 13–16 (`htmllab`) |
-| `apps/api/src/data/logic-curriculum.ts` | Stage 1, modules 6–13 (unplugged + puzzles) |
-| `apps/api/src/data/curriculum.ts` | Stage 2, modules 14–19 (projects, games, AI) |
+| `apps/api/src/data/logic-curriculum.ts` | Logic-before-syntax track, lessons 6–13 (unplugged + puzzles) |
+| `apps/api/src/data/curriculum.ts` | Projects, games and AI, lessons 14–19 |
 | `apps/api/src/lib/ruleworld.ts` | Rule-world, choice, turtle, builder, sequence and HTML-box types, simulators, grading |
 | `apps/api/src/db/seed.ts` | Seeding, ordering, content revisions |
 | `apps/web/src/components/RuleWorld.tsx` | Rule-world player |
@@ -24,11 +24,11 @@ Related: [`PLAN.md`](./PLAN.md) for what is built and what is next.
 | `apps/web/src/components/SequencePuzzle.tsx` | Reorder-the-steps player |
 | `apps/web/src/components/HtmlBoxPuzzle.tsx` | Drag-elements-into-page-boxes player |
 
-Lesson and challenge `ord` values form one sequence each. Stage 0 uses 1–4
-(lessons) and 1–12 (challenges); the HTML-is-boxes bridge uses 5 and 13–16;
-Stage 1 uses 6–13 and 17–26; Stage 2 uses 14–19 and 27–34. The bridge shift is
-applied in `curriculum.ts` at export time, so the Stage 1/2 seed files keep their
-readable 1-based `ord` literals.
+Lesson and challenge `ord` values form one sequence each. The pre-code track
+uses 1–4 (lessons) and 1–12 (challenges); the HTML-is-boxes bridge uses 5 and
+13–16; the logic track uses 6–13 and 17–26; projects/games/AI use 14–19 and
+27–34. The bridge shift is applied in `curriculum.ts` at export time, so the
+logic and project seed files keep their readable 1-based `ord` literals.
 
 ---
 
@@ -38,9 +38,9 @@ Seeding runs on every boot and is idempotent, in two mechanisms:
 
 **Sentinels** guard *structural* seeding, which only ever inserts:
 
-- `seeded_v1` — demo profiles, the original Stage 2 modules, defaults (the legacy
+- `seeded_v1` — demo profiles, the original project/game/AI modules, defaults (the legacy
   `parent_pin` row is migration-only and is not written on a new install).
-- `seeded_v2` — the eight Stage 1 logic modules and the re-slotted ordering.
+- `seeded_v2` — the eight logic modules and the re-slotted ordering.
 
 `seeded_v2` added the eight logic modules and `CONTENT_REVISION` 4 moved them
 ahead of markup; revision 5 inserted the HTML-is-boxes bridge; revision 6 added
@@ -49,8 +49,8 @@ databases. Revision 7 added the Make half (`make_template_id` +
 `alternative_template_ids`); revision 8 rewrote every lesson body to name its
 linked mission(s) and primary Make. Revision 9 adds the Road grouping
 (`chapter_slug`, `chapter_position`, `required_challenge_slugs`, `hero_art`) from
-`data/road.ts`; revision 10 moves the art keys to the P2a convention
-(`lesson/<slug>`, `chapter/<slug>`); revision 11 adds the **"A closer look"**
+`data/road.ts`; revision 10 moves the art keys to the `lesson/<slug>` and
+`chapter/<slug>` convention; revision 11 adds the **"A closer look"**
 concept block (`lessons.concept`) to every lesson. The current seed is 19 lessons
 / 34 challenges.
 
@@ -126,16 +126,17 @@ Rules for editing the map:
   every lesson has a non-empty `heroArt`. `check:road` fails CI otherwise, and the
   seed throws at boot.
 - `heroArt` / `chapter.art` are registry keys (`lesson/<slug>`,
-  `chapter/<slug>`). A missing key renders the local `RoadPoster`; P2 completes
-  the set as inline SVG data in `apps/web/src/assets/road/art.ts`, and
+  `chapter/<slug>`). A missing key renders the local `RoadPoster`; the art set is
+  complete as inline SVG data in `apps/web/src/assets/road/art.ts`, and
   `npm --prefix apps/web run check:art` requires every chapter/lesson/status key.
   See `docs/ROAD-ART.md`.
 - Changing a chapter, position, gate or status is a content change: edit
-  `road.ts`, bump `CONTENT_REVISION`, update `docs/PLAN-ROAD.md`, and run
+  `road.ts`, bump `CONTENT_REVISION`, update `docs/ARCHITECTURE.md` (Road to
+  Coding) and `docs/ROADMAP.md`, and run
   `npm --prefix apps/api run check:road`.
-- A `code`-kind gate is linked out to its challenge page in P1 (the puzzle gate
-  is embedded). Passing there writes the same `progress(kind='challenge')` row, so
-  the gate has one server truth regardless of where it was passed.
+- A `code`-kind gate links out to its challenge page; the puzzle gate is embedded.
+  Passing there writes the same `progress(kind='challenge')` row, so the gate has
+  one server truth regardless of where it was passed.
 
 ### A closer look (concept block, 2.1)
 
@@ -176,7 +177,7 @@ labelled cards below the `sm` breakpoint (the table returns above it), so the
 page never gets a horizontal scrollbar at 390 px; a 2-column table fits at
 390 px as a table.
 
-### Certificate copy (P5)
+### Certificate copy
 
 Chapter and final certificates take their wording from this map and the seed:
 
@@ -198,7 +199,7 @@ Serial format is `KIDLAB-<UTC year>-<4 digits>`; the format and the
 `apps/api/src/lib/certificates.ts` and
 `apps/web/src/components/CertificateSheet.tsx`, not in the curriculum seed.
 
-### Lesson Q&A chips (P3)
+### Lesson Q&A chips
 
 Every lesson gets three curated suggested questions in
 `apps/web/src/lib/lessonQuestions.ts` (keyed by the real lesson slug). The
@@ -287,7 +288,7 @@ This is silent. Nothing warns you; the text just loses words.
 So a starter's `html` must **not** contain `<!doctype>`, `<html>`, `<head>`,
 `<body>` or `<script>`. A full document still "works" because browsers append the
 trailing script leniently, but it is wrong and it teaches boilerplate before
-concepts — exactly the problem Stage 1 exists to fix.
+concepts — exactly the problem the logic track exists to fix.
 
 ### Lesson video is deferred in 2.1
 
@@ -318,6 +319,30 @@ trio, plus (optionally) a `knobs` schema and a kid-facing label. To add one:
   fragment/JS.
 - Add the `TEMPLATES` entry, a `PROJECT_KINDS` label, and a matching entry in
   `apps/api/src/routes/config.ts`.
+
+#### Template criteria and anti-patterns
+
+A template exists because it teaches something a lesson taught. It is a starter,
+not a demo:
+
+- one screen, one obvious extension seam; the working ceiling is about 160 lines
+  of JS, and a feature is cut rather than exceeded;
+- built from the sandbox envelope: DOM, CSS, canvas 2D, `requestAnimationFrame`,
+  emoji, `data:`/`blob:` images, and WebAudio after a gesture. No `<audio>`/`<video>`,
+  web fonts, `fetch`/XHR/WebSocket, storage, dialogs, downloads, fullscreen,
+  clipboard or workers;
+- small enough that a child can edit it, with no dead or fake controls;
+- state is shown with text or an icon as well as colour;
+- sound is off by default, and animation respects `prefers-reduced-motion`;
+- never gated or filtered by tier; Explorer templates never require typing.
+
+**Anti-pattern rule:** anything illogical for the student, or that does not help
+the learning process, is a bug. Blocking examples: a control that silently
+overwrites an unrelated project; hidden state the child must read code to find; a
+model whose output is not computed from its inputs; a starter too large to edit; a
+badge or link claiming an alignment the content does not have; colour-only
+information. When a template and the rule conflict, cut the feature and record it.
+A template a child ignores is a card taking space: fix it or remove it.
 
 ### Sandbox state model
 
@@ -382,8 +407,8 @@ rules) → `goalWhen`.
 
 **Tick semantics:** all conditions are evaluated against the world *as it was at
 the start of the tick*, then effects apply together. This is deliberate — it
-makes "both branches executed" impossible to express, so module 3's lesson is
-true by construction rather than by convention.
+makes "both branches executed" impossible to express, so the otherwise lesson
+is true by construction rather than by convention.
 
 The learner submits an **ordered** list of rule ids, so sequencing is
 expressible. Unknown ids are ignored, duplicates dropped, and the count capped.
@@ -391,9 +416,9 @@ expressible. Unknown ids are ignored, duplicates dropped, and the count capped.
 Each world may override the puzzle goal with `goalWhen`, which is how a single
 puzzle requires different outcomes per room.
 
-### 4.1 Stage 0 kinds — turtle, builder, sequence
+### 4.1 Pre-code kinds — turtle, builder, sequence
 
-Stage 0 adds three no-typing kinds. All three are graded server-side in
+The pre-code track adds three no-typing kinds. All three are graded server-side in
 `lib/ruleworld.ts`; the browser only animates the returned trace/state.
 
 **Turtle** — `kind: 'turtle'`
@@ -549,8 +574,8 @@ Each module targets a specific, documented misconception rather than a topic.
 | 10 Your First Game | loop + variables + AND + events, together | PRIMM; Use-Modify-Create |
 | 11 Debugging | three bug classes: wrong operator, wrong order, wrong name | C4 scope errors; "first match wins" |
 
-Stage 1 is deliberately **unplugged** for modules 1, 2, 3, 4, 5, 6, 7 and 8:
-the lesson page hides the editor and points at the matching challenge.
+The logic track (lessons 6–13) is deliberately **unplugged** for all eight
+lessons: the lesson page hides the editor and points at the matching challenge.
 
 ---
 
@@ -605,12 +630,12 @@ depth over 6, more than 40 nodes, a `script`/`style`/`iframe` tag and an
 
 ## 8. Known limits
 
-- **Explorer tier is only partly adapted for puzzles.** The Stage 0 players
+- **Explorer tier is only partly adapted for puzzles.** The pre-code puzzle players
   (turtle/builder/sequence) and the HTML box player use large tap targets,
   tap-to-add and button-based reordering, so they work for Explorer without a
   separate layout. `HtmlBoxPuzzle` also hides tag names and the peek toggle from
   Explorer. `RuleWorld` still renders identically for both tiers. This remains in
-  `PLAN.md`.
+  `ROADMAP.md`.
 - **`tier: 'both'` renders as the badge "Bonus"** (pre-existing wording in
   `Learn`'s `tierName`).
 - **No trace visualiser.** Debugging is taught by inspection and the console,

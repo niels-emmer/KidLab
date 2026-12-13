@@ -2,30 +2,33 @@
 
 KidLab is a self-hosted family coding playground: one container serves a React 19
 SPA, a Fastify 5 JSON API, a SQLite database, and local media. Kids (Explorer tier
-≈6–8, Builder tier ≈9–11) work through a **19-module, three-stage** curriculum:
-**Stage 0** (modules 1–4) is pre-code — unplugged lessons plus no-typing turtle,
-rule-builder and sequence puzzles; **HTML Is Boxes** (module 5) bridges into
-markup; **Stage 1** (modules 6–13) is logic before syntax — statements, if/then,
-if/else, and·or·not, sequencing, events, loops, variables; **Stage 2** (modules
-14–19) moves into real HTML/CSS/JS, games, debugging and AI. They edit projects
-in the browser, run JavaScript or Python in a sandbox, and ask a mentor for hints.
-There is no telemetry, no analytics, no CDN, and no outbound call unless
-the operator configures an OpenAI-compatible LLM or SMTP.
+≈6–8, Builder tier ≈9–11) work through **Road to Coding**: six chapters, 19
+lessons, 26 gating exercises and 34 challenges. The early lessons are unplugged
+and no-typing (turtle, rule-builder, sequence, page boxes); later lessons move
+into real HTML/CSS/JS, games, debugging and AI. Four learning-flow sandboxes —
+Turtle Studio, Step Sequencer, Rule Playground and Page Builder — sit inside a
+20-template Studio. Completed chapters award statuses and printable certificates,
+and lesson Q&A is server-capped. There is no telemetry, no analytics, no CDN, and
+no outbound call unless the operator configures an OpenAI-compatible LLM or SMTP.
 
 Architecture map:
 
 ```
 apps/api     Fastify 5 + Drizzle ORM + better-sqlite3. Routes, sandbox, mentor, agent.
 apps/web     React 19 + Vite 6 + Tailwind 3 + hand-rolled shadcn/ui primitives. Studio: 20 templates.
+site/        GitHub Pages showcase: one page, relative assets, dark app palette.
 docker/      Dockerfile (3 stages), docker-compose.yml, .env.example.
 data/        Runtime only: ${DATA_DIR}/kidlab.sqlite + ${DATA_DIR}/media. Not in git.
+.github/workflows/pages.yml  Deploy site/ to Pages on site/** changes.
 ```
 
-Read before changing code: `docs/ARCHITECTURE.md` (module map, schema, routes),
+Start at `docs/README.md` (what each doc owns). Read before changing code:
+`docs/ARCHITECTURE.md` (module map, schema, routes),
 `docs/INVARIANTS.md` (numbered rules you must not break), `docs/DEBUGGING.md`
 (symptom → fix), `docs/DEPLOY.md` (home-server topology, backup, release),
 `docs/SECURITY.md` (trust boundaries), `docs/UI-SPEC.md` (frontend design
-language), `docs/decisions/` (ADRs).
+language), `docs/ROADMAP.md` (current state and future work),
+`docs/ROAD-ART.md` (Paper Path art registry), `docs/decisions/` (ADRs).
 
 ## Commands
 
@@ -89,7 +92,17 @@ A change is done only when all of these pass:
 1. `npm --prefix apps/api run typecheck` — clean.
 2. `npm --prefix apps/web run typecheck` — clean (strict, noUnusedLocals).
 3. `npm --prefix apps/api run build && npm --prefix apps/web run build` — both succeed.
-4. Live smoke on a **free port** (never 3001 — the Orchestrator daemon owns it):
+4. Content and contract gates:
+   - `npm --prefix apps/api run check:content`
+   - `npm --prefix apps/api run check:road`
+   - `npm --prefix apps/web run check:art`
+   - `npm --prefix apps/web run check:templates`
+   - `npm --prefix apps/web run check:flow`
+   - `npm --prefix apps/web run check:button-shadow`
+5. Tests: `npm --prefix apps/api run test` and `npm --prefix apps/web run test`.
+6. Header regression: `npm --prefix apps/web run check:header` after both builds.
+   It needs a Chrome binary, so it runs locally, not in the CI job.
+7. Live smoke on a **free port** (never 3001 — the Orchestrator daemon owns it):
    ```bash
    DATA_DIR=$(mktemp -d) PORT=3100 NODE_ENV=production node apps/api/dist/index.js
    curl -fsS localhost:3100/api/health          # {"status":"ok",...}
@@ -103,10 +116,33 @@ A change is done only when all of these pass:
    ```
    With `apps/web/dist` present, `curl -fsS localhost:3100/ | head -c 200` must return
    the SPA shell, and `curl -fsS localhost:3100/learn` must fall back to `index.html`.
-5. `npm audit --omit=dev` in both apps: no new advisories beyond what is recorded in
+8. `npm audit --omit=dev` in both apps: no new advisories beyond what is recorded in
    the commit history. Do not introduce a dependency to silence one.
 
 Do not claim a fix without the command output that proves it.
+
+## Evidence rules (learned the hard way)
+
+1. **Verify compiled output, not class names.** Tailwind `shadow-[var(--x)]`
+   compiles as a shadow *colour* and emits no box-shadow; assert the built CSS.
+   `check:button-shadow` is the pattern.
+2. **Prove seed/schema changes twice.** Use a fresh DB and a real prior-version DB,
+   and record before/after counts for profiles, events, points, progress,
+   certificates and `content_revision`. Only the intended field should move.
+3. **One source for derived state.** Road, status, certificates and parent stats
+   share helpers; never duplicate chapter-complete logic. Count legacy and current
+   event kinds (`lesson` + `lesson_mastered`).
+4. **Docs must be code-true.** No “never reaches the browser” or “official” claim
+   without checking the payload/route. Grading stays server-side.
+5. **Screenshots.** 1440×900 @ 2x, light + dark, demo data only, viewport captures
+   (a fixed nav in a full-page stitch misleads). Every referenced file exists and
+   every file is referenced.
+6. **Cutovers are explicit.** Persisted marker vs evidence timestamp, never call
+   order; test both a grandfathered and a post-cutover profile.
+7. **Release safety.** Backup + integrity + pre/post counts; keep the prior image;
+   tag the merged commit; keep root/apps/`APP_VERSION` aligned.
+8. **Pages can lose an artifact.** Retry the workflow, then verify the live URL and
+   assets, not just the run status.
 
 ## File ownership (parallel workers)
 
@@ -116,7 +152,7 @@ Partition by path so two workers never edit the same file:
 | --- | --- |
 | API worker | `apps/api/**` (routes, lib, db, data/curriculum.ts, tsconfig) |
 | Web worker | `apps/web/**` (pages, components, contexts, lib, css, tailwind config) |
-| Platform/docs worker | `docker/**`, `docs/**`, `AGENTS.md`, `README.md`, root `package.json`, `.env.example`, `.dockerignore` |
+| Platform/docs worker | `docker/**`, `docs/**`, `site/**`, `.github/workflows/**`, `AGENTS.md`, `README.md`, root `package.json`, `.env.example`, `.dockerignore` |
 
 Shared contracts (`apps/web/src/lib/api.ts` types ↔ `apps/api/src/routes/*`) are a
 hotspot: change the server shape first, then the client in the same commit, or hand
@@ -126,6 +162,10 @@ another worker owns one of them.
 ## Agent conventions
 
 - Do not `git push`, open a PR, or tag unless a human explicitly asks. Commit locally.
+- Native review must run on the final head. An earlier approval does not cover later
+  commits; request a re-review after a push.
+- Merging needs the human's explicit go. A review approval is internal, not a
+  GitHub approval; do not merge on review alone.
 - Keep commits focused; conventional commit messages (`fix(api): …`, `feat(web): …`).
 - Preserve the API contract. `{html,css,js}` in, `{reply,provider,usage,logId}` out,
   agent stages `plan|diff|test` — see `docs/INVARIANTS.md` INV-1.
