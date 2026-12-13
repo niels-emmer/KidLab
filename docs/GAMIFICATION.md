@@ -33,7 +33,9 @@ Two kids can have the same score and different statuses.
 The legacy `lesson` kind (20 points) remains in the table **for backfill and
 history only**. A new "I understand" press no longer pays 20; the 60-point
 `lesson_mastered` event lands only when the exercises also pass. Existing 1.6
-events are untouched.
+events are untouched. Any "lessons finished" count must include **both** kinds:
+the Grown-ups Stats aggregation (`lib/stats.ts`) and the timeline both count
+`lesson` + `lesson_mastered`, so old history and new mastery stay one number.
 
 Path economy: 19 × 60 + 26 × 30 + 6 × 100 + 250 = **2 770** career points. Every
 non-path, non-repeatable point available in the app is 240; repeats pay 0. The

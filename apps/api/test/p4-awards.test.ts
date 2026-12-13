@@ -22,6 +22,7 @@ import {
 import { recordProgress } from '../src/lib/progress';
 import { buildRoad, ensureLessonMastery } from '../src/lib/road';
 import { deriveRoadStatus } from '../src/lib/roadStatus';
+import { buildFamilyStats } from '../src/lib/stats';
 import { LESSON_ROAD, ROAD_LESSON_ORDER } from '../src/data/road';
 import { buildApp } from '../src/index';
 
@@ -343,6 +344,21 @@ test('the status summary marker is server-side and idempotent', async () => {
     cookies: { kidlab_session: alexCookie },
   });
   assert.equal(JSON.parse(fresh.body).showStatusSummary, false);
+});
+
+test('parent stats count mastered lessons and keep historical lesson events', () => {
+  const profileId = createProfile('Stats Kid');
+  const before = buildFamilyStats().usage.lessonsCompleted;
+  masterLesson(profileId, 'rules-around-you');
+  masterLesson(profileId, 'turtle-first-steps');
+  // A pre-2.0 row still counts once for history.
+  awardEvent({ profileId, kind: 'lesson', slug: 'legacy-lesson' });
+
+  const stats = buildFamilyStats();
+  const row = stats.profiles.find((profile) => profile.id === profileId);
+  assert.ok(row);
+  assert.equal(row.lessons, 3);
+  assert.equal(stats.usage.lessonsCompleted, before + 3);
 });
 
 test('scoreboard players carry the derived status', () => {
