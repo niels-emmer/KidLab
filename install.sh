@@ -50,7 +50,7 @@ Proxy mode publishes no host port; point Nginx Proxy Manager (or another proxy)
 at http://kidlab:3000 on the external network. It writes an optional .env with
 TRUST_PROXY=1, PROXY_NETWORK=<name> and the volume name, and creates the
 external data volume before starting. Select an image with KIDLAB_IMAGE (for
-example KIDLAB_IMAGE=kidlab:1.5.0).
+example KIDLAB_IMAGE=kidlab:2.1.0).
 
 A fresh install prints a first-run setup token (also visible in
 `docker compose logs kidlab`). Complete setup before exposing the app publicly.

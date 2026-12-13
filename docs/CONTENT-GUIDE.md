@@ -88,7 +88,10 @@ challenge page shows a "From lesson" link back.
   lesson, add its key to `LESSON_CHALLENGE_LINKS`; the check flags a lesson that
   is missing from the table.
 - Parent CRUD (`POST/PUT /api/lessons`) accepts an optional `challengeSlugs`
-  array and rejects unknown slugs with `400`.
+  array and rejects unknown slugs with `400`. A parent can create or edit
+  lessons from **Grown-ups → Lessons**; such a lesson has no chapter, stays
+  outside the road (so it never blocks progression), and is immediately readable
+  by kids.
 
 ### Road grouping and gating exercises (2.0)
 
