@@ -50,10 +50,10 @@ apps/api/
                           the road awards cutover marker.
   src/db/schema.ts        Drizzle table definitions (source of truth for query shapes).
   src/db/seed.ts          seedIfNeeded(): sentinels v1/v2 + CONTENT_REVISION revisions.
-  src/data/curriculum.ts  Stage 2 seeds (modules 14-19), starter code inline.
-  src/data/logic-curriculum.ts  Stage 1 seeds (modules 6-13): unplugged + puzzles.
-  src/data/precode-curriculum.ts  Stage 0 seeds (modules 1-4): unplugged + no-typing puzzles.
-  src/data/htmllab-curriculum.ts  HTML-is-boxes bridge (module 5): lesson + 4 htmllab puzzles.
+  src/data/curriculum.ts  projects/games/AI seeds (lessons 14-19), starter code inline.
+  src/data/logic-curriculum.ts  logic-before-syntax seeds (lessons 6-13): unplugged + puzzles.
+  src/data/precode-curriculum.ts  pre-code seeds (lessons 1-4): unplugged + no-typing puzzles.
+  src/data/htmllab-curriculum.ts  HTML-is-boxes bridge (lesson 5): lesson + 4 htmllab puzzles.
   src/data/road.ts        Road 2.0: chapter map, lesson positions, gating slugs, status ladder.
   src/lib/road.ts         Derived road state: lesson/chapter state, resume, status, mastery.
   src/lib/roadMap.ts      Structural integrity checks for data/road.ts (seed + CI).
@@ -137,7 +137,7 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | Table | Columns |
 | --- | --- |
 | `accounts` | `id` PK · `username` (unique, lowercase) · `email` null (unique when set) · `password_hash` · `password_salt` · `role` CHECK(kid,parent) · timestamps |
-| `profiles` | `id` PK · `account_id` null (unique when set) · `name` · `avatar` · `tier` CHECK(explorer,builder) · `daily_ai_limit` INT default 50 · `is_preview` INT default 0 (hidden view-as profile) · `road_summary_seen` INT default 0 (P4 server marker) · `created_at` INT |
+| `profiles` | `id` PK · `account_id` null (unique when set) · `name` · `avatar` · `tier` CHECK(explorer,builder) · `daily_ai_limit` INT default 50 · `is_preview` INT default 0 (hidden view-as profile) · `road_summary_seen` INT default 0 (server-side cutover marker) · `created_at` INT |
 | `sessions` | `id` PK (SHA-256 of the cookie token) · `account_id` (idx) · `created_at` · `last_seen_at` · `expires_at` (idx) |
 | `invites` | `id` PK · `code_hash` (unique) · `name` · `avatar` · `tier` · `email` null · `profile_id` null (claim target) · `created_by` · timestamps · `used_at` · `used_by` · `revoked_at` |
 | `password_resets` | `id` PK · `account_id` (idx) · `token_hash` (unique) · `created_at` · `expires_at` · `used_at` |
@@ -149,7 +149,7 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | `project_versions` | `id` PK · `project_id` (idx) · `label` · `files` JSON · `created_at` |
 | `mentor_logs` | `id` PK · `profile_id` (idx) · `mode` (mentor mode, or `lesson`) · `kind` (`mentor|lesson`, default mentor) · `provider` · `code` JSON · `question` null · `lesson_slug` null · `reply` · `created_at` |
 | `ai_usage` | `id` PK · `profile_id` · `day` TEXT `YYYY-MM-DD` · `count` INT — unique `(profile_id, day)` |
-| `activity_events` | `id` PK · `profile_id` (idx) · `kind` CHECK(lesson,challenge,project,version,agent_test,streak,lesson_mastered,chapter,road) · `slug` · `points` INT · `meta` JSON null · `created_at` (idx) — unique `(profile_id, kind, slug)`; the P4 kinds are added by a one-time table rebuild in `db/migrations.ts` |
+| `activity_events` | `id` PK · `profile_id` (idx) · `kind` CHECK(lesson,challenge,project,version,agent_test,streak,lesson_mastered,chapter,road) · `slug` · `points` INT · `meta` JSON null · `created_at` (idx) — unique `(profile_id, kind, slug)`; the path kinds are added by a one-time table rebuild in `db/migrations.ts` |
 | `weekly_champions` | `week_start` TEXT `YYYY-MM-DD` PK · `profile_id` · `points` INT · `awarded_at` |
 | `certificates` | `id` PK · `profile_id` (idx) · `kind` CHECK(chapter,final) · `chapter_slug` null · `serial` (unique) · `child_name` (snapshot) · `status_id` · `status_name` · `payload` JSON (immutable chapter/lesson/status snapshot) · `issued_at` · `seen_at` null — unique `(profile_id, kind, IFNULL(chapter_slug,''))` makes issuance idempotent |
 | `settings` | `key` PK · `value` JSON — holds `parent_pin` (legacy only), `daily_ai_limit_default`, `leaderboard_enabled`, `runtime_config`, `activity_backfill_v1`, `road_awards_cutover_v1`, `schema_activity_kinds_v2`, `certificates_backfill_v1`, `seeded_v1`, `seeded_v2`, `content_revision`, `setup_complete` |
@@ -255,23 +255,22 @@ A pass calls `recordProgress`, which awards the normal 30-point challenge event.
 Malformed bodies (wrong types, oversized arrays) are rejected with `400` before
 grading. `TurtleCommand` is `{op:'forward',steps} | {op:'turn',dir} | {op:'repeat',times,body}`.
 
-## Road to Coding (2.0)
+## Road to Coding
 
-Learn is a gated six-chapter road. The **map** is authored in
+Learn is a gated six-chapter road. The map is authored in
 `apps/api/src/data/road.ts` (`ROAD_CHAPTERS`, `LESSON_ROAD`, `STATUS_LADDER`,
-`ROAD_LESSON_ORDER`) and copied onto each `lessons` row by content revision 9.
-The **state** is derived on every `GET /api/road` from this profile's `progress`
-rows; nothing is stored, so a 1.6 profile is grandfathered by evidence and no
-retro-pay is possible.
+`ROAD_LESSON_ORDER`) and copied onto each `lessons` row by the seed (road columns
+from content revision 9; the current revision is 11). The state is derived on
+every `GET /api/road` from this profile's `progress` rows; nothing is stored, so a
+1.6 profile is grandfathered by evidence and no retro-pay is possible.
 
-- `progress(kind='lesson')` means "the child passed the lesson gate" (written on
-  the *Let's do some exercises* press, never on mount).
+- `progress(kind='lesson')` means "the child passed the lesson gate";
   `progress(kind='challenge')` means a gate passed.
 - A lesson is **mastered** when both proofs exist. `ensureLessonMastery()` — the
   single predicate in `lib/road.ts` — is called from both entry points
   (`POST /api/progress` and a passed `/api/challenges/:slug/check`) and is
-  idempotent: it reads evidence and writes nothing. P4 will attach the
-  `lesson_mastered` / `chapter` / `road` awards here.
+  idempotent: it reads evidence and writes the path awards (`lesson_mastered`,
+  `chapter`, `road`) only on a real transition.
 - Lesson state: `mastered` > `locked` > `in-progress` > `available`, computed in
   road order with prefix mastery. The next lesson opens only when every earlier
   lesson is mastered. A locked lesson still returns its payload and renders
@@ -281,12 +280,45 @@ retro-pay is possible.
 - `POST /api/progress {kind:'lesson'}` on a locked lesson is `409
   lesson_locked`; `POST /api/progress/import` is exempt so history replays in any
   order.
-- Chapter metadata is seed data, not a table; the four lesson columns are the only
-  schema change. P2 completes the art set as inline SVG data in
-  `apps/web/src/assets/road/art.ts` (19 lessons, 6 chapters, 7 statuses),
-  rendered by `RoadArt` with `RoadPoster` as the deliberate-missing-key fallback
-  (`docs/ROAD-ART.md`, `check:art` requires every key). P4 owns the new award
-  kinds and the `activity_events` rebuild; P5 owns certificates.
+- Chapter metadata is seed data, not a table. The 19 lesson heroes, 6 chapter
+  banners and 7 status badges are inline SVG data in
+  `apps/web/src/assets/road/art.ts`, rendered by `RoadArt` with `RoadPoster` as the
+  deliberate-missing-key fallback (`docs/ROAD-ART.md`, `check:art` requires every
+  key). Chapter and final certificates are issued by `lib/certificates.ts`
+  (INV-29).
+
+### `GET /api/road`
+
+```jsonc
+{
+  "status": { "id": "rule-keeper", "name": "Rule Keeper", "meaning": "..." },
+  "nextStatus": { "id": "loop-tamer", "name": "Loop Tamer", "meaning": "...", "lessonsAway": 2 },
+  "progress": { "lessonsDone": 7, "lessonsTotal": 19, "exercisesDone": 11, "exercisesTotal": 26, "percent": 37 },
+  "resume": { "chapterSlug": "think-in-rules", "lessonSlug": "otherwise", "step": 3, "stepTotal": 4 },
+  "showStatusSummary": false,
+  "chapters": [
+    {
+      "slug": "wake-up-robot", "title": "Wake Up, Robot", "themeLine": "...",
+      "order": 1, "statusId": "tinkerer", "accent": "sky", "art": "chapter/wake-up-robot",
+      "state": "complete", "progress": { "done": 3, "total": 3, "percent": 100 },
+      "lessons": [
+        {
+          "slug": "rules-around-you", "title": "Rules All Around You", "position": 1,
+          "state": "mastered", "understood": true,
+          "gateCount": 2, "gatesPassed": 2,
+          "requiredChallengeSlugs": ["rule-cat-and-mouse", "rule-sun-or-lamp"],
+          "unlockedBy": null
+        }
+      ]
+    }
+  ]
+}
+```
+
+`state` is `locked | available | in-progress | mastered`. `unlockedBy` is set only
+on a locked lesson. `resume` is the first lesson that is not mastered (`null` when
+complete). `showStatusSummary` is the server-side grandfathered-status marker
+(INV-28).
 
 ## Lesson page anatomy (2.1)
 
@@ -312,7 +344,7 @@ box → the gate → the exercises → the Make (when mastered).
   gate reveals it in place. The ask box sits above the gate and stays usable
   before and after understanding.
 
-## Lesson Q&A — "Ask about this lesson" (P3)
+## Lesson Q&A — "Ask about this lesson"
 
 `POST /api/lessons/:slug/ask` is session + learner-profile only and runs these
 checks **before any model call**, in order:
@@ -349,7 +381,7 @@ chips from `lib/lessonQuestions.ts`, 280-char input, visible counter, aria-live
 answer, cap/offline states) and the new "Lesson questions per lesson" field in
 Grown-ups → Settings. The daily ceiling is read-only at 12.
 
-## Points, status and the cutover (P4)
+## Points, status and the cutover
 
 The authoritative award table is `lib/gamification.ts` `POINTS` (full table in
 [docs/GAMIFICATION.md](GAMIFICATION.md)): `lesson_mastered` 60, `chapter` 100,
@@ -366,7 +398,7 @@ helper is called from both entry points (`POST /api/progress` and a passed
 challenge check).
 
 **No retro-pay.** `db/migrations.ts` writes
-`settings.road_awards_cutover_v1` at the first boot after P4. The mastery helper
+`settings.road_awards_cutover_v1` at the first boot after the cutover migration. The mastery helper
 compares the lesson's latest evidence (`progress.created_at` of the understand
 row and its last gate pass) with that marker; evidence before it is grandfathered
 and never writes a path event. A lesson completed after the cutover pays
@@ -390,7 +422,7 @@ profile has a non-`noob` status and `profiles.road_summary_seen` is false. The
 Road page dismisses it through the idempotent `POST /api/road/summary-seen`, so a
 second device never shows the card again; a fresh `noob` profile never sees it.
 
-## Certificates (P5)
+## Certificates
 
 `lib/certificates.ts` owns issuance. A row is an **immutable snapshot**: `child_name`,
 `status_id` / `status_name` and `payload` (chapter/lesson titles, counts, next chapter)
@@ -416,7 +448,7 @@ with the next number rather than a duplicate.
 `backfillCertificates()` runs once behind
 `settings.certificates_backfill_v1` at boot. For every non-preview profile it
 issues a certificate for each **already completed** chapter (and the final if
-every chapter is complete). A chapter completed after the P4 cutover (there is a
+every chapter is complete). A chapter completed after the cutover (there is a
 `chapter` event at/after `road_awards_cutover_v1`) is live: its certificate is
 unseen so the child gets the overlay. Older evidence is issued at the cutover
 timestamp and marked seen, so a 1.6 child is not ambushed by old celebrations.
@@ -443,22 +475,22 @@ header/footer is the only thing the print dialog must turn off.
    `kidlab.sqlite`, set WAL / `foreign_keys` / `busy_timeout`, run `DDL` (which
    also creates `activity_events`, `weekly_champions` and `certificates` on an
    older database), apply `COLUMN_MIGRATIONS` + `POST_MIGRATION_DDL`, then run
-   `migrateActivityKinds()` and `ensureRoadAwardsCutover()` (P4).
+   `migrateActivityKinds()` and `ensureRoadAwardsCutover()`.
 2. `seedIfNeeded()` runs in generations, all idempotent:
    - **v1** (`seeded_v1`): demo profiles (`prof_alex` builder 🚀, `prof_sam`
      explorer 🐣) and linked demo accounts **only when `SEED_DEMO_PROFILES` is
      enabled**; the original modules; `daily_ai_limit_default` (50). Demo seeding
      also writes `setup_complete`. No `parent_pin` is written on a new install.
-   - **v2** (`seeded_v2`): inserts the Stage 1 logic track and re-slots every `ord`
+   - **v2** (`seeded_v2`): inserts the logic track and re-slots every `ord`
      so the pre-syntax modules come first.
    - **content revisions** (`content_revision` < `CONTENT_REVISION`): inserts any
      new rows, then overwrites the authored fields of slugs listed in
      `REFRESHED_*_SLUGS`, then deletes `RETIRED_CHALLENGE_SLUGS`, and re-applies
      every `ord`. Order matters: insert before overwrite, or a row introduced by a
-     revision never appears. `CONTENT_REVISION` 4 inserts the Stage 0 "Before
+     revision never appears. `CONTENT_REVISION` 4 inserts the pre-code "Before
      Code" track (4 lessons, 12 puzzles) and shifts the older modules up.
      `CONTENT_REVISION` 5 inserts the HTML-is-boxes bridge (1 lesson, 4 `htmllab`
-     puzzles) between Stage 0 and the markup modules. `CONTENT_REVISION` 6 fills
+     puzzles) between the pre-code track and the markup modules. `CONTENT_REVISION` 6 fills
      `lessons.challenge_slugs` so an unplugged lesson's "Go to Play" opens its own
      mission. Revisions 7–8 added the Make half and the learning-flow prose pass;
      revision 9 adds the Road grouping (`chapter_slug`, `chapter_position`,

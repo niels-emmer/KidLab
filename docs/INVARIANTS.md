@@ -533,7 +533,7 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
   champion 50/week. Every existing event, career/weekly/monthly total and
   `weekly_champions` row is unchanged by migration.
   **No retro-pay.** `settings.road_awards_cutover_v1` is written at the first
-  boot after P4. A path award is attempted only when the lesson's latest evidence
+  boot after the cutover migration. A path award is attempted only when the lesson's latest evidence
   (its understand row or last gate pass) is at or after the marker; a profile
   grandfathered into mastery/chapters/road at upgrade receives **zero** new
   events. A lesson completed after the cutover pays normally. The
@@ -547,8 +547,8 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
   `POST /api/road/summary-seen`; `/api/road` returns `showStatusSummary`, a fresh
   `noob` profile never sees it, and a second device does not see a dismissed card
   again. The card is **grandfathered-only**: it requires the latest completed
-  chapter's evidence to predate `road_awards_cutover_v1`, so a status earned in
-  2.0 is never described as "already" earned.
+  chapter's evidence to predate `road_awards_cutover_v1`, so a status earned after the
+  cutover is never described as "already" earned.
 - **Why.** Paying on the understand click, or retro-paying 1.6 progress, rewards
   attendance or history rather than the work; a points-derived status lets a
   grinder look identical to a learner. The cutover setting, unique indexes and
@@ -581,7 +581,7 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
   live map. Serials are `KIDLAB-<year>-<4 digits>` and unique; a collision is
   retried with the next number.
   The grandfathered backfill runs once behind `certificates_backfill_v1`, issues
-  only chapters that are already complete, dates them at the P4 cutover
+  only chapters that are already complete, dates them at the cutover
   (`road_awards_cutover_v1`) and marks them seen so no old celebration fires. A
   chapter completed after the cutover is live and keeps its unseen overlay
   marker. The overlay is once per chapter per profile, recorded server-side in

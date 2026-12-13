@@ -22,11 +22,12 @@ data/        Runtime only: ${DATA_DIR}/kidlab.sqlite + ${DATA_DIR}/media. Not in
 .github/workflows/pages.yml  Deploy site/ to Pages on site/** changes.
 ```
 
-Read before changing code: `docs/ARCHITECTURE.md` (module map, schema, routes),
+Start at `docs/README.md` (what each doc owns). Read before changing code:
+`docs/ARCHITECTURE.md` (module map, schema, routes),
 `docs/INVARIANTS.md` (numbered rules you must not break), `docs/DEBUGGING.md`
 (symptom → fix), `docs/DEPLOY.md` (home-server topology, backup, release),
 `docs/SECURITY.md` (trust boundaries), `docs/UI-SPEC.md` (frontend design
-language), `docs/PLAN-ROAD.md` (road, status and certificate plan),
+language), `docs/ROADMAP.md` (current state and future work),
 `docs/ROAD-ART.md` (Paper Path art registry), `docs/decisions/` (ADRs).
 
 ## Commands

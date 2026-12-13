@@ -15,7 +15,7 @@ copies are the same article. Each principle is cited and adapted honestly to thi
 | # | Principle (article) | Adaptation for KidLab |
 | --- | --- | --- |
 | P1 | **Design for a specific age band** — "Kids develop fast… divide children into smaller age groups" (§5, *Design for your target age group*). | Two bands, already modelled: **Explorer ≈6–8** and **Builder ≈9–11**, stored as `profiles.tier`. Tier changes presentation, not permissions (INV-12). |
-| P2 | **Motor skills differ** — younger kids "type slowly or have limited control of the mouse" (§*Physical differences*). | Minimum 48×48 px targets in Explorer, 44 px absolute floor; one-primary-action screens; no drag-only interactions; large, forgiving hit areas. Current `touch-target` is 44 px and several controls are 36 px — see §3. |
+| P2 | **Motor skills differ** — younger kids "type slowly or have limited control of the mouse" (§*Physical differences*). | Minimum 48×48 px targets in Explorer, 44 px absolute floor; one-primary-action screens; no drag-only interactions; large, forgiving hit areas. The floor is 44 px; Explorer requires 48 px. |
 | P3 | **Cognition differs** — short attention, "less patient", "kids want interaction", need "constant feedback" (§*The cognitive difference*). | One decision per screen; immediate inline feedback after every action; visible progress; no dead ends. |
 | P4 | **Transparency & safety** — kids "might not know the consequences"; "design should be very transparent about what's going to happen"; they "can barely distinguish advertising from real content" (§*Extra safety precautions*). | Confirmations state consequences in plain words; no ads, upsells, or disguised buttons; the app says where data lives. |
 | P5 | **Consistency** — "kids just like adults appreciate consistency" (§*What's similar*). | One button hierarchy, one card anatomy, one back pattern, one icon size per context. |
@@ -55,157 +55,17 @@ Jobs per screen:
 
 ---
 
-## 3. Current-state audit
+## 3. Design constraints
 
-Verified against the code at `c920453` (v1.3.0). "Today" values are real
-classes/props, not impressions. The palette is calm and competent — the problem is
-*scale and framing*, not taste.
+The refresh is judged against four hard constraints:
 
-### 3.1 Global shell — `apps/web/src/components/AppShell.tsx`
+- Explorer targets are at least 48×48 px (44 px absolute floor); no drag-only
+  interaction.
+- Body text is at least 18 px (Builder) / 20 px (Explorer); code at least 15 px.
+- No internal vocabulary or raw template ids reach a child; labels are human.
+- One primary action per screen; no colour-only state; no dead ends.
 
-- Four child destinations (`Learn`, `Play`, `Make`, `Trophies`) plus a **My stuff**
-  sheet and the account chip; the article's "avoid unnecessary complexity" (P6)
-  argues for three child destinations, with Trophies kept as a returning place.
-- Nav links are `px-3 py-2 text-sm` ≈ 36 px tall — below the 48 px Explorer target (P2).
-- Tier is shown twice (sub-label and badge) and truncated at `max-w-[9rem]`.
-- Footer copy is adult-facing ("runs on your family's home server").
-- `theme` labels are hidden below `sm`, leaving three unlabeled icon buttons.
-
-### 3.2 `/` Launch — `apps/web/src/pages/Launch.tsx`
-
-- `/` is the front door, not a profile picker. It renders one of three screens from
-  the server's onboarding state (`GET /api/config`): `LoginScreen` (a username +
-  password form for kids and grown-ups, with a "Forgot your password?" path),
-  `SetupWizard` (first run: create the one parent account), or `MigrationScreen`
-  (a legacy PIN install upgrading to accounts).
-- `/join` and `/join/:code` are the invite landing pages; `/reset/:token` is the
-  password-reset form. All three are public and outside the app shell.
-- The sign-in card is `max-w-md`, inputs `h-14 text-lg`, with Byte, a "Welcome
-  back" badge, and a read-aloud button. There is no profile tile and no PIN gate.
-
-### 3.3 `/home` — `apps/web/src/pages/Home.tsx`
-
-- Three equal destination cards → no single recommended next action.
-- Descriptions are `text-sm` (14 px) — under the proposed 18–20 px floor.
-- Daily-AI card: `Progress` turns **`bg-destructive`** at 100 % (`Progress.tsx`
-  line 25), so "you used your help" is rendered as an error state. That is a guilt
-  signal (P9, §11 guardrails).
-- "Tip for today" is a static paragraph; no resume-last-project affordance.
-- A **"Continue your path"** card now sits directly under the hero: the current
-  lesson (first not opened, else the last), its mission count, and two actions —
-  **Lesson** and **Play: <primary mission>** — so the next step of the path is one
-  tap from home.
-
-### 3.4 `/learn` — `apps/web/src/pages/Learn.tsx`
-
-- `xl:grid-cols-3` of cards with `line-clamp-3 text-sm` summaries and `text-xs` badges.
-- Tier filter is a Radix `Select` (`h-11`, 44 px) whose options are
-  "All tiers / Explorer / Builder / Bonuses" — "Bonuses" is internal vocabulary
-  (`tier === "both"`).
-- No progress indicator: nothing shows which lessons were opened or finished.
-- The whole card is a `<Link>`; the only affordance is the "Open lesson" text.
-
-### 3.5 `/learn/:slug` — `apps/web/src/pages/LessonDetail.tsx`
-
-- `.prose-kidlab` sets body at **15 px**, inline code at 13 px, code blocks at 13 px
-  (`apps/web/src/index.css`), below the proposed floor.
-- The page opens with a **three-step path strip** (`Your lesson path`): Step 1 Learn
-  (marked done — this page), Step 2 Play (one primary mission plus a "More missions"
-  list), Step 3 Make (one primary "Try This Now" / "Open in Studio" plus a small
-  "Another way: …" row). Exactly one primary action per step; the header no longer
-  repeats them (it used to show two competing Make buttons). The strip is
-  `md:grid-cols-3`, stacked on tablet/phone, and the mobile sticky bar repeats one
-  Play and one Make action.
-- Back link is `text-sm` at ~20 px tall.
-- Video is either a local `<video>` or a YouTube iframe; the local path is printed as
-  raw text under the player ("Local video from your home server: /media/…").
-
-### 3.6 `/challenges` — `apps/web/src/pages/Challenges.tsx`
-
-- Completion comes from the server (`GET /api/challenges` includes `completed` for
-  the session profile) and is shown as a `text-xs` "Done" label.
-- `line-clamp-3 text-sm` summaries again.
-- "Start challenge" / "Play again" is `text-sm font-bold text-primary` inside the card.
-
-### 3.7 `/challenges/:slug` — `apps/web/src/pages/ChallengeDetail.tsx`
-
-- Code challenges use a fixed `h-[68vh]` editor + preview workspace and a `320px`
-  mission sidebar: on a 768 px tablet the editor gets ~400 px. The six no-typing
-  kinds replace the editor with a dedicated player: `RuleWorld`, `ChoicePuzzle`,
-  `TurtlePuzzle`, `BuilderPuzzle`, `SequencePuzzle`, `HtmlBoxPuzzle`.
-- "Check" is a default button (`h-11`, 44 px); the primary action of the screen is
-  visually equal to "Reset code".
-- Check results are `text-sm` list rows; the pass/fail icon is colour + shape (good),
-  but the detail line is `text-xs`.
-- Hint reveal is a button that *grows the list*; there is no "I'm stuck" escalation
-  beyond hints.
-- The mission text is Markdown at 15 px.
-- After a pass, a code challenge shows an inline "Keep building" card action that
-  opens a Studio project made from the learner's own code, so the work continues
-  instead of restarting from the starter. Studio shows "From challenge: <title>"
-  (and "From lesson: <title>") with a working back-link.
-
-### 3.8 `/studio` — `apps/web/src/pages/Studio.tsx`
-
-- Template cards are good; the "Create" button is `h-11`.
-- Delete is a `size-9` (36 px) ghost icon — below target, and adjacent to "Open".
-- The project card prints `{project.template}` raw, so kids see `lesson:how-apps-work`
-  or `canvas-arcade` — internal ids leaking as visible copy.
-- No empty-state illustration or next step beyond one line of text.
-
-### 3.9 `/studio/:id` — `apps/web/src/pages/StudioEditor.tsx`
-
-- Header packs title input (`h-9`), mode tabs, save state, Save version (`size="sm"`,
-  `h-9`), Time Machine (`h-9`), Mentor (`size="sm"`) into one wrapping row; at 360 px
-  the mode tab labels disappear (`hidden sm:inline`) leaving three unlabeled icons.
-- CodeMirror is **13.5 px** (`CodeEditor.tsx` line 68) and the console **12.5 px**
-  (`ConsolePanel.tsx` line 49). That is a developer tool's density, not a 9-year-old's.
-- The Explorer tab exists (good, INV-12) but is one of three equally-weighted modes;
-  the tier does not select the default mode.
-- Agent diff `<pre>` is `text-[12px]` inside a scroll box; the approval checkbox is
-  `size-5` (20 px).
-- Console has no filtering, no "clear on run" affordance beyond the tiny Clear button
-  (`px-2 py-1 text-[11px]` ≈ 24 px).
-
-### 3.10 `/parent` — `apps/web/src/pages/Parent.tsx`
-
-- The grown-ups area opens only for the parent session (`RequireParent`,
-  `account.role === "parent"`). There is no PIN gate and no PIN form.
-- `PageHeading` "Manage KidLab" + the family stats card, then six tabs: Kids, Stats,
-  Invites, Lessons, Mentor logs, Settings. Tabs wrap (`h-auto flex-wrap`) on mobile
-  and the triggers are ≈ 36 px, below the 44 px floor.
-- Settings uses dialogs (`SettingsDialogs.tsx`) for the AI provider, email/SMTP and
-  server settings; secrets show as "set"/"not set", never as values.
-- Settings copy is adult and accurate; the limit input placeholder says `20` while the
-  real default is `50` (`SettingsTab.tsx` `useState("20")`,
-  `ProfilesTab.tsx` `dailyAiLimit: "20"`) — a copy inconsistency, not a security issue.
-- The header menu offers **View as Explorer** / **View as Builder**, which starts a
-  hidden preview profile for the real kid UI (`/api/parent/preview`).
-
-### 3.11 `/scoreboard` — `apps/web/src/pages/Scoreboard.tsx`
-
-- "Trophies": a window switch (This week / This month / All time), a champion banner
-  "Last week's champion", a "Family board" with ranks/avatars/points, a per-day story
-  timeline, and a "Badge shelf" with earned/locked badges and a next-badge hint.
-- Read-aloud buttons are present on the timeline and badge shelf; the champion crown
-  is decorative and labelled.
-- Loads three endpoints in parallel (`/api/scoreboard`, `/timeline`, `/badges`); a
-  parent account gets `403 profile_required`, and a kid sees only their own row when
-  the parent turns the leaderboard off.
-
-### 3.12 Cross-cutting findings
-
-| Finding | Evidence | Impact |
-| --- | --- | --- |
-| Muted, blue-grey palette + slate-950 consoles + oneDark editor | `index.css` tokens; `ConsolePanel` `bg-slate-950`; `CodeEditor` `oneDark` | Reads as an adult dev tool (P7 wants more colour) |
-| 44 px is the de-facto max target, 36 px common | `touch-target` 44 px; `size="sm"` 36 px; nav 36 px | Misses the 48 px Explorer target (P2) |
-| Body text 13–15 px in the densest surfaces | prose 15 px, CodeMirror 13.5 px, console 12.5 px, diffs 12 px | Hard for the target age (P7) |
-| No read-aloud, no icon-only fallback | no `aria-live` narration, no TTS | Blocks non-readers (P10) |
-| Colour used as a lone signal in a few places | `Progress` red-at-100 %; done badge green only in list | P4/P9 |
-| Internal vocabulary surfaced | "Bonuses", `template` ids, "Daily AI coach" | Confusing for a child |
-| No single next action on Home | three equal cards | Decision fatigue (P6) |
-
----
+Component and page rules are in §4–§9; the non-negotiable guardrails are in §11.
 
 ## 4. Design language
 
@@ -892,6 +752,12 @@ Each is reachable from the gallery, from its lesson's Make card, and from a pass
 mission of the matching kind ("Build your own page" and friends), always with the
 lesson/challenge as provenance.
 
+**Template quality bar.** A template is a starter, not a demo: one screen,
+one obvious seam, no dead or fake controls, no colour-only state, sound off by
+default, and reduced motion respected. Explorer templates never require typing.
+See [`CONTENT-GUIDE.md`](CONTENT-GUIDE.md) §3 for the authoring rules and
+anti-patterns.
+
 ## 9. Accessibility
 
 Target **WCAG 2.2 AA**.
@@ -919,83 +785,7 @@ Target **WCAG 2.2 AA**.
 
 ---
 
-## 10. Implementation plan
-
-Phases are cumulative; each ends with a shippable state. All work is inside
-`apps/web/src` except where noted.
-
-### Phase 1 — Tokens (1 PR)
-
-- `apps/web/src/index.css`: replace HSL token values with §4.1; add `--primary-strong`,
-  `*-soft`, accent vars, `--radius`, motion duration vars, reduced-motion media block,
-  dyslexia classes, focus ring.
-- `apps/web/tailwind.config.js`: add accent colours, `fontSize` entries for body/code,
-  `boxShadow` e1/e2/e3, `keyframes` for sheet slide.
-- Verify light/dark contrast before merging.
-
-### Phase 2 — Primitives (1 PR)
-
-- `components/ui/button.tsx`: sizes 40/48/56/64, `icon` 48, loading state.
-- `components/ui/badge.tsx`: accent variants, 24/28 px heights.
-- `components/Progress.tsx`: `warning-fill` at 100 %, ring variant.
-- `components/States.tsx`: Byte illustrations, skeletons, Details disclosure.
-- `components/ui/dialog.tsx`: 48 px close, `e3`, kid sizing.
-- `components/ui/tabs.tsx`, `slider.tsx`, `switch.tsx`: 48 px targets, larger thumbs.
-- New: `components/ReadAloud.tsx`, `components/Byte.tsx`, `components/Sheet.tsx`.
-
-### Phase 3 — Shell & navigation (1 PR)
-
-- `components/AppShell.tsx`: 4 destinations (Trophies last), My-stuff sheet, bottom
-  bar ≤768, breadcrumb component, account menu.
-- `pages/Launch.tsx`, `pages/Home.tsx`: §8.1–8.2.
-
-### Phase 4 — Content pages (1–2 PRs)
-
-- `pages/Learn.tsx`, `pages/LessonDetail.tsx`, `pages/Challenges.tsx`,
-  `pages/ChallengeDetail.tsx`: §8.3–8.6, checklist missions, sticky actions.
-- `components/Markdown.tsx` / `.prose-kidlab`: body 18–20 px, code 15 px.
-
-### Phase 5 — Studio (1–2 PRs, highest risk)
-
-- `pages/Studio.tsx`, `pages/StudioEditor.tsx`: §8.7–8.10, tier-default mode,
-  header simplification, overflow menu.
-- `components/CodeEditor.tsx`: light token theme, 16 px, 48 px tabs.
-- `components/ConsolePanel.tsx`: drawer, 15 px, clear button.
-- `components/TemplateBuilder.tsx`: 64 px swatches/avatars, ± buttons on sliders.
-- `components/AgentWorkflow.tsx`: 4-step stepper, 48 px row checkboxes, 15 px diff.
-
-### Phase 6 — Parent & polish (1 PR)
-
-- `pages/Parent.tsx`, `pages/parent/*`: §8.11, accessibility toggles, copy fixes
-- `pages/Scoreboard.tsx`: §8.12, window pills, tie ranks, badge shelf
-  (20 → real default).
-- Final pass: contrast, focus order, 200 % zoom, reduced motion, both themes, empty
-  states, error copy.
-
-### File-level impact summary
-
-| Area | Files |
-| --- | --- |
-| Tokens | `src/index.css`, `tailwind.config.js` |
-| Primitives | `components/ui/{button,badge,dialog,tabs,slider,switch,input,select,card,toast}.tsx`, `components/{Progress,States}.tsx` |
-| New components | `components/{Byte,ReadAloud,Sheet,Breadcrumb}.tsx` |
-| Shell | `components/AppShell.tsx`, `contexts/ProfileProvider.tsx` (expose tier default), `contexts/ThemeProvider.tsx` (motion pref) |
-| Pages | `pages/{Launch,Home,Learn,LessonDetail,Challenges,ChallengeDetail,Studio,StudioEditor,Parent}.tsx`, `pages/parent/*` |
-| Editor | `components/{CodeEditor,ConsolePanel,EditorWorkspace,TemplateBuilder,AgentWorkflow,MentorDrawer}.tsx` |
-
-### Risks
-
-- **Bundle size:** larger components and new SVGs; keep `ChallengeDetail`/`StudioEditor`
-  lazy-loaded (`App.tsx` already does).
-- **A11y regressions:** bigger targets reduce density; test at 360 px before merge.
-- **Sandbox drift:** any change to `SandboxPreview` risks INV-3 — do not touch it in
-  the visual refresh except for sizing.
-- **Token fan-out:** ~all components read colour from Tailwind classes; changing token
-  values is safe, *renaming* them is not. Add tokens, do not remove.
-- **Two sources of truth for tier:** `ProfileProvider.big` and `StudioEditor.mode` can
-  disagree; make `mode` initialise from tier.
-
-### Acceptance criteria
+## 10. Design acceptance
 
 1. A 9-year-old (Explorer profile) can create a project from a template, run it, change
    one thing, and see the change — unaided, on a 768 px tablet.
@@ -1039,18 +829,3 @@ Non-negotiable. A design that violates one is rejected regardless of aesthetics.
 - **No shrinking the sandbox for convenience.** Safety beats polish (INV-3, INV-5).
 
 ---
-
-## Appendix — before → after, per page
-
-| Page | Before (today) | After | Why |
-| --- | --- | --- | --- |
-| `/` | Login form + setup wizard; 56 px inputs; forgot-password path | Same three states, read-aloud by the heading, honest generic reset message | P4, P10 |
-| `/home` | 3 equal cards, 14 px copy, red-at-limit bar, static tip | Resume-first, 3 big tiles, neutral budget ring, no tip block | P6, P9 |
-| `/learn` | 3-col grid, 14 px summaries, "Bonuses", Select filter | 2-col, 20–24 px titles, "All levels", 48 px filter pills, progress dot | P3, P5, P7 |
-| `/learn/:slug` | 15 px prose, 13 px code, two identical primaries | 18–20 px prose, one primary, read-aloud, sticky mobile CTA | P2, P7 |
-| `/challenges` | Server-side "Done" label, 14 px | Bigger cards, explicit filter pills, same server progress | P4, P5 |
-| `/challenges/:slug` | 320 px aside, 44 px Check, prose mission | Checklist mission, sticky 56–64 px Check, fix hints per check | P2, P3 |
-| `/studio` | Raw template ids, 36 px delete beside Open | Human labels, delete in overflow menu, Continue section | P4, P6 |
-| `/studio/:id` | Dense 36 px header, 13.5 px editor, 12.5 px console | Tier-default mode, 48 px header controls, 16–18 px editor, console drawer | P2, P7, P12 |
-| `/parent` | No PIN gate, 36 px tabs, placeholder 20 vs default 50 | 56 px tabs, real default, settings dialogs, view-as entry, a11y toggles | P4, P5 |
-| `/scoreboard` | Family board, champion banner, timeline, badge shelf; dense rows | Window pills, tie ranks, highlighted own row, read-aloud, explicit next badge | P3, P5, P9 |

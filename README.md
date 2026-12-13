@@ -146,18 +146,18 @@ schema, routes and seed, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
 
 ## Documentation
 
+- [docs/README.md](docs/README.md) — the docs index: what each file owns.
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) — module map, schema, routes, startup.
 - [DEPLOY.md](docs/DEPLOY.md) — proxy, first-run token, env reference, backup, upgrades, Docker.
 - [CONTENT-GUIDE.md](docs/CONTENT-GUIDE.md) — lesson, concept and puzzle authoring.
 - [GAMIFICATION.md](docs/GAMIFICATION.md) — points, status, badges and privacy.
 - [INVARIANTS.md](docs/INVARIANTS.md) — numbered rules and where each lives.
 - [UI-SPEC.md](docs/UI-SPEC.md) — the kid-friendly design language.
-- [PLAN-ROAD.md](docs/PLAN-ROAD.md) — what the Road shipped and why.
+- [ROADMAP.md](docs/ROADMAP.md) — current state, decisions and future work.
 - [ROAD-ART.md](docs/ROAD-ART.md) — the Paper Path art system.
 - [SECURITY.md](docs/SECURITY.md) — trust boundaries and residual risks.
 - [DEBUGGING.md](docs/DEBUGGING.md) — symptom → cause → command → fix.
-- [decisions/](docs/decisions/) — the load-bearing ADRs.
-- [PLAN.md](docs/PLAN.md) · [CHANGELOG.md](CHANGELOG.md) — curriculum and releases.
+- [decisions/](docs/decisions/) · [CHANGELOG.md](CHANGELOG.md) — ADRs and release history.
 
 ## Security & privacy
 
