@@ -31,6 +31,11 @@ import {
   type RuntimePatch,
 } from '../lib/runtime';
 import { buildFamilyStats } from '../lib/stats';
+import {
+  getLessonQuestionsPerLesson,
+  LESSON_QUESTIONS_DAILY,
+  LESSON_QUESTIONS_SETTING,
+} from '../lib/lessonQuestions';
 
 /** Accept http(s) URLs only; blank means "disabled" for optional URL fields. */
 function normalizeHttpUrl(value: string): string | null {
@@ -57,6 +62,8 @@ export async function parentRoutes(app: FastifyInstance): Promise<void> {
       smtpConfigured: runtime.email.configured,
       appUrlConfigured: runtime.links.configured,
       leaderboardEnabled: getLeaderboardEnabled(db),
+      lessonQuestionsPerLesson: getLessonQuestionsPerLesson(db),
+      lessonQuestionsDaily: LESSON_QUESTIONS_DAILY,
       version: env.version,
       runtime,
     };
@@ -73,6 +80,9 @@ export async function parentRoutes(app: FastifyInstance): Promise<void> {
     }
     if (parsed.data.leaderboardEnabled !== undefined) {
       setLeaderboardEnabled(db, parsed.data.leaderboardEnabled);
+    }
+    if (parsed.data.lessonQuestionsPerLesson !== undefined) {
+      setSetting(db, LESSON_QUESTIONS_SETTING, { value: parsed.data.lessonQuestionsPerLesson });
     }
     const patch = parsed.data.runtime;
     if (patch) {

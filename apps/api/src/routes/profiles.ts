@@ -15,6 +15,7 @@ import { createProfileSchema, patchProfileSchema } from '../lib/validate';
 import { dayKey, getUsageCount } from '../lib/store';
 import { findAccountById } from '../lib/accounts';
 import { randomUUID } from 'node:crypto';
+import { deriveRoadStatus } from '../lib/roadStatus';
 
 function toProfile(p: typeof schema.profiles.$inferSelect, used: number) {
   return {
@@ -37,6 +38,8 @@ function toAdminProfile(p: typeof schema.profiles.$inferSelect, used: number) {
     accountId: account?.id ?? null,
     username: account?.username ?? null,
     email: account?.email ?? null,
+    /** P4: status is derived from completed chapters, never from points. */
+    status: deriveRoadStatus(p.id).status,
   };
 }
 
@@ -123,6 +126,8 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
       // weekly wins so a removed kid cannot linger as a champion.
       sqlite.prepare('DELETE FROM activity_events WHERE profile_id = ?').run(id);
       sqlite.prepare('DELETE FROM weekly_champions WHERE profile_id = ?').run(id);
+      // Certificates are personal data too; remove them with the learner.
+      sqlite.prepare('DELETE FROM certificates WHERE profile_id = ?').run(id);
       sqlite.prepare('DELETE FROM profiles WHERE id = ?').run(id);
       if (accountId) {
         sqlite.prepare('DELETE FROM sessions WHERE account_id = ?').run(accountId);

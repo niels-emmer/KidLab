@@ -4,6 +4,7 @@ import Database from 'better-sqlite3';
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { env, paths } from '../env';
 import { DDL, COLUMN_MIGRATIONS, POST_MIGRATION_DDL } from './ddl';
+import { ensureRoadAwardsCutover, migrateActivityKinds } from './migrations';
 import * as schema from './schema';
 
 let sqlite: Database.Database | null = null;
@@ -30,6 +31,8 @@ export function initDb(): BetterSQLite3Database<typeof schema> {  if (dbInstance
   sqlite.exec(DDL);
   applyColumnMigrations(sqlite);
   sqlite.exec(POST_MIGRATION_DDL);
+  migrateActivityKinds(sqlite);
+  ensureRoadAwardsCutover(sqlite);
 
   dbInstance = drizzle(sqlite, { schema });
   return dbInstance;

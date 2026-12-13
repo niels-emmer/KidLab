@@ -8,6 +8,10 @@ export interface MentorInput {
   code: { html: string; css: string; js: string };
   consoleOutput?: string[];
   lessonSlug?: string;
+  /** Optional lesson-tutor suffix appended to the fixed mentor prompt (P3). */
+  systemSuffix?: string;
+  /** Optional exact user content; the lesson ask sends the current question only. */
+  userContent?: string;
 }
 
 export const MENTOR_SYSTEM_PROMPT = [
@@ -169,19 +173,25 @@ export async function callLlm(input: MentorInput): Promise<string | null> {
   const llm = llmSettings();
   if (!llm.apiKey || !llm.model) return null;
 
-  const userContent = [
-    'Mode: ' + input.mode,
-    input.lessonSlug ? 'Lesson: ' + input.lessonSlug : '',
-    input.message ? 'Child says: ' + input.message : '',
-    'HTML:\n' + (input.code.html ?? '').slice(0, 4000),
-    'CSS:\n' + (input.code.css ?? '').slice(0, 3000),
-    'JS:\n' + (input.code.js ?? '').slice(0, 6000),
-    (input.consoleOutput ?? []).length
-      ? 'Console:\n' + (input.consoleOutput ?? []).join('\n').slice(0, 2000)
-      : '',
-  ]
-    .filter(Boolean)
-    .join('\n\n');
+  const userContent =
+    input.userContent ??
+    [
+      'Mode: ' + input.mode,
+      input.lessonSlug ? 'Lesson: ' + input.lessonSlug : '',
+      input.message ? 'Child says: ' + input.message : '',
+      'HTML:\n' + (input.code.html ?? '').slice(0, 4000),
+      'CSS:\n' + (input.code.css ?? '').slice(0, 3000),
+      'JS:\n' + (input.code.js ?? '').slice(0, 6000),
+      (input.consoleOutput ?? []).length
+        ? 'Console:\n' + (input.consoleOutput ?? []).join('\n').slice(0, 2000)
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+  const systemContent = input.systemSuffix
+    ? MENTOR_SYSTEM_PROMPT + '\n\n' + input.systemSuffix
+    : MENTOR_SYSTEM_PROMPT;
 
   try {
     const res = await fetch(llmBaseUrl() + '/chat/completions', {
@@ -195,7 +205,7 @@ export async function callLlm(input: MentorInput): Promise<string | null> {
         temperature: 0.4,
         max_tokens: 500,
         messages: [
-          { role: 'system', content: MENTOR_SYSTEM_PROMPT },
+          { role: 'system', content: systemContent },
           { role: 'user', content: userContent },
         ],
       }),

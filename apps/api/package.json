@@ -10,6 +10,8 @@
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "check:content": "tsx scripts/check-content.ts",
+    "check:road": "tsx scripts/check-road.ts",
+    "test": "node --import tsx --import ./test/setup.ts --test test/*.test.ts",
     "clean": "rm -rf dist"
   },
   "engines": {

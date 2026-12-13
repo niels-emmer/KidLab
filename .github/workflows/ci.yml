@@ -44,6 +44,15 @@ jobs:
       - name: Check lesson → challenge links
         run: npm --prefix apps/api run check:content
 
+      - name: Check Road map
+        run: npm --prefix apps/api run check:road
+
+      - name: Check Road art
+        run: npm --prefix apps/web run check:art
+
+      - name: Test Road state and unlock rules
+        run: npm --prefix apps/api run test
+
       - name: Build API
         run: npm --prefix apps/api run build
 

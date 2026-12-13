@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Bot, ScrollText } from "lucide-react";
-import { api, type MentorLog, type Profile } from "@/lib/api";
+import { api, type Lesson, type MentorLog, type Profile } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import {
   Select,
@@ -17,10 +17,12 @@ const MODE_LABELS: Record<MentorLog["mode"], string> = {
   debug: "Debug",
   hint: "Hint",
   challenge: "Challenge",
+  lesson: "Lesson question",
 };
 
 export function LogsTab() {
   const [profiles, setProfiles] = React.useState<Profile[]>([]);
+  const [lessons, setLessons] = React.useState<Lesson[]>([]);
   const [filter, setFilter] = React.useState("all");
   const [logs, setLogs] = React.useState<MentorLog[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -31,6 +33,10 @@ export function LogsTab() {
       .listProfiles()
       .then(setProfiles)
       .catch(() => setProfiles([]));
+    api
+      .listLessons()
+      .then(setLessons)
+      .catch(() => setLessons([]));
   }, []);
 
   const load = React.useCallback(async () => {
@@ -89,6 +95,7 @@ export function LogsTab() {
         <ul className="space-y-3">
           {logs.map((log) => {
             const profile = profiles.find((p) => p.id === log.profileId);
+            const lessonTitle = lessons.find((lesson) => lesson.slug === log.lessonSlug)?.title;
             return (
               <li key={log.id} className="rounded-xl border border-border bg-card p-4">
                 <div className="flex flex-wrap items-center gap-2">
@@ -98,7 +105,11 @@ export function LogsTab() {
                   <span className="font-semibold">
                     {profile ? `${profile.avatar} ${profile.name}` : log.profileId}
                   </span>
-                  <Badge variant="secondary">{MODE_LABELS[log.mode]}</Badge>
+                  <Badge variant="secondary">
+                    {log.kind === "lesson"
+                      ? `Lesson question — ${lessonTitle ?? log.lessonSlug ?? "lesson"}`
+                      : MODE_LABELS[log.mode]}
+                  </Badge>
                   <Badge variant={log.provider === "llm" ? "default" : "accent"}>
                     {log.provider === "llm" ? "AI mentor" : "Local hints"}
                   </Badge>
@@ -115,23 +126,25 @@ export function LogsTab() {
                       </p>
                       <p className="mt-1 text-sm">{log.question || "(no question text)"}</p>
                     </div>
-                    <details className="rounded-lg border border-border bg-muted/40 p-3">
-                      <summary className="cursor-pointer text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                        Code snapshot
-                      </summary>
-                      <div className="mt-2 space-y-2">
-                        {(["html", "css", "js"] as const).map((key) => (
-                          <div key={key}>
-                            <p className="text-[11px] font-bold uppercase text-muted-foreground">
-                              {key}
-                            </p>
-                            <pre className="scrollbar-thin mt-1 max-h-40 overflow-auto rounded-xl border border-border bg-muted p-3 font-mono text-[13px] text-foreground">
-                              {log.code?.[key] || "(empty)"}
-                            </pre>
-                          </div>
-                        ))}
-                      </div>
-                    </details>
+                    {log.kind === "mentor" ? (
+                      <details className="rounded-lg border border-border bg-muted/40 p-3">
+                        <summary className="cursor-pointer text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                          Code snapshot
+                        </summary>
+                        <div className="mt-2 space-y-2">
+                          {(["html", "css", "js"] as const).map((key) => (
+                            <div key={key}>
+                              <p className="text-[11px] font-bold uppercase text-muted-foreground">
+                                {key}
+                              </p>
+                              <pre className="scrollbar-thin mt-1 max-h-40 overflow-auto rounded-xl border border-border bg-muted p-3 font-mono text-[13px] text-foreground">
+                                {log.code?.[key] || "(empty)"}
+                              </pre>
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    ) : null}
                   </div>
                   <div>
                     <p className="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">

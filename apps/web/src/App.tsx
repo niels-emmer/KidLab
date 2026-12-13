@@ -7,12 +7,15 @@ import { LaunchPage } from "@/pages/Launch";
 import { JoinPage } from "@/pages/Join";
 import { ResetPage } from "@/pages/Reset";
 import { HomePage } from "@/pages/Home";
+import { RoadPage } from "@/pages/Road";
 import { LearnPage } from "@/pages/Learn";
 import { LessonDetailPage } from "@/pages/LessonDetail";
 import { ChallengesPage } from "@/pages/Challenges";
 import { StudioPage } from "@/pages/Studio";
 import { ParentPage } from "@/pages/Parent";
 import { ScoreboardPage } from "@/pages/Scoreboard";
+import { CertificatesPage } from "@/pages/Certificates";
+import { CertificatePrintPage } from "@/pages/CertificatePrint";
 
 // CodeMirror lives in these routes, so load them on demand to keep the initial bundle small.
 const ChallengeDetailPage = React.lazy(() =>
@@ -44,6 +47,14 @@ function RequireKid({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+/** Any signed-in account (the certificate print view is kid-owned or parent-read). */
+function RequireSession({ children }: { children: React.ReactNode }) {
+  const { account, loading } = useProfile();
+  if (loading) return <LoadingState label="Checking your access…" className="py-24" />;
+  if (!account) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
 /** The Grown-ups area is the parent account only. */
 function RequireParent({ children }: { children: React.ReactNode }) {
   const { account, loading } = useProfile();
@@ -66,6 +77,14 @@ export function App() {
           element={
             <RequireKid>
               <HomePage />
+            </RequireKid>
+          }
+        />
+        <Route
+          path="/road"
+          element={
+            <RequireKid>
+              <RoadPage />
             </RequireKid>
           }
         />
@@ -117,6 +136,22 @@ export function App() {
             <RequireKid>
               <ScoreboardPage />
             </RequireKid>
+          }
+        />
+        <Route
+          path="/certificates"
+          element={
+            <RequireKid>
+              <CertificatesPage />
+            </RequireKid>
+          }
+        />
+        <Route
+          path="/certificates/:id"
+          element={
+            <RequireSession>
+              <CertificatePrintPage />
+            </RequireSession>
           }
         />
         <Route

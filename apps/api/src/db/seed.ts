@@ -10,7 +10,9 @@ import {
   LESSON_SEEDS,
 } from '../data/curriculum';
 import { CHALLENGE_KINDS, LESSON_MAKE, MAKE_FROM_STARTER } from '../data/flow';
+import { LESSON_ROAD } from '../data/road';
 import { validateLessonChallengeLinks } from '../lib/contentLinks';
+import { validateRoadMap } from '../lib/roadMap';
 
 const SEED_SENTINEL = 'seeded_v1';
 /** v2 = Stage 1 logic curriculum (ord 1-8) + rule-world / choice challenges. */
@@ -29,7 +31,7 @@ const PROVENANCE_SENTINEL = 'provenance_backfill_v1';
  * Bump CONTENT_REVISION whenever a lesson or challenge body changes, and add the
  * slug to one of the lists below. Nothing else is needed.
  */
-const CONTENT_REVISION = 8;
+const CONTENT_REVISION = 10;
 const CONTENT_REVISION_KEY = 'content_revision';
 
 /** Lessons whose authored fields are overwritten on upgrade. */
@@ -141,6 +143,7 @@ function seedDemoAccounts(db: DB, now: number): void {
 function insertLessons(db: DB, now: number): void {
   for (const l of LESSON_SEEDS) {
     const make = LESSON_MAKE[l.slug];
+    const road = LESSON_ROAD[l.slug];
     db.insert(schema.lessons)
       .values({
         id: l.id,
@@ -158,6 +161,10 @@ function insertLessons(db: DB, now: number): void {
         challengeSlugs: l.challengeSlugs ?? [],
         makeTemplateId: make?.makeTemplateId ?? null,
         alternativeTemplateIds: make?.alternativeTemplateIds ?? [],
+        chapterSlug: road?.chapterSlug ?? null,
+        chapterPosition: road?.position ?? null,
+        requiredChallengeSlugs: road?.requiredChallengeSlugs ?? [],
+        heroArt: road?.heroArt ?? null,
         createdAt: now,
       })
       .onConflictDoNothing()
@@ -253,6 +260,22 @@ function applyContentRevisions(db: DB, now: number): void {
       .set({
         makeTemplateId: make?.makeTemplateId ?? null,
         alternativeTemplateIds: make?.alternativeTemplateIds ?? [],
+      })
+      .where(eq(schema.lessons.slug, seed.slug))
+      .run();
+  }
+
+  // The Road grouping (content_revision 9): chapter, position, gating exercises
+  // and the hero art key. Applied to every lesson so an existing 1.6 database
+  // gains the map in place without touching progress, projects or points.
+  for (const seed of LESSON_SEEDS) {
+    const road = LESSON_ROAD[seed.slug];
+    db.update(schema.lessons)
+      .set({
+        chapterSlug: road?.chapterSlug ?? null,
+        chapterPosition: road?.position ?? null,
+        requiredChallengeSlugs: road?.requiredChallengeSlugs ?? [],
+        heroArt: road?.heroArt ?? null,
       })
       .where(eq(schema.lessons.slug, seed.slug))
       .run();
@@ -388,6 +411,11 @@ function validateChallengeKinds(): string[] {
  *   `alternative_template_ids`), plus the one-shot project provenance backfill.
  *   content_revision 8 — the learning-flow prose pass: every lesson body names
  *   its linked mission(s) and its primary Make by their real titles.
+ *   content_revision 9 — the Road to Coding grouping (`chapter_slug`,
+ *   `chapter_position`, `required_challenge_slugs`, `hero_art`), seeded from
+ *   `data/road.ts`. Additive; no progress, project or point row is touched.
+ *   content_revision 10 — the art keys move to the P2a convention
+ *   `lesson/<slug>` and `chapter/<slug>` (was `lessons/` and `chapters/`).
  *
  * Safe to run on every boot. Fresh installs get every generation in one pass;
  * existing installs get only the generations they are missing.
@@ -409,6 +437,15 @@ export function seedIfNeeded(db: DB = getDb()): void {
   const makeProblems = validateLessonMake();
   if (makeProblems.length > 0) {
     throw new Error(`Lesson Make routes are invalid:\n  ${makeProblems.join('\n  ')}`);
+  }
+
+  // And for the road map: every lesson placed once, every gate real.
+  const roadProblems = validateRoadMap({
+    lessonSlugs: LESSON_SEEDS.map((lesson) => lesson.slug),
+    challengeKinds: new Map(CHALLENGE_SEEDS.map((challenge) => [challenge.slug, challenge.kind ?? 'code'])),
+  });
+  if (roadProblems.length > 0) {
+    throw new Error(`Road map is invalid:\n  ${roadProblems.join('\n  ')}`);
   }
 
   const kindProblems = validateChallengeKinds();

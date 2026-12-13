@@ -3,8 +3,6 @@ import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, Clock, Flame, Play, Sparkles, Swords, Trophy, Wand2 } from "lucide-react";
 import {
   api,
-  type ChallengeSummary,
-  type Lesson,
   type ProjectSummary,
   type Scoreboard,
 } from "@/lib/api";
@@ -19,12 +17,12 @@ import { formatRelative } from "@/lib/utils";
 
 const DESTINATIONS = [
   {
-    to: "/learn",
-    title: "Learn",
-    description: "Short lessons with pictures and real code.",
+    to: "/road",
+    title: "Road",
+    description: "Your path from first steps to coding hero.",
     icon: BookOpen,
     tone: "bg-accent-sky-soft text-[hsl(var(--accent-sky))]",
-    meta: "Lessons & videos",
+    meta: "Chapters & lessons",
   },
   {
     to: "/challenges",
@@ -44,21 +42,17 @@ const DESTINATIONS = [
   },
 ];
 
-function greeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
-}
-
 export function HomePage() {
   const { profile } = useProfile();
   const [recent, setRecent] = React.useState<ProjectSummary | null>(null);
   const [board, setBoard] = React.useState<Scoreboard | null>(null);
-  /** The lesson the learner is on, with the next step of its path. */
+  /** The next lesson on the road, computed by the server (resume point). */
   const [path, setPath] = React.useState<{
-    lesson: Lesson;
-    mission: ChallengeSummary | null;
+    lessonSlug: string;
+    lessonTitle: string;
+    chapterTitle: string | null;
+    step: number;
+    stepTotal: number;
     isNew: boolean;
   } | null>(null);
   const heroImage = useTierBackground(profile?.tier ?? "explorer");
@@ -82,24 +76,27 @@ export function HomePage() {
   React.useEffect(() => {
     let cancelled = false;
     if (!profile) return;
-    Promise.all([
-      api.listLessons(),
-      api.getProgress(),
-      api.listChallenges().catch(() => [] as ChallengeSummary[]),
-    ])
-      .then(([lessons, progress, challenges]) => {
-        if (cancelled) return;
-        const ordered = [...lessons].sort((a, b) => a.order - b.order);
-        if (ordered.length === 0) return;
-        const opened = new Set(progress.lessons);
-        // The current lesson is the first one not opened yet; if every lesson is
-        // open, the last one is still the most useful next step.
-        const next = ordered.find((lesson) => !opened.has(lesson.slug)) ?? ordered[ordered.length - 1];
-        const missionSlug = next.challengeSlugs?.[0];
+    api
+      .getRoad()
+      .then((road) => {
+        if (cancelled || !road.resume) return;
+        let lessonTitle = road.resume.lessonSlug;
+        let chapterTitle: string | null = null;
+        for (const chapter of road.chapters) {
+          const lesson = chapter.lessons.find((item) => item.slug === road.resume?.lessonSlug);
+          if (lesson) {
+            lessonTitle = lesson.title;
+            chapterTitle = chapter.title;
+            break;
+          }
+        }
         setPath({
-          lesson: next,
-          mission: challenges.find((challenge) => challenge.slug === missionSlug) ?? null,
-          isNew: !opened.has(next.slug),
+          lessonSlug: road.resume.lessonSlug,
+          lessonTitle,
+          chapterTitle,
+          step: road.resume.step,
+          stepTotal: road.resume.stepTotal,
+          isNew: road.progress.lessonsDone === 0,
         });
       })
       .catch(() => undefined);
@@ -135,7 +132,8 @@ export function HomePage() {
   const remaining = Math.max(limit - used, 0);
   const ratio = limit > 0 ? Math.min(used / limit, 1) : 0;
   const atLimit = limit > 0 && remaining === 0;
-  const greetingText = `${greeting()}, ${profile.name}! What do you want to make today?`;
+  const statusName = board?.me.status?.name;
+  const greetingText = `Hi ${profile.name}${statusName ? ` — ${statusName}` : ""}! What do you want to make today?`;
   const gapToNext = board?.leaderboardEnabled
     ? (() => {
         const index = board.players.findIndex((player) => player.isMe);
@@ -173,7 +171,7 @@ export function HomePage() {
               Your home base
             </p>
             <h1 className="mt-3 text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">
-              {greeting()}, {profile.name}! 👋
+              Hi {profile.name}{statusName ? ` — ${statusName}` : ""}! 👋
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-3">
               <p className="text-[17px] text-muted-foreground">What do you want to make today?</p>
@@ -184,38 +182,33 @@ export function HomePage() {
       </section>
 
       {path ? (
-        <section aria-label="Continue your path">
+        <section aria-label="Continue your road">
           <div className="flex flex-wrap items-center gap-4 rounded-3xl border-[3px] border-accent-sky/50 bg-accent-sky-soft p-5 shadow-[0_6px_0_hsl(var(--accent-sky)/.3)] sm:p-6">
             <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-card ring-2 ring-accent-sky/50">
               <BookOpen className="size-7 text-[hsl(var(--accent-sky))]" aria-hidden />
             </span>
             <div className="min-w-0 flex-1 basis-56">
               <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#0B3A55] dark:text-accent-sky">
-                {path.isNew ? "Continue your path" : "Your path"}
+                {path.isNew ? "Start your road" : "Continue your road"}
               </p>
               <p className="block truncate text-xl font-extrabold leading-tight tracking-tight">
-                {path.lesson.title}
+                {path.lessonTitle}
               </p>
               <p className="mt-1 text-sm font-semibold text-muted-foreground">
-                {path.lesson.challengeSlugs?.length
-                  ? `${path.lesson.challengeSlugs.length} mission${path.lesson.challengeSlugs.length === 1 ? "" : "s"} · then a Make project`
-                  : "A Make project is waiting in Studio"}
+                {path.chapterTitle ? `${path.chapterTitle} · ` : ""}
+                Lesson {path.step} of {path.stepTotal}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button asChild>
-                <Link to={`/learn/${path.lesson.slug}`}>
-                  Lesson
+                <Link to={`/learn/${path.lessonSlug}`}>
+                  Continue: {path.lessonTitle}
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>
-              {path.lesson.challengeSlugs?.[0] ? (
-                <Button asChild variant="outline">
-                  <Link to={`/challenges/${path.lesson.challengeSlugs[0]}`}>
-                    {path.mission ? `Play: ${path.mission.title}` : "Play the mission"}
-                  </Link>
-                </Button>
-              ) : null}
+              <Button asChild variant="outline">
+                <Link to="/road">See the road</Link>
+              </Button>
             </div>
           </div>
         </section>

@@ -29,6 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { ReadAloud } from "@/components/ReadAloud";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { ArtIcon, Mascot } from "@/components/Art";
+import { RoadArt } from "@/components/RoadArt";
 import { cn } from "@/lib/utils";
 
 const WINDOWS: { value: ScoreWindow; label: string; short: string }[] = [
@@ -47,6 +48,9 @@ const KIND_META: Record<
   version: { label: "Saved version", icon: FolderOpen, tone: "bg-accent-mint-soft text-[hsl(var(--accent-mint))]" },
   agent_test: { label: "Agent test", icon: FlaskConical, tone: "bg-accent-sunshine-soft text-[hsl(var(--accent-sunshine))]" },
   streak: { label: "Active day", icon: Flame, tone: "bg-accent-coral-soft text-[hsl(var(--accent-coral))]" },
+  lesson_mastered: { label: "Lesson mastered", icon: CheckCircle2, tone: "bg-accent-mint-soft text-[hsl(var(--accent-mint))]" },
+  chapter: { label: "Chapter complete", icon: Medal, tone: "bg-accent-sunshine-soft text-[hsl(var(--accent-sunshine))]" },
+  road: { label: "Road complete", icon: Trophy, tone: "bg-accent-coral-soft text-[hsl(var(--accent-coral))]" },
 };
 
 const BADGE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -210,6 +214,9 @@ function Podium({ players, big }: { players: ScorePlayer[]; big: boolean }) {
               {player.isMe ? " (you)" : ""}
             </p>
             <p className="text-sm font-bold text-muted-foreground">{player.points} pts</p>
+            <Badge variant="secondary" className="mt-1">
+              {player.status.name}
+            </Badge>
             <div
               className={cn(
                 "mt-2 flex w-full items-start justify-center rounded-t-2xl border-2 border-b-0 border-border pt-2",
@@ -265,6 +272,9 @@ function LeaderRow({ player, big }: { player: ScorePlayer; big: boolean }) {
           {tierLabel(player.tier)}
           {player.streakDays > 0 ? ` · ${player.streakDays}-day streak` : ""}
         </span>
+        <Badge variant="secondary" className="mt-1">
+          {player.status.name}
+        </Badge>
       </span>
       <span className={cn("shrink-0 text-right font-extrabold", big ? "text-xl" : "text-lg")}>
         {player.points}
@@ -610,6 +620,23 @@ export function ScoreboardPage() {
                   <Sparkles className="size-5 text-primary" />
                   {windowLabel}
                 </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-accent-grape/30 bg-accent-grape-soft p-3">
+                <RoadArt
+                  artKey={`status/${board.me.status.id}`}
+                  fallbackIcon={Sparkles}
+                  fallbackAccent="grape"
+                  fallbackLabel={`${board.me.status.name} badge`}
+                  ratio="1 / 1"
+                  className="size-14 shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground">
+                    Your status
+                  </p>
+                  <p className="text-lg font-extrabold">{board.me.status.name}</p>
+                  <p className="text-sm text-muted-foreground">{board.me.status.meaning}</p>
+                </div>
               </div>
               {gapToNext ? (
                 <p className="text-[17px] font-semibold text-muted-foreground">

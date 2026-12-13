@@ -47,7 +47,10 @@ ahead of markup; revision 5 inserted the HTML-is-boxes bridge; revision 6 added
 the lesson → challenge links (`lessons.challenge_slugs`), backfilled for existing
 databases. Revision 7 added the Make half (`make_template_id` +
 `alternative_template_ids`); revision 8 rewrote every lesson body to name its
-linked mission(s) and primary Make. The current seed is 19 lessons / 34
+linked mission(s) and primary Make. Revision 9 adds the Road grouping
+(`chapter_slug`, `chapter_position`, `required_challenge_slugs`, `hero_art`) from
+`data/road.ts`; revision 10 moves the art keys to the P2a convention
+(`lesson/<slug>`, `chapter/<slug>`). The current seed is 19 lessons / 34
 challenges.
 
 **`CONTENT_REVISION`** guards *authored text*, which has to overwrite rows that
@@ -85,6 +88,93 @@ challenge page shows a "From lesson" link back.
   is missing from the table.
 - Parent CRUD (`POST/PUT /api/lessons`) accepts an optional `challengeSlugs`
   array and rejects unknown slugs with `400`.
+
+### Road grouping and gating exercises (2.0)
+
+The learn order is now a gated road. The map lives in
+`apps/api/src/data/road.ts`:
+
+- `ROAD_CHAPTERS` — six chapters, each with `slug`, `title`, `themeLine`, `ord`,
+  `statusId`, `accent` and an `art` key.
+- `LESSON_ROAD` — one entry per lesson: `chapterSlug`, `position` (1-based,
+  contiguous inside the chapter), `requiredChallengeSlugs` (the exercises that
+  must pass) and `heroArt`.
+- `ROAD_LESSON_ORDER` — the derived 19-lesson order; `check:road` compares it (and
+  the chapter order/titles) to the approved proposal map, independently of the
+  seed.
+- `STATUS_LADDER` — `noob` → `tinkerer` → `box-builder` → `rule-keeper` →
+  `loop-tamer` → `bug-hunter` → `coding-wizard`. Status is derived from completed
+  chapters, never from points.
+
+The seed copies the four per-lesson fields onto the `lessons` columns
+(`chapter_slug`, `chapter_position`, `required_challenge_slugs`, `hero_art`) under
+`CONTENT_REVISION` 9. A 1.6 database gains the columns and values in place; no
+`progress`, project or point row is touched.
+
+Rules for editing the map:
+
+- A **gate** must be a real `CHALLENGE_SEEDS` slug. Puzzle kinds are fine; a
+  `choice` gate is only allowed when named in `INTENTIONAL_CHOICE_GATES` (the
+  approved map uses `rules-of-the-world` and `order-the-steps`). A one-tap
+  multiple-choice gate is the weakest evidence, so it needs a reason.
+- Every lesson appears exactly once; every chapter is non-empty with positions
+  `1..n`; every chapter has a status id from the ladder and a non-empty art key;
+  every lesson has a non-empty `heroArt`. `check:road` fails CI otherwise, and the
+  seed throws at boot.
+- `heroArt` / `chapter.art` are registry keys (`lesson/<slug>`,
+  `chapter/<slug>`). A missing key renders the local `RoadPoster`; P2 completes
+  the set as inline SVG data in `apps/web/src/assets/road/art.ts`, and
+  `npm --prefix apps/web run check:art` requires every chapter/lesson/status key.
+  See `docs/ROAD-ART.md`.
+- Changing a chapter, position, gate or status is a content change: edit
+  `road.ts`, bump `CONTENT_REVISION`, update `docs/PLAN-ROAD.md`, and run
+  `npm --prefix apps/api run check:road`.
+- A `code`-kind gate is linked out to its challenge page in P1 (the puzzle gate
+  is embedded). Passing there writes the same `progress(kind='challenge')` row, so
+  the gate has one server truth regardless of where it was passed.
+
+### Certificate copy (P5)
+
+Chapter and final certificates take their wording from this map and the seed:
+
+- a chapter certificate uses `ROAD_CHAPTERS[].title` / `themeLine` / `statusId`
+  and the lesson titles from the `lessons` rows;
+- the final certificate uses all six chapter titles, the lesson counts and the
+  `coding-wizard` status.
+
+**The issue-time snapshot is authoritative.** Issued certificates store
+`child_name`, `status_name` and a `payload` copy of those titles and counts, so
+editing a chapter title, a lesson title or a child's name changes only
+*certificates issued afterwards*; an existing print view keeps the words it was
+awarded with. There is no `CONTENT_REVISION` bump for that reason (no seed row
+changes), but if you rename a chapter, expect new certificates to use the new
+name while old ones stay as printed.
+
+Serial format is `KIDLAB-<UTC year>-<4 digits>`; the format and the
+"family keepsake, not an official qualification" footer live in
+`apps/api/src/lib/certificates.ts` and
+`apps/web/src/components/CertificateSheet.tsx`, not in the curriculum seed.
+
+### Lesson Q&A chips (P3)
+
+Every lesson gets three curated suggested questions in
+`apps/web/src/lib/lessonQuestions.ts` (keyed by the real lesson slug). The
+"Ask about this lesson" box shows them when it opens; tapping one asks it
+immediately and uses one of the lesson's questions.
+
+- **Answerable from the lesson.** The tutor receives only the public title,
+  slug, summary and key idea (diagram title), never `contentMd`. A chip that
+  needs outside facts would be unfair; phrase it around a concept the lesson
+  already teaches.
+- **Three, not more.** The per-lesson cap is 3 by default (parent-tunable
+  3–10), so three chips are the natural starting set.
+- **No invented lessons.** Keys must match a real lesson slug. Do not add a
+  chip key for a lesson that is not in the seed.
+- **Gate.** `npm --prefix apps/web run check:flow` fails if a lesson has no
+  chips, a chip is empty, the count is not three, or a key names an unknown
+  lesson. When adding a lesson, add its three chips in the same change.
+- **Not a quiz.** The chips are help, not a comprehension test; never encode a
+  gating exercise's answer in a chip.
 
 ### The flow contract (one mission set, one Make)
 
@@ -425,6 +515,7 @@ cd apps/web && npx tsc --noEmit && npm run build
 npm --prefix apps/api run check:content   # links resolve; each lesson names its mission + Make
 npm --prefix apps/web run check:templates # gallery, API mirror, retired ids
 npm --prefix apps/web run check:flow      # Learn → Play → Make contract
+npm --prefix apps/web run check:art       # art keys, alt text, palette, no remote refs
 ```
 
 **Fresh install + assertion matrix** — boot against a throwaway `DATA_DIR` and

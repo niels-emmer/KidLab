@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS profiles (
   tier TEXT NOT NULL CHECK (tier IN ('explorer','builder')),
   daily_ai_limit INTEGER NOT NULL DEFAULT 50,
   is_preview INTEGER NOT NULL DEFAULT 0,
+  -- P4: has this profile seen the one-time "you're already a <status>" card?
+  road_summary_seen INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
 
@@ -101,6 +103,11 @@ CREATE TABLE IF NOT EXISTS lessons (
   challenge_slugs TEXT NOT NULL DEFAULT '[]',
   make_template_id TEXT,
   alternative_template_ids TEXT NOT NULL DEFAULT '[]',
+  -- Road to Coding (2.0). Additive; a 1.6 install gains these via COLUMN_MIGRATIONS.
+  chapter_slug TEXT,
+  chapter_position INTEGER,
+  required_challenge_slugs TEXT NOT NULL DEFAULT '[]',
+  hero_art TEXT,
   created_at INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS lessons_slug_idx ON lessons(slug);
@@ -152,9 +159,14 @@ CREATE TABLE IF NOT EXISTS mentor_logs (
   id TEXT PRIMARY KEY,
   profile_id TEXT NOT NULL,
   mode TEXT NOT NULL,
+  -- 'mentor' for the drawer, 'lesson' for "Ask about this lesson". mode keeps
+  -- the existing mentor modes (explain|debug|hint|challenge) and is 'lesson'
+  -- for lesson questions, so the old log contract keeps working.
+  kind TEXT NOT NULL DEFAULT 'mentor',
   provider TEXT NOT NULL,
   code TEXT NOT NULL,
   question TEXT,
+  lesson_slug TEXT,
   reply TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
@@ -180,7 +192,7 @@ CREATE TABLE IF NOT EXISTS settings (
 CREATE TABLE IF NOT EXISTS activity_events (
   id TEXT PRIMARY KEY,
   profile_id TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('lesson','challenge','project','version','agent_test','streak')),
+  kind TEXT NOT NULL CHECK (kind IN ('lesson','challenge','project','version','agent_test','streak','lesson_mastered','chapter','road')),
   slug TEXT NOT NULL,
   points INTEGER NOT NULL,
   meta TEXT,
@@ -201,6 +213,26 @@ CREATE TABLE IF NOT EXISTS weekly_champions (
   points INTEGER NOT NULL,
   awarded_at INTEGER NOT NULL
 );
+
+-- P5 certificates. The payload is an immutable snapshot of what was awarded, so a
+-- later profile rename or chapter edit never rewrites an issued certificate.
+CREATE TABLE IF NOT EXISTS certificates (
+  id TEXT PRIMARY KEY,
+  profile_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('chapter','final')),
+  chapter_slug TEXT,
+  serial TEXT NOT NULL,
+  child_name TEXT NOT NULL,
+  status_id TEXT NOT NULL,
+  status_name TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  issued_at INTEGER NOT NULL,
+  seen_at INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS certificates_once_idx
+  ON certificates(profile_id, kind, IFNULL(chapter_slug, ''));
+CREATE UNIQUE INDEX IF NOT EXISTS certificates_serial_idx ON certificates(serial);
+CREATE INDEX IF NOT EXISTS certificates_profile_idx ON certificates(profile_id, issued_at);
 `;
 
 /**
@@ -213,6 +245,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS profiles_account_idx
   ON profiles(account_id) WHERE account_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS accounts_email_idx
   ON accounts(email) WHERE email IS NOT NULL;
+CREATE INDEX IF NOT EXISTS mentor_logs_lesson_idx
+  ON mentor_logs(profile_id, lesson_slug);
 `;
 
 /**
@@ -256,6 +290,11 @@ export const COLUMN_MIGRATIONS: Array<{ table: string; column: string; ddl: stri
     ddl: 'ALTER TABLE profiles ADD COLUMN is_preview INTEGER NOT NULL DEFAULT 0',
   },
   {
+    table: 'profiles',
+    column: 'road_summary_seen',
+    ddl: 'ALTER TABLE profiles ADD COLUMN road_summary_seen INTEGER NOT NULL DEFAULT 0',
+  },
+  {
     table: 'lessons',
     column: 'make_template_id',
     ddl: 'ALTER TABLE lessons ADD COLUMN make_template_id TEXT',
@@ -280,5 +319,39 @@ export const COLUMN_MIGRATIONS: Array<{ table: string; column: string; ddl: stri
     table: 'projects',
     column: 'source_slug',
     ddl: 'ALTER TABLE projects ADD COLUMN source_slug TEXT',
+  },
+  // Road to Coding (2.0) — additive lesson grouping. A 1.6 database gains these
+  // empty columns; the seed revision fills them from data/road.ts.
+  {
+    table: 'lessons',
+    column: 'chapter_slug',
+    ddl: 'ALTER TABLE lessons ADD COLUMN chapter_slug TEXT',
+  },
+  {
+    table: 'lessons',
+    column: 'chapter_position',
+    ddl: 'ALTER TABLE lessons ADD COLUMN chapter_position INTEGER',
+  },
+  {
+    table: 'lessons',
+    column: 'required_challenge_slugs',
+    ddl: "ALTER TABLE lessons ADD COLUMN required_challenge_slugs TEXT NOT NULL DEFAULT '[]'",
+  },
+  {
+    table: 'lessons',
+    column: 'hero_art',
+    ddl: 'ALTER TABLE lessons ADD COLUMN hero_art TEXT',
+  },
+  // Lesson Q&A (P3): keep `mode` for the existing mentor modes, add a `kind`
+  // discriminator and the lesson slug. Existing rows become kind='mentor'.
+  {
+    table: 'mentor_logs',
+    column: 'kind',
+    ddl: "ALTER TABLE mentor_logs ADD COLUMN kind TEXT NOT NULL DEFAULT 'mentor'",
+  },
+  {
+    table: 'mentor_logs',
+    column: 'lesson_slug',
+    ddl: 'ALTER TABLE mentor_logs ADD COLUMN lesson_slug TEXT',
   },
 ];

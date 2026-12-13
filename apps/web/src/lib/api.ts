@@ -94,6 +94,13 @@ export interface Lesson {
   makeTemplateId?: string | null;
   /** Extra "another way" Make projects, in display order. */
   alternativeTemplateIds?: string[];
+  /** Road to Coding (2.0): chapter grouping and gating exercises. */
+  chapterSlug?: string | null;
+  chapterPosition?: number | null;
+  requiredChallengeSlugs?: string[];
+  /** P3: per-profile Q&A state, present when the session has a learner profile. */
+  ask?: LessonAskState;
+  heroArt?: string | null;
 }
 
 export interface ChallengeSummary {
@@ -107,6 +114,151 @@ export interface ChallengeSummary {
   /** Per-challenge Make override; null means "use the kind default". */
   makeTemplateId?: string | null;
   completed?: boolean;
+}
+
+/** P3 — per-profile "Ask about this lesson" state. */
+export interface LessonAskState {
+  used: number;
+  limit: number;
+  remaining: number;
+  dailyUsed: number;
+  dailyLimit: number;
+  dailyRemaining: number;
+}
+
+export interface LessonAskResponse {
+  reply: string;
+  provider: "llm";
+  remaining: number;
+  limit: number;
+  used: number;
+  dailyRemaining: number;
+  dailyLimit: number;
+  usage: MentorUsage;
+  logId: string;
+}
+
+// --- Road to Coding (2.0) ---------------------------------------------------
+
+export type RoadLessonState = "locked" | "available" | "in-progress" | "mastered";
+export type RoadChapterState = "complete" | "current" | "locked";
+
+export interface RoadStatus {
+  id: string;
+  name: string;
+  meaning: string;
+}
+
+export interface RoadLesson {
+  slug: string;
+  title: string;
+  position: number;
+  state: RoadLessonState;
+  understood: boolean;
+  gateCount: number;
+  gatesPassed: number;
+  requiredChallengeSlugs: string[];
+  /** For a locked lesson: the lesson whose mastery opens it. */
+  unlockedBy: { slug: string; title: string } | null;
+}
+
+export interface RoadChapter {
+  slug: string;
+  title: string;
+  themeLine: string;
+  order: number;
+  statusId: string;
+  accent: string;
+  art: string;
+  state: RoadChapterState;
+  progress: { done: number; total: number; percent: number };
+  lessons: RoadLesson[];
+}
+
+export interface Road {
+  status: RoadStatus;
+  nextStatus: (RoadStatus & { lessonsAway: number }) | null;
+  progress: {
+    lessonsDone: number;
+    lessonsTotal: number;
+    exercisesDone: number;
+    exercisesTotal: number;
+    percent: number;
+  };
+  resume: {
+    chapterSlug: string;
+    lessonSlug: string;
+    step: number;
+    stepTotal: number;
+  } | null;
+  chapters: RoadChapter[];
+  /** P4: show the one-time grandfathered status card for this profile. */
+  showStatusSummary: boolean;
+}
+
+// --- Certificates (P5) ------------------------------------------------------
+
+export interface CertificateLesson {
+  slug: string;
+  title: string;
+}
+
+export interface ChapterCertificatePayload {
+  kind: "chapter";
+  chapterSlug: string;
+  chapterTitle: string;
+  chapterOrder: number;
+  themeLine: string;
+  status: RoadStatus;
+  lessons: CertificateLesson[];
+  lessonCount: number;
+  nextChapterTitle: string | null;
+}
+
+export interface FinalCertificatePayload {
+  kind: "final";
+  status: RoadStatus;
+  roadTitle: string;
+  chapters: Array<{
+    slug: string;
+    title: string;
+    order: number;
+    themeLine: string;
+    lessons: CertificateLesson[];
+  }>;
+  lessonCount: number;
+  exerciseCount: number;
+}
+
+export type CertificatePayload = ChapterCertificatePayload | FinalCertificatePayload;
+
+/**
+ * An issued certificate. `childName`, `statusName` and `payload` are snapshots
+ * captured at issue time, so a later rename or chapter edit never changes them.
+ */
+export interface Certificate {
+  id: string;
+  profileId: string;
+  kind: "chapter" | "final";
+  chapterSlug: string | null;
+  serial: string;
+  childName: string;
+  statusId: string;
+  statusName: string;
+  issuedAt: string;
+  seenAt: string | null;
+  payload: CertificatePayload;
+}
+
+export interface CertificatesResponse {
+  certificates: Certificate[];
+  /** The one unseen chapter certificate that should fire the overlay. */
+  pending: Certificate | null;
+}
+
+export interface ParentCertificates {
+  kids: Array<{ id: string; name: string; avatar: string; tier: Tier }>;
+  certificates: Certificate[];
 }
 
 export interface ChallengeCheckSpec {
@@ -481,10 +633,12 @@ export type MentorMode = "explain" | "debug" | "hint" | "challenge";
 export interface MentorLog {
   id: string;
   profileId: string;
-  mode: MentorMode;
+  mode: MentorMode | "lesson";
+  kind: "mentor" | "lesson";
   provider: "llm" | "offline";
   code: ProjectFiles;
   question: string;
+  lessonSlug: string | null;
   reply: string;
   createdAt: string;
 }
@@ -527,6 +681,8 @@ export interface AdminProfile extends Profile {
   accountId: string | null;
   username: string | null;
   email: string | null;
+  /** P4: derived from completed chapters. */
+  status: RoadStatus;
 }
 
 export interface Invite {
@@ -698,6 +854,8 @@ export interface ParentSettings {
   llmConfigured: boolean;
   llmModel: string | null;
   dailyAiLimitDefault: number;
+  lessonQuestionsPerLesson: number;
+  lessonQuestionsDaily: number;
   smtpConfigured: boolean;
   appUrlConfigured: boolean;
   leaderboardEnabled: boolean;
@@ -779,7 +937,16 @@ export interface FamilyStats {
 
 export type ScoreWindow = "week" | "month" | "all";
 
-export type ActivityKind = "lesson" | "challenge" | "project" | "version" | "agent_test" | "streak";
+export type ActivityKind =
+  | "lesson"
+  | "challenge"
+  | "project"
+  | "version"
+  | "agent_test"
+  | "streak"
+  | "lesson_mastered"
+  | "chapter"
+  | "road";
 
 export interface ScoreBadge {
   id: string;
@@ -804,6 +971,8 @@ export interface ScorePlayer {
   rank: number;
   streakDays: number;
   isMe: boolean;
+  /** P4: derived from completed chapters. */
+  status: RoadStatus;
 }
 
 export interface Scoreboard {
@@ -821,6 +990,7 @@ export interface Scoreboard {
     streakDays: number;
     badges: ScoreBadge[];
     nextBadge: NextBadge | null;
+    status: RoadStatus;
   };
   players: ScorePlayer[];
   champion: { profileId: string; name: string; weekStart: string; points: number } | null;
@@ -929,6 +1099,15 @@ function jsonBody(body: unknown): RequestInit {
   return { method: "POST", body: JSON.stringify(body) };
 }
 
+/**
+ * P5: a completed exercise or understand-press can issue a chapter certificate.
+ * The overlay listens for this event and re-reads `/certificates`, so it appears
+ * on the page the child is already on.
+ */
+export function notifyProgressChanged(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("kidlab:progress"));
+}
+
 export const api = {
   health: () => request<HealthStatus>("/health"),
   config: () => request<AppConfig>("/config"),
@@ -1000,6 +1179,8 @@ export const api = {
   listLessons: (tier?: LessonTier) =>
     request<Lesson[]>(tier ? `/lessons?tier=${encodeURIComponent(tier)}` : "/lessons"),
   getLesson: (slug: string) => request<Lesson>(`/lessons/${encodeURIComponent(slug)}`),
+  askLesson: (slug: string, question: string) =>
+    request<LessonAskResponse>(`/lessons/${encodeURIComponent(slug)}/ask`, jsonBody({ question })),
   createLesson: (body: unknown) => parentFetch<Lesson>("/lessons", jsonBody(body)),
   updateLesson: (id: string, body: unknown) =>
     parentFetch<Lesson>(`/lessons/${id}`, { method: "PUT", body: JSON.stringify(body) }),
@@ -1011,7 +1192,7 @@ export const api = {
     ),
   getChallenge: (slug: string) =>
     request<Challenge>(`/challenges/${encodeURIComponent(slug)}`),
-  checkChallenge: (
+  checkChallenge: async (
     slug: string,
     files: ProjectFiles,
     extra?: {
@@ -1024,13 +1205,19 @@ export const api = {
       order?: string[];
       tree?: HtmlLabNode[];
     },
-  ) =>
-    request<ChallengeCheckResponse>(`/challenges/${encodeURIComponent(slug)}/check`, {
-      // The contract names the body `{files}`; the behaviour notes say `{html,css,js}`.
-      // Send both shapes so either API reader is satisfied.
-      method: "POST",
-      body: JSON.stringify({ ...files, files, ...(extra ?? {}) }),
-    }),
+  ) => {
+    const result = await request<ChallengeCheckResponse>(
+      `/challenges/${encodeURIComponent(slug)}/check`,
+      {
+        // The contract names the body `{files}`; the behaviour notes say `{html,css,js}`.
+        // Send both shapes so either API reader is satisfied.
+        method: "POST",
+        body: JSON.stringify({ ...files, files, ...(extra ?? {}) }),
+      },
+    );
+    notifyProgressChanged();
+    return result;
+  },
   simulateChallenge: (slug: string, ruleIds: string[], ticks?: number) =>
     request<SimulateResponse>(`/challenges/${encodeURIComponent(slug)}/simulate`, {
       method: "POST",
@@ -1053,8 +1240,30 @@ export const api = {
 
   // --- Progress -----------------------------------------------------------
   getProgress: () => request<ProgressSummary>("/progress"),
-  markProgress: (kind: "challenge" | "lesson", slug: string) =>
-    request<{ ok: true }>("/progress", jsonBody({ kind, slug })),
+  markProgress: async (kind: "challenge" | "lesson", slug: string) => {
+    const result = await request<{ ok: true; mastered: boolean | null }>(
+      "/progress",
+      jsonBody({ kind, slug }),
+    );
+    notifyProgressChanged();
+    return result;
+  },
+  /** The derived Road state for this profile (chapters, states, resume, status). */
+  getRoad: () => request<Road>("/road"),
+  markRoadSummarySeen: () => request<{ ok: true }>("/road/summary-seen", { method: "POST" }),
+
+  // --- Certificates (P5) --------------------------------------------------
+  getCertificates: () => request<CertificatesResponse>("/certificates"),
+  getCertificate: (id: string) =>
+    request<{ certificate: Certificate }>(`/certificates/${encodeURIComponent(id)}`),
+  markCertificateSeen: (id: string) =>
+    request<{ ok: true }>(`/certificates/${encodeURIComponent(id)}/seen`, { method: "POST" }),
+  parentCertificates: (profileId?: string) =>
+    parentFetch<ParentCertificates>(
+      profileId
+        ? `/parent/certificates?profileId=${encodeURIComponent(profileId)}`
+        : "/parent/certificates",
+    ),
   importProgress: (body: { challenges?: string[]; lessons?: string[] }) =>
     request<{ ok: true; imported: number }>("/progress/import", jsonBody(body)),
 
@@ -1106,6 +1315,7 @@ export const api = {
   updateParentSettings: (body: {
     dailyAiLimitDefault?: number;
     leaderboardEnabled?: boolean;
+    lessonQuestionsPerLesson?: number;
     runtime?: ParentRuntimeUpdate;
   }) =>
     parentFetch<{ ok: true }>("/parent/settings", {

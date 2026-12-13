@@ -27,6 +27,8 @@ export const profiles = sqliteTable('profiles', {
   dailyAiLimit: integer('daily_ai_limit').notNull().default(50),
   /** Hidden profiles used by the parent's "view as" preview; never listed. */
   isPreview: integer('is_preview', { mode: 'boolean' }).notNull().default(false),
+  /** P4: whether this profile has dismissed the one-time status summary. */
+  roadSummarySeen: integer('road_summary_seen', { mode: 'boolean' }).notNull().default(false),
   createdAt: integer('created_at').notNull(),
 });
 
@@ -135,6 +137,17 @@ export const lessons = sqliteTable(
       .$type<string[]>()
       .notNull()
       .default([]),
+    /** Road to Coding (2.0): the chapter this lesson belongs to. */
+    chapterSlug: text('chapter_slug'),
+    /** 1-based position inside its chapter. */
+    chapterPosition: integer('chapter_position'),
+    /** Challenges that must pass before the lesson counts as mastered. */
+    requiredChallengeSlugs: text('required_challenge_slugs', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    /** Art registry key; null means "fall back to a poster" (P2 fills it). */
+    heroArt: text('hero_art'),
     createdAt: integer('created_at').notNull(),
   },
   (t) => ({
@@ -213,10 +226,14 @@ export const mentorLogs = sqliteTable(
   {
     id: text('id').primaryKey(),
     profileId: text('profile_id').notNull(),
+    /** Existing mentor mode (explain|debug|hint|challenge) or 'lesson'. */
     mode: text('mode').notNull(),
+    /** Discriminator: 'mentor' for the drawer, 'lesson' for the lesson Q&A. */
+    kind: text('kind', { enum: ['mentor', 'lesson'] }).notNull().default('mentor'),
     provider: text('provider').notNull(),
     code: text('code', { mode: 'json' }).notNull(),
     question: text('question'),
+    lessonSlug: text('lesson_slug'),
     reply: text('reply').notNull(),
     createdAt: integer('created_at').notNull(),
   },
@@ -243,14 +260,35 @@ export const settings = sqliteTable('settings', {
   value: text('value', { mode: 'json' }).notNull(),
 });
 
-export type ActivityKind = 'lesson' | 'challenge' | 'project' | 'version' | 'agent_test' | 'streak';
+export type ActivityKind =
+  | 'lesson'
+  | 'challenge'
+  | 'project'
+  | 'version'
+  | 'agent_test'
+  | 'streak'
+  | 'lesson_mastered'
+  | 'chapter'
+  | 'road';
 
 export const activityEvents = sqliteTable(
   'activity_events',
   {
     id: text('id').primaryKey(),
     profileId: text('profile_id').notNull(),
-    kind: text('kind', { enum: ['lesson', 'challenge', 'project', 'version', 'agent_test', 'streak'] }).notNull(),
+    kind: text('kind', {
+      enum: [
+        'lesson',
+        'challenge',
+        'project',
+        'version',
+        'agent_test',
+        'streak',
+        'lesson_mastered',
+        'chapter',
+        'road',
+      ],
+    }).notNull(),
     slug: text('slug').notNull(),
     points: integer('points').notNull(),
     meta: text('meta', { mode: 'json' }),
@@ -270,6 +308,21 @@ export const weeklyChampions = sqliteTable('weekly_champions', {
   awardedAt: integer('awarded_at').notNull(),
 });
 
+export const certificates = sqliteTable('certificates', {
+  id: text('id').primaryKey(),
+  profileId: text('profile_id').notNull(),
+  kind: text('kind', { enum: ['chapter', 'final'] }).notNull(),
+  chapterSlug: text('chapter_slug'),
+  serial: text('serial').notNull(),
+  childName: text('child_name').notNull(),
+  statusId: text('status_id').notNull(),
+  statusName: text('status_name').notNull(),
+  /** Immutable snapshot: chapter(s), status, lesson count, titles at issue. */
+  payload: text('payload', { mode: 'json' }).notNull(),
+  issuedAt: integer('issued_at').notNull(),
+  seenAt: integer('seen_at'),
+});
+
 export type Account = typeof accounts.$inferSelect;
 export type Profile = typeof profiles.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
@@ -285,3 +338,4 @@ export type AiUsage = typeof aiUsage.$inferSelect;
 export type Setting = typeof settings.$inferSelect;
 export type ActivityEvent = typeof activityEvents.$inferSelect;
 export type WeeklyChampion = typeof weeklyChampions.$inferSelect;
+export type Certificate = typeof certificates.$inferSelect;

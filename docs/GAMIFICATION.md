@@ -1,46 +1,128 @@
-# Gamification — points, weeks, badges, trophies
+# Gamification — points, status, weeks, badges, trophies
 
 KidLab has a family trophy board. It is deliberately small: points for things a
-learner already did, one weekly champion, a story timeline, and a badge shelf.
-There is no paid currency, no shop, no loss condition, and no notification.
+learner already did, one weekly champion, a story timeline, a badge shelf, and a
+**status** derived from completed chapters. There is no paid currency, no shop,
+no loss condition, and no notification.
 
 Two rules decide the whole design:
 
 1. **Only the server awards points.** A request never carries a point amount; the
    server maps an action to a fixed table (`apps/api/src/lib/gamification.ts`).
 2. **Points never go down.** Nothing decays, expires, or is subtracted. A missed
-   week is simply a week with fewer points, never a punishment.
+   week is a week with fewer points, never a punishment.
 
-## Scoring
+Status is a third rule: **status comes from completed chapters, never points.**
+Two kids can have the same score and different statuses.
 
-| Action | Points | Cap / dedupe |
-| --- | --- | --- |
-| Finish a lesson | 20 | once per profile per lesson slug |
-| Pass a challenge | 30 | once per profile per challenge slug |
-| Create a project | 10 | once per project |
-| Save a real file change | 5 | at most 2 per profile per UTC day |
-| Pass an agentic test | 15 | once per profile per project per UTC day |
-| Active day (earned any event that day) | 5 | once per UTC day, at most 35 per ISO week |
-| Win a closed week | 50 | once per week, career only |
+## Scoring (P4)
 
-`weekly_champions.points` stores the winner's **event** total for that week. The
-50-point champion bonus is added to the career total separately, so detecting a
-winner never rewrites a closed week's history and never seeds the next week's
-score.
+| Action | Kind / slug | Points | Cap / repeat |
+| --- | --- | --- | --- |
+| Master a path lesson (understood **and** all gates passed) | `lesson_mastered:<lesson>` | **60** | once per lesson |
+| Pass an exercise / any challenge | `challenge:<challenge>` | 30 | once per challenge |
+| Complete a chapter (all its lessons mastered) | `chapter:<chapter>` | **100** | once per chapter |
+| Complete the whole road | `road:v2` | **250** | once |
+| Create a project | `project:<projectId>` | 10 | **1 per profile per UTC day** |
+| Save a real file change | `version:<projectId>:<epoch-ms>` | 5 | 2 per profile per UTC day |
+| Pass an agentic test | `agent_test:<YYYY-MM-DD>` | 15 | **1 per profile per UTC day** |
+| Active day (any other event that day) | `streak:<YYYY-MM-DD>` | 5 | 1/day, at most 35 per ISO week |
+| Win a closed week | `weekly_champions` | 50 | once per week, career only |
+| Re-read / replay / repeat | — | **0** | explicit |
 
-### Where awards are wired in
+The legacy `lesson` kind (20 points) remains in the table **for backfill and
+history only**. A new "I understand" press no longer pays 20; the 60-point
+`lesson_mastered` event lands only when the exercises also pass. Existing 1.6
+events are untouched. Any "lessons finished" count must include **both** kinds:
+the Grown-ups Stats aggregation (`lib/stats.ts`) and the timeline both count
+`lesson` + `lesson_mastered`, so old history and new mastery stay one number.
+
+Path economy: 19 × 60 + 26 × 30 + 6 × 100 + 250 = **2 770** career points. Every
+non-path, non-repeatable point available in the app is 240; repeats pay 0. The
+path is ~92% of earnable points and 100% of status.
+
+## Where awards are wired in
 
 | Event | Mutation point |
 | --- | --- |
-| `lesson`, `challenge` | `lib/progress.ts` `recordProgress()` — used by `POST /api/progress`, `POST /api/challenges/:slug/check`, and the one-time import |
-| `project` | `POST /api/projects` |
-| `version` | `PUT /api/projects/:id` when the files really changed; `POST /api/projects/:id/versions` when the snapshot differs from the newest one |
-| `agent_test` | `POST /api/agent` with `stage:"test"` **and** `passed:true` |
+| `lesson_mastered`, `chapter`, `road` | `lib/road.ts` `ensureLessonMastery()` — called from `POST /api/progress` and every successful `POST /api/challenges/:slug/check`; it awards only on a real transition and is idempotent |
+| `challenge` | `lib/progress.ts` `recordProgress()` (a first challenge insert only) |
+| `project` | `POST /api/projects` — `awardProject()` caps at 1/profile/UTC day |
+| `version` | `PUT /api/projects/:id` when files really changed; manual snapshot when it differs |
+| `agent_test` | `POST /api/agent` with `stage:"test"` and `passed:true` — `awardAgentTest()` keys the slug by day |
 | `streak` | awarded automatically after any other event on a new UTC day |
 
-The agent test award uses an optional `projectId` in the request (the Studio
-passes it). Without one it is keyed to `none` for the day, so it still cannot be
-farmed more than once a day.
+Order does not matter: "understood" and "the gates passed" can arrive in either
+order. The mastery helper evaluates both proofs. Re-pressing the understand CTA
+or re-playing a challenge writes no new event (unique `(profile, kind, slug)`).
+
+## Dedupe and caps
+
+Uniqueness is one index on `activity_events(profile_id, kind, slug)` plus the
+slug convention:
+
+| Kind | Slug | Repeatable? |
+| --- | --- | --- |
+| `lesson` (history) / `lesson_mastered` | the lesson slug | no |
+| `challenge` | the challenge slug | no |
+| `chapter` | the chapter slug | no |
+| `road` | `v2` | no |
+| `project` | the project id | no, plus 1/profile/day |
+| `version` | `<projectId>:<epoch-ms>` | yes, capped 2/day |
+| `agent_test` | `<YYYY-MM-DD>` | yes, 1/profile/day regardless of project |
+| `streak` | `<YYYY-MM-DD>` | yes, 1/day, 35/week |
+
+Every insert uses `ON CONFLICT DO NOTHING`. A double-submitted request, a retried
+save, or two tabs cannot pay twice. A project pays only for the first creation of
+the UTC day; blank-project spam after it pays 0.
+
+## Status (derived from chapters, never points)
+
+The ladder is `noob → tinkerer → box-builder → rule-keeper → loop-tamer →
+bug-hunter → coding-wizard` (proposal §5). `lib/roadStatus.ts`
+`deriveRoadStatus(profileId)` is the single derivation: a chapter is complete
+when every lesson in it is understood and every required gate passed; the status
+is the highest completed chapter's `statusId`, and `noob` otherwise.
+
+Chapter membership is one rule everywhere: `chapterLessonSlugs()` (authored
+order, filtered to lessons that still exist) is shared by the road, status and
+certificate issuance. Deleting a lesson shrinks the chapter consistently; an
+empty chapter is never complete (INV-30).
+
+It is surfaced on the trophy board (a status chip per player plus the child's own
+status card), the Home greeting ("Hi Sam — Tinkerer"), and the Grown-ups kids
+list. It is **not** shown on the lesson CTA, which always names the next action.
+Scoreboard sorting and point totals are unchanged; the status fields are
+additive. Preview/demo profiles keep their existing privacy rules.
+
+The one-time "you're already a <status>" summary is **grandfathered-only**: it
+appears only when the latest completed chapter's evidence predates the P4
+cutover. A status earned in 2.0 is never labelled "already" and never shows it.
+
+## No retro-pay and the grandfather migration
+
+P4 changes `activity_events.kind` (a SQLite CHECK), so `db/migrations.ts`
+rebuilds the table **once** behind `settings.schema_activity_kinds_v2`, copying
+every row and recreating all three indexes. It includes every kind we expect to
+need, so it never runs again.
+
+**A 1.6 profile that was already a Tinkerer at upgrade gets zero new path
+events.** The cutover is an explicit setting, `road_awards_cutover_v1`, written
+at the first boot after P4. `ensureLessonMastery` compares the lesson's latest
+evidence timestamp (the understand row or its last gate pass) with that marker:
+
+- evidence **before** the marker → grandfathered, no `lesson_mastered` /
+  `chapter` / `road` event;
+- evidence **after** the marker → the lesson completed after the cutover and pays
+  normally;
+- a chapter/road that was already complete before the cutover never pays, even
+  when a later read evaluates it again.
+
+Existing events, career totals, weekly/monthly windows and the `weekly_champions`
+rows are not rewritten. The one-time "you're already a <status>" card is driven
+by a **server-side** `profiles.road_summary_seen` marker (dismissed through
+`POST /api/road/summary-seen`), so a second device does not see it again; a fresh
+`noob` profile never sees it.
 
 ## Time: ISO weeks, UTC days
 
@@ -51,27 +133,9 @@ farmed more than once a day.
   compares as text.
 - `month` windows are the current UTC calendar month. `all` runs from the epoch.
 
-The existing local-time `dayKey()` in `lib/store.ts` is still used for the daily
-AI cap. Gamification does not reuse it; mixing local and UTC days is how
-"yesterday's points moved today" bugs happen.
-
-## Dedupe and caps
-
-Uniqueness is enforced by a single index on `activity_events(profile_id, kind, slug)`
-plus a slug convention per kind:
-
-| Kind | Slug | Repeatable? |
-| --- | --- | --- |
-| `lesson` / `challenge` | the lesson/challenge slug | no |
-| `project` | the project id | no |
-| `version` | `<projectId>:<epoch-ms>` | yes, capped in code at 2/day/profile |
-| `agent_test` | `<projectId or none>:<YYYY-MM-DD>` | yes, one per project per day |
-| `streak` | `<YYYY-MM-DD>` | yes, one per day |
-
-Every insert also uses `ON CONFLICT DO NOTHING`, so a double-submitted request, a
-retried save, or two tabs cannot pay twice. A "version" award only happens when
-the saved content actually differs (the PUT route compares `JSON.stringify`
-before and after; the manual snapshot route compares against the newest version).
+The local-time `dayKey()` in `lib/store.ts` is still used for the daily AI cap.
+Gamification does not reuse it; mixing local and UTC days is how "yesterday's
+points moved today" bugs happen.
 
 ## Weekly champion
 
@@ -81,18 +145,16 @@ before and after; the manual snapshot route compares against the newest version)
   last event, then name.
 - The winner gets one `weekly_champions` row (primary key `week_start`), the
   `champion` badge, the crown on the board, and +50 career points.
-- Ties share the win? No — `weekly_champions` has exactly one row per week, so
-  the deterministic tie-break above chooses one champion. The **leaderboard**
-  still shows shared ranks (1, 2, 2, 4) within a live window.
+- Ties share ranks on the live board (1, 2, 2, 4); the stored champion is one
+  deterministic winner.
 
 ## Badges
 
-Badges are derived, never stored per profile, so they cannot drift from the
-events that earned them.
+Badges are derived from events, never stored per profile.
 
 | id | Label | Earned when |
 | --- | --- | --- |
-| `first-lesson` | First Lesson | first lesson event |
+| `first-lesson` | First Lesson | first `lesson` or `lesson_mastered` event |
 | `first-challenge` | Puzzle Passer | first challenge event |
 | `first-project` | Maker | first project event |
 | `first-test` | Test Pilot | first passed agent test |
@@ -102,65 +164,38 @@ events that earned them.
 | `champion` | Weekly Champion | winning a closed week |
 
 `nextBadge` is the first unearned badge in that order, with `progress` and
-`target` for a friendly hint ("Next: 82 of 100").
+`target` for a friendly hint.
 
-## API
+## API shapes
 
-Exact shapes are in `apps/api/src/routes/scoreboard.ts` and mirrored by
-`apps/web/src/lib/api.ts`.
-
-```
-GET /api/scoreboard?window=week|month|all
-GET /api/scoreboard/timeline?window=week|month|all
-GET /api/scoreboard/badges
-```
-
-- All three require a session **with a learner profile**. A parent account (which
-  has no profile) gets `403 {"error":{"code":"profile_required"}}`.
-- Preview (`is_preview`) profiles are excluded from every board, champion sweep and
-  family stat (`buildScoreboard`, `sweepChampions`, `buildFamilyStats`).
-- `leaderboardEnabled` comes from the parent setting of the same name (default
-  `true`). When `false`, `players` contains only the requesting learner, while
-  `me`, the timeline, and badges are unchanged.
-- Ordering: points descending, then earliest last event, then name. Ranks share
-  ties (competition ranking: 1, 2, 2, 4).
-- `champion` is always the latest closed week's winner, regardless of `window`.
-
-## Privacy
-
-The board exposes only `name`, `avatar`, `tier`, points, rank, and streak days —
-all local family data. It never exposes usernames, emails, account ids, project
-contents, mentor logs, or AI usage. There is no cross-install or cross-family
-surface: the leaderboard is the profiles in this one SQLite file.
-
-Names and avatars are chosen by the family; the app adds no real-name, photo, or
-location field. A parent can turn the board off in **Grown-ups → Settings**.
+- `GET /api/scoreboard?window=week|month|all` — each player row (and `me`) now
+  carries `status: { id, name, meaning }`; sorting, points and privacy are
+  unchanged.
+- `GET /api/road` — adds `showStatusSummary` (server marker + non-noob status).
+- `POST /api/road/summary-seen` — idempotent dismissal.
+- `GET /api/profiles` — each admin profile carries the derived `status`.
+- `GET /api/scoreboard/timeline` — includes the new kinds with titles/points.
 
 ## Anti-dark-pattern rules
 
 - **No loss aversion.** Points never decrease. The streak is a count of active
   days, never "don't lose your streak" and never a deadline.
-- **No streak guilt.** A zero-day streak is shown as `0 days`, not a warning, and
-  no banner says a streak is about to end.
-- **No notifications.** There are no push, email, or toast reminders about points.
+- **No streak guilt.** A zero-day streak is shown as `0 days`, not a warning.
+- **No notifications** about points, streaks or a missed day.
 - **No comparison pressure.** The board is opt-out, family-only, and never shown
   to a parent account. Turning it off leaves a kid's own score visible.
 - **No purchases, ads, or upsells.** Points cannot be bought, spent, or traded.
-- **No infinite scroll.** The timeline shows a bounded number of days with an
-  explicit "show more" button.
-- **Reduced motion respected.** The one-shot confetti is disabled by the global
-  `prefers-reduced-motion` rule and is informational only.
+- **No infinite scroll.** The timeline is bounded with an explicit "show more".
+- **Reduced motion respected.** Confetti is informational only.
 
 ## Operations
 
-- Tables are additive (`CREATE TABLE IF NOT EXISTS` in `db/ddl.ts`). A legacy
-  database gains them on the next boot; no data is rewritten.
-- `backfillActivity()` runs once, guarded by `settings.activity_backfill_v1`:
-  existing `progress` rows become lesson/challenge events with their original
-  `created_at`, and existing `projects` become project events with their
-  `created_at`. Every award is individually idempotent, so a crash between the
-  inserts and the sentinel re-runs safely.
-- Because the backfill keeps original timestamps, a week that closed before the
-  upgrade can still produce its champion after the upgrade.
-- `sweepChampions()` is also safe to run repeatedly: `weekly_champions.week_start`
-  is the primary key and inserts use `ON CONFLICT DO NOTHING`.
+- Tables are additive (`CREATE TABLE IF NOT EXISTS` in `db/ddl.ts`); the
+  `activity_events` kind change is a one-time rebuild in `db/migrations.ts`.
+- `backfillActivity()` runs once behind `settings.activity_backfill_v1`: existing
+  1.6 `progress` rows become old lesson/challenge events with their original
+  timestamps, and old projects become project events. Every award is idempotent.
+- A week that closed before the upgrade can still produce its champion; existing
+  `weekly_champions` rows are never rewritten.
+- `sweepChampions()` and the P4 cutover marker are safe to re-run; both use
+  sentinels/primary keys.

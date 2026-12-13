@@ -58,6 +58,14 @@ export function ChallengeDetailPage() {
   const [challenge, setChallenge] = React.useState<Challenge | null>(null);
   /** The lesson this mission continues, if any (reverse of lesson.challengeSlugs). */
   const [fromLesson, setFromLesson] = React.useState<{ slug: string; title: string } | null>(null);
+  /** When this challenge is a road gate: which lesson and which step. */
+  const [gating, setGating] = React.useState<{
+    lessonSlug: string;
+    lessonTitle: string;
+    position: number;
+    step: number;
+    total: number;
+  } | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -81,13 +89,28 @@ export function ChallengeDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const [data, lessons] = await Promise.all([
+      const [data, lessons, road] = await Promise.all([
         api.getChallenge(slug),
         api.listLessons().catch(() => []),
+        api.getRoad().catch(() => null),
       ]);
       setChallenge(data);
       const owner = lessons.find((lesson) => (lesson.challengeSlugs ?? []).includes(data.slug));
       setFromLesson(owner ? { slug: owner.slug, title: owner.title } : null);
+      const gateOwner = road?.chapters
+        .flatMap((chapter) => chapter.lessons)
+        .find((lesson) => lesson.requiredChallengeSlugs.includes(data.slug));
+      setGating(
+        gateOwner
+          ? {
+              lessonSlug: gateOwner.slug,
+              lessonTitle: gateOwner.title,
+              position: gateOwner.position,
+              step: gateOwner.requiredChallengeSlugs.indexOf(data.slug) + 1,
+              total: gateOwner.requiredChallengeSlugs.length,
+            }
+          : null,
+      );
       setFiles(data.starterFiles);
       setPreviewFiles(data.starterFiles);
       setActive("html");
@@ -268,6 +291,20 @@ export function ChallengeDetailPage() {
   return (
     <div className="flex min-h-[70vh] flex-col pb-40 md:pb-0">
       <Breadcrumb items={[{ label: "Play", to: "/challenges" }, { label: challenge.title }]} />
+
+      {gating ? (
+        <Link
+          to={`/learn/${gating.lessonSlug}`}
+          className="focus-ring mb-3 flex min-h-12 flex-wrap items-center gap-2 rounded-2xl border-2 border-accent-coral/40 bg-accent-coral-soft px-4 py-2 text-sm font-bold text-[hsl(var(--primary-strong))] hover:border-accent-coral"
+        >
+          <BookOpen className="size-4" />
+          Step {gating.step} of lesson {gating.position} · {gating.lessonTitle}
+          <span className="ml-auto inline-flex items-center gap-1">
+            Back to lesson
+            <ChevronRight className="size-4" />
+          </span>
+        </Link>
+      ) : null}
 
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">

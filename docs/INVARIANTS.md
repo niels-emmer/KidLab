@@ -454,3 +454,175 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
   `handleMessage`), `apps/web/src/pages/StudioEditor.tsx` (`handleStateChange`),
   `apps/web/src/lib/sandboxes.ts`, `apps/api/src/lib/validate.ts` (`filesSchema`,
   `MAX_STATE_BYTES`).
+
+### INV-26 — Road unlock is derived, and grandfathering never resets evidence
+
+- **Rule.** Road state is **derived**, never stored: lesson/chapter state, the
+  resume point and status are computed from `progress` rows on every
+  `GET /api/road`. A lesson is mastered only when `progress(kind='lesson')`
+  (understood) and every `requiredChallengeSlugs` entry in
+  `progress(kind='challenge')` exist. The next lesson unlocks only when every
+  earlier lesson is mastered; a locked lesson still returns its payload and
+  renders read-only. `POST /api/progress {kind:'lesson'}` on a locked lesson is
+  `409 lesson_locked`, while `POST /api/progress/import` is exempt so historical
+  slugs replay in any order. Status is the highest completed chapter's status id
+  and never comes from points. Existing 1.6 `progress` rows count as evidence:
+  reads are understood, challenge passes are gates, and **nothing is reset or
+  retro-paid**. The chapter map is seed-gated (`check:road`), and chapters are
+  non-empty with contiguous positions.
+- **Why.** Storing "mastered" would let the map and the evidence drift, and a
+  reset on upgrade would punish the family's best customer. Deriving mastery from
+  the two real proofs makes understand-then-exercise and exercise-then-understand
+  identical, makes a late-arriving gate safe, and keeps a locked lesson readable
+  instead of a dead end.
+- **Where.** `apps/api/src/lib/road.ts` (`buildRoad`,
+  `ensureLessonMastery`, `isLessonUnlocked`), `apps/api/src/routes/road.ts`,
+  `apps/api/src/routes/progress.ts`, `apps/api/src/routes/challenges.ts`,
+  `apps/api/src/data/road.ts`, `apps/api/src/lib/roadMap.ts`,
+  `apps/api/scripts/check-road.ts`, `apps/web/src/pages/Road.tsx`,
+  `apps/web/src/pages/LessonDetail.tsx`.
+
+### INV-27 — Lesson Q&A is server-capped, state-free, and never the exercise answer
+
+- **Rule.** `POST /api/lessons/:slug/ask` requires a session **and** a learner
+  profile. It checks, in order and before any model call: the lesson exists and
+  is unlocked (`409 lesson_locked`); the question is non-empty, trimmed and
+  ≤280 characters (`400`); the per-lesson lifetime cap from
+  `settings.lesson_questions_per_lesson` (default 3, clamped 3–10) →
+  `429 lesson_question_limit`; the hard per-profile daily ceiling of **12** →
+  `429 lesson_question_daily`; the existing `dailyAiLimit` / `ai_usage`
+  counter → `429 ai_limit`; and the existing mentor rate limiter. Counts are
+  derived from persisted `mentor_logs` rows with `kind='lesson'`; no client
+  count is trusted, and cap responses carry `used/limit/remaining`. With no LLM
+  the route returns `503 offline` and writes nothing; the lesson page shows a
+  static FAQ instead of the box. A successful ask uses `MENTOR_SYSTEM_PROMPT`
+  plus a lesson-tutor suffix built **only** from public lesson fields (title,
+  slug, summary, key idea/diagram title); the user message is the current
+  question only. It never sends `contentMd`, exercise instructions, puzzle
+  answers, sandbox state, profile data or history. The prompt requires ≤90
+  words, one explanation, one analogy, one question back, never the exercise
+  answer, ≤4 lines of code, and an off-topic redirect to a grown-up. Logging is
+  `kind='lesson'`, `mode='lesson'`, `lesson_slug`, question and reply (the
+  existing mentor rows keep their modes; existing rows default to
+  `kind='mentor'`), and a successful call increments `ai_usage`.
+- **Why.** A client-side counter is forgeable, an unbounded box becomes the
+  activity and an unbounded bill, and a prompt that includes the reviewed body
+  or the puzzle can hand over the answer. Keeping the lesson fields public-only
+  and the question/answer pair as the only stored content also keeps child PII
+  and sandbox state out of the model and the log.
+- **Where.** `apps/api/src/routes/lessons.ts`, `apps/api/src/lib/lessonQuestions.ts`,
+  `apps/api/src/lib/mentor.ts` (`callLlm` suffix/user-content seam),
+  `apps/api/src/db/ddl.ts` / `schema.ts` (`mentor_logs.kind`, `lesson_slug`),
+  `apps/api/src/routes/mentor.ts` (log `kind`), `apps/api/src/routes/parent.ts`
+  (`lesson_questions_per_lesson`), `apps/web/src/components/LessonAsk.tsx`,
+  `apps/web/src/lib/lessonQuestions.ts`.
+
+### INV-28 — Path points are real transitions only; status comes from chapters
+
+- **Rule.** The path awards are `lesson_mastered:<lesson>` **60**,
+  `chapter:<chapter>` **100** and `road:v2` **250**. They are inserted only by
+  `ensureLessonMastery()` on a real transition, from both entry points already
+  wired (`POST /api/progress` and a passed challenge), and the unique
+  `(profile, kind, slug)` index makes replays and re-reads pay 0. The legacy
+  `lesson` 20 event is historical/backfill only; a new "I understand" press does
+  not pay it. A new project pays at most **1 per profile per UTC day**;
+  `agent_test` is keyed by `<YYYY-MM-DD>` so it pays at most **1 per profile per
+  day** regardless of projects; `version` stays 2/day, `streak` 35/week and the
+  champion 50/week. Every existing event, career/weekly/monthly total and
+  `weekly_champions` row is unchanged by migration.
+  **No retro-pay.** `settings.road_awards_cutover_v1` is written at the first
+  boot after P4. A path award is attempted only when the lesson's latest evidence
+  (its understand row or last gate pass) is at or after the marker; a profile
+  grandfathered into mastery/chapters/road at upgrade receives **zero** new
+  events. A lesson completed after the cutover pays normally. The
+  `activity_events` CHECK is rebuilt once behind `schema_activity_kinds_v2`,
+  copying every row and recreating the indexes.
+  **Status is derived from completed chapters, never from points.**
+  `deriveRoadStatus(profileId)` is the single derivation used by `/api/road`,
+  the scoreboard, the parent kids list and Home; scoreboard sorting/scoring and
+  preview/privacy rules are unchanged. The grandfathered summary card uses the
+  server-side `profiles.road_summary_seen` marker and idempotent
+  `POST /api/road/summary-seen`; `/api/road` returns `showStatusSummary`, a fresh
+  `noob` profile never sees it, and a second device does not see a dismissed card
+  again. The card is **grandfathered-only**: it requires the latest completed
+  chapter's evidence to predate `road_awards_cutover_v1`, so a status earned in
+  2.0 is never described as "already" earned.
+- **Why.** Paying on the understand click, or retro-paying 1.6 progress, rewards
+  attendance or history rather than the work; a points-derived status lets a
+  grinder look identical to a learner. The cutover setting, unique indexes and
+  one-time rebuild make the migration honest and idempotent.
+- **Where.** `apps/api/src/lib/gamification.ts` (`POINTS`, `awardProject`,
+  `awardAgentTest`, `awardLessonMastered`, `awardChapter`, `awardRoad`,
+  `roadAwardsCutoverAt`, `buildScoreboard`),
+  `apps/api/src/lib/road.ts` (`ensureLessonMastery`, `lessonEvidenceAt`),
+  `apps/api/src/lib/roadStatus.ts` (`deriveRoadStatus`),
+  `apps/api/src/lib/progress.ts` (lesson reads no longer pay),
+  `apps/api/src/db/migrations.ts`, `apps/api/src/db/ddl.ts` / `schema.ts`,
+  `apps/api/src/routes/road.ts`, `apps/api/src/routes/profiles.ts`,
+  `apps/web/src/pages/Home.tsx`, `Scoreboard.tsx`, `Road.tsx`,
+  `pages/parent/ProfilesTab.tsx`.
+
+### INV-29 — Certificates are issued once, only on completion, and never rewritten
+
+- **Rule.** A certificate exists only because a real chapter (or the whole road)
+  is complete. Issuance is **idempotent**: the unique index on
+  `(profile_id, kind, IFNULL(chapter_slug,''))` permits one chapter certificate
+  per profile+chapter and one final certificate per profile, so a duplicate
+  completion, a retry or a re-read never creates a second row. A chapter
+  certificate is created from `ensureLessonMastery()` on the same transition that
+  writes the path awards; the final from the `road:v2` transition. Both helpers
+  re-check completion themselves, so a locked or incomplete chapter and a
+  preview/demo profile never issue.
+  `child_name`, `status_id` / `status_name` and `payload` are **snapshots captured
+  at issue**. A later profile rename, chapter rename or status edit must not
+  rewrite an issued certificate; the print view renders the snapshot, not the
+  live map. Serials are `KIDLAB-<year>-<4 digits>` and unique; a collision is
+  retried with the next number.
+  The grandfathered backfill runs once behind `certificates_backfill_v1`, issues
+  only chapters that are already complete, dates them at the P4 cutover
+  (`road_awards_cutover_v1`) and marks them seen so no old celebration fires. A
+  chapter completed after the cutover is live and keeps its unseen overlay
+  marker. The overlay is once per chapter per profile, recorded server-side in
+  `certificates.seen_at`; dismissing on one device hides it on every device.
+  Access is scoped: `GET /api/certificates` returns only the session profile's
+  certificates; `GET`/`POST /api/certificates/:id[/seen]` allow the owning kid or
+  a parent and never another kid (403, no IDOR); the parent list is
+  parent-only. Deleting a profile deletes its certificates.
+- **Why.** A reprint must be the certificate that was actually earned, not a
+  rewrite of history; a non-idempotent issue would let a reload mint duplicates;
+  and a certificate reachable by profile id alone would leak another child's
+  name and status.
+- **Where.** `apps/api/src/lib/certificates.ts` (`ensureChapterCertificate`,
+  `ensureFinalCertificate`, `insertCertificate`, `nextSerial`,
+  `backfillCertificates`, `firstUnseenChapterCertificate`, `markCertificateSeen`,
+  `listCertificates`, `parentCertificates`),
+  `apps/api/src/lib/road.ts` (issuance on the mastery transition),
+  `apps/api/src/routes/certificates.ts`, `apps/api/src/db/ddl.ts` / `schema.ts`,
+  `apps/api/src/routes/profiles.ts` (cascade delete),
+  `apps/web/src/components/CertificateOverlay.tsx`,
+  `apps/web/src/components/CertificateSheet.tsx`,
+  `apps/web/src/pages/Certificates.tsx`, `CertificatePrint.tsx`,
+  `apps/web/src/pages/parent/CertificatesTab.tsx`, `apps/web/src/index.css`
+  (print sheet).
+
+### INV-30 — "Chapter complete" has one definition: remaining road lessons
+
+- **Rule.** Chapter membership is defined only by
+  `chapterLessonSlugs(chapterSlug)` in `lib/roadStatus.ts`: the authored
+  `LESSON_ROAD` order filtered to slugs that still exist in the `lessons` table.
+  `buildRoad` / `ensureLessonMastery`'s `chapterComplete`, `deriveRoadStatus`,
+  `chapterCompleted` and the certificate payload builder all use that one helper.
+  A chapter with **no remaining lessons is never complete**, so a parent deleting
+  an entire chapter cannot make it award or divide by zero; deleting one lesson
+  shrinks the chapter to its remaining lessons everywhere at once. Road state,
+  status, the 100-point `chapter` award and the chapter certificate must agree
+  for the same profile and chapter, with no second membership rule.
+- **Why.** A parent can delete a lesson (`DELETE /api/lessons/:id`). When the road
+  used existing lesson rows but status/certificates used the authored map, a
+  deletion left a chapter that paid 100 points and showed complete on `/road`
+  while the scoreboard said `noob` and the certificate could never issue. One
+  helper removes that split.
+- **Where.** `apps/api/src/lib/roadStatus.ts` (`existingLessonSlugs`,
+  `chapterLessonSlugs`, `deriveRoadStatus`, `chapterCompleted`,
+  `chapterCompletedAt`), `apps/api/src/lib/road.ts` (`chapterComplete`,
+  `buildRoad`), `apps/api/src/lib/certificates.ts` (`chapterLessons`).

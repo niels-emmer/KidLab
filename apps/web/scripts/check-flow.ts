@@ -45,6 +45,7 @@ import {
   type LessonFlow,
 } from "../src/lib/flow.ts";
 import { TEMPLATES } from "../src/lib/templates.ts";
+import { LESSON_QUESTION_CHIPS } from "../src/lib/lessonQuestions.ts";
 
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -294,6 +295,27 @@ function main(): void {
     failures.push(...kindDrift);
     console.log("FAIL API challenge-kind mirror drift");
     for (const problem of kindDrift) console.log(`     - ${problem}`);
+  }
+
+  // P3: every real lesson has three curated ask chips, and no invented lessons.
+  const lessonKeys = new Set(Object.keys(LESSON_FLOW));
+  const chipKeys = new Set(Object.keys(LESSON_QUESTION_CHIPS));
+  const chipProblems: string[] = [];
+  for (const slug of lessonKeys) {
+    const chips = LESSON_QUESTION_CHIPS[slug];
+    if (!chips) chipProblems.push(`lesson '${slug}' has no ask chips`);
+    else if (chips.length !== 3) chipProblems.push(`lesson '${slug}' has ${chips.length} ask chips (want 3)`);
+    else if (chips.some((chip) => !chip.trim())) chipProblems.push(`lesson '${slug}' has an empty ask chip`);
+  }
+  for (const slug of chipKeys) {
+    if (!lessonKeys.has(slug)) chipProblems.push(`ask chips for unknown lesson '${slug}'`);
+  }
+  if (chipProblems.length === 0) {
+    console.log(`OK   ask chips cover all ${lessonKeys.size} lessons`);
+  } else {
+    failures.push(...chipProblems);
+    console.log("FAIL ask chips");
+    for (const problem of chipProblems) console.log(`     - ${problem}`);
   }
 
   // Prove the checker rejects a bad row, so the gate cannot pass by accident.

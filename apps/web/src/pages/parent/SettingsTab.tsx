@@ -36,7 +36,9 @@ export function SettingsTab() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [limit, setLimit] = React.useState("50");
+  const [lessonLimit, setLessonLimit] = React.useState("3");
   const [saving, setSaving] = React.useState(false);
+  const [savingLesson, setSavingLesson] = React.useState(false);
   const [savingBoard, setSavingBoard] = React.useState(false);
 
   const [aiOpen, setAiOpen] = React.useState(false);
@@ -56,6 +58,7 @@ export function SettingsTab() {
       const data = await api.parentSettings();
       setSettings(data);
       setLimit(String(data.dailyAiLimitDefault));
+      setLessonLimit(String(data.lessonQuestionsPerLesson));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -82,6 +85,25 @@ export function SettingsTab() {
       toast({ title: "Couldn't save settings", description: errorMessage(err), variant: "error" });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function saveLessonLimit() {
+    const value = Number(lessonLimit);
+    if (!Number.isFinite(value) || value < 3 || value > 10) {
+      toast({ title: "Choose a number from 3 to 10", variant: "warning" });
+      return;
+    }
+    setSavingLesson(true);
+    try {
+      const next = Math.round(value);
+      await api.updateParentSettings({ lessonQuestionsPerLesson: next });
+      setSettings((prev) => (prev ? { ...prev, lessonQuestionsPerLesson: next } : prev));
+      toast({ title: "Lesson question limit saved", variant: "success" });
+    } catch (err) {
+      toast({ title: "Couldn't save the lesson limit", description: errorMessage(err), variant: "error" });
+    } finally {
+      setSavingLesson(false);
     }
   }
 
@@ -163,6 +185,29 @@ export function SettingsTab() {
             />
             <Button onClick={() => void save()} disabled={saving}>
               {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+              Save
+            </Button>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="lesson-question-limit">Lesson questions per lesson</Label>
+          <p className="text-xs text-muted-foreground">
+            Each lesson gives this many “Ask about this lesson” questions for its lifetime.
+            The daily ceiling is {settings.lessonQuestionsDaily} for every profile.
+          </p>
+          <div className="flex gap-2">
+            <Input
+              id="lesson-question-limit"
+              type="number"
+              min={3}
+              max={10}
+              value={lessonLimit}
+              onChange={(event) => setLessonLimit(event.target.value)}
+              className="max-w-[8rem]"
+            />
+            <Button onClick={() => void saveLessonLimit()} disabled={savingLesson}>
+              {savingLesson ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
               Save
             </Button>
           </div>

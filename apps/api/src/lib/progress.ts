@@ -34,7 +34,10 @@ export function recordProgress(
        VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
     )
     .run(`prg_${profileId}_${kind}_${slug}`, profileId, kind, slug, at);
-  if (result.changes > 0) awardProgress(profileId, kind, slug, at);
+  // P4: a new "I understand" no longer pays the old 20-point lesson event; the
+  // 60-point lesson_mastered award is materialised by `ensureLessonMastery` once
+  // the gates also pass. Old `lesson` rows remain for backfill/history.
+  if (result.changes > 0 && kind === 'challenge') awardProgress(profileId, kind, slug, at);
 }
 
 export function isCompleted(profileId: string, kind: ProgressKind, slug: string): boolean {

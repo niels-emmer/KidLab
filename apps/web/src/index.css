@@ -290,3 +290,65 @@
   border-radius: 3px;
   animation: confetti-fall 1.8s cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
 }
+
+/* P5 certificate print view. One sheet that fits both A4 (210×297mm) and Letter
+   (216×279mm) at 10mm margins: 186mm wide and 255mm tall leaves room in each.
+   The sheet is deliberately theme-independent (always black on white). */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  .sunny-shell > header,
+  .sunny-shell > footer,
+  .sunny-shell nav[aria-label="Main"],
+  .no-print {
+    display: none !important;
+  }
+
+  #main {
+    padding: 0 !important;
+  }
+
+  #main > .container {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .certificate-print-page {
+    max-width: none !important;
+    margin: 0 !important;
+  }
+
+  .certificate-screen-wrap {
+    padding: 0 !important;
+    background: #fff !important;
+    border-radius: 0 !important;
+  }
+
+  .certificate-sheet {
+    width: 186mm !important;
+    height: 255mm !important;
+    max-width: none !important;
+    margin: 0 auto !important;
+    padding: 9mm 11mm !important;
+    border-width: 1.6mm !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .certificate-sheet,
+  .certificate-sheet * {
+    color: #111 !important;
+  }
+}

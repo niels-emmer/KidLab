@@ -199,7 +199,9 @@ export function buildFamilyStats(now = Date.now()): FamilyStats {
     if (!agg) continue;
     agg.pointsAllTime += event.points;
     if (event.createdAt >= weekStart && event.createdAt < weekEnd) agg.pointsWeek += event.points;
-    if (event.kind === 'lesson') agg.lessons += 1;
+    // `lesson` is the pre-2.0 history row; `lesson_mastered` is the 2.0 award.
+    // Both mean "a lesson was finished", so the family dashboard must count both.
+    if (event.kind === 'lesson' || event.kind === 'lesson_mastered') agg.lessons += 1;
     if (event.kind === 'challenge') agg.challenges += 1;
     if (event.kind === 'project') agg.projects += 1;
     agg.activeDays.add(utcDateKey(event.createdAt));
