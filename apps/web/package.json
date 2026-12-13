@@ -12,7 +12,8 @@
     "check:templates": "node --experimental-strip-types scripts/check-templates.ts",
     "check:flow": "node --experimental-strip-types scripts/check-flow.ts",
     "check:art": "node --experimental-strip-types scripts/check-art.ts",
-    "check:header": "node scripts/check-header-band.mjs"
+    "check:header": "node scripts/check-header-band.mjs",
+    "check:button-shadow": "node scripts/check-button-shadow.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.4",

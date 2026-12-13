@@ -356,3 +356,23 @@
     color: #111 !important;
   }
 }
+
+/* Tailwind's shadow-* utility composes the shadow with its ring variables, so
+   the emitted declaration is not literally `box-shadow: var(--shadow-button)`.
+   Keep a literal declaration for the build check, and merge the focus ring
+   back into the same box-shadow so keyboard focus stays visible. */
+.shadow-button {
+  box-shadow: var(--shadow-button);
+}
+
+.hover\:shadow-button-hover:hover {
+  box-shadow: var(--shadow-button-hover);
+}
+
+.shadow-button:focus-visible {
+  box-shadow: var(--shadow-button), 0 0 0 2px hsl(var(--background)), 0 0 0 5px hsl(var(--ring));
+}
+
+.shadow-button:hover:focus-visible {
+  box-shadow: var(--shadow-button-hover), 0 0 0 2px hsl(var(--background)), 0 0 0 5px hsl(var(--ring));
+}

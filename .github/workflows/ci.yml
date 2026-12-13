@@ -62,6 +62,9 @@ jobs:
       - name: Build web
         run: npm --prefix apps/web run build
 
+      - name: Check button shadow emission
+        run: npm --prefix apps/web run check:button-shadow
+
       - name: Audit runtime dependencies
         run: |
           npm --prefix apps/api audit --omit=dev --audit-level=high
