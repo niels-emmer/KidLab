@@ -31,7 +31,7 @@ const PROVENANCE_SENTINEL = 'provenance_backfill_v1';
  * Bump CONTENT_REVISION whenever a lesson or challenge body changes, and add the
  * slug to one of the lists below. Nothing else is needed.
  */
-const CONTENT_REVISION = 9;
+const CONTENT_REVISION = 10;
 const CONTENT_REVISION_KEY = 'content_revision';
 
 /** Lessons whose authored fields are overwritten on upgrade. */
@@ -414,6 +414,8 @@ function validateChallengeKinds(): string[] {
  *   content_revision 9 — the Road to Coding grouping (`chapter_slug`,
  *   `chapter_position`, `required_challenge_slugs`, `hero_art`), seeded from
  *   `data/road.ts`. Additive; no progress, project or point row is touched.
+ *   content_revision 10 — the art keys move to the P2a convention
+ *   `lesson/<slug>` and `chapter/<slug>` (was `lessons/` and `chapters/`).
  *
  * Safe to run on every boot. Fresh installs get every generation in one pass;
  * existing installs get only the generations they are missing.

@@ -83,6 +83,9 @@ apps/web/
   src/App.tsx             Routes; lazy-loads ChallengeDetail and StudioEditor (CodeMirror).
   src/components/AppShell.tsx  Header nav, profile chip, theme toggle, footer, PageHeading.
   src/components/Art.tsx       Tier room backdrops, mascot poses, artefact icons.
+  src/components/RoadArt.tsx   Road art renderer: inline SVG data + RoadPoster fallback.
+  src/components/RoadPoster.tsx  Local poster fallback (accent tile + concept icon).
+  src/assets/road/art.ts       Road art registry (lesson/, chapter/, status/ keys).
   src/components/SandboxPreview.tsx  buildSrcdoc + console/sound/export bridges + message-source check.
   src/components/EditorWorkspace.tsx Code/Preview/Console panes, resizable split (lg+).
   src/components/CodeEditor.tsx      CodeMirror 6, oneDark, JS lint via parse-only.
@@ -110,6 +113,8 @@ apps/web/
   src/lib/storage.ts      Legacy completed-challenge import, theme/reading prefs.
   src/assets/             Bundled illustrations: illustrations/, mascot/, icons/ (hashed WebP).
   src/index.css           HSL design tokens, .touch-target, prose styles.
+  scripts/check-*.ts      check:templates, check:flow, check:art; check-header-band.mjs
+                          (browser header regression).
 ```
 
 ## Database schema
@@ -257,9 +262,11 @@ retro-pay is possible.
   lesson_locked`; `POST /api/progress/import` is exempt so history replays in any
   order.
 - Chapter metadata is seed data, not a table; the four lesson columns are the only
-  schema change. P2 supplies the art keys; until then the web renders a local
-  poster (`RoadPoster`). P4 owns the new award kinds and the `activity_events`
-  rebuild; P5 owns certificates.
+  schema change. P2a ships chapter 1 art as inline SVG data in
+  `apps/web/src/assets/road/art.ts`, rendered by `RoadArt` with `RoadPoster` as
+  the fallback for every key that has no art yet (`docs/ROAD-ART.md`,
+  `check:art`). P2b supplies the rest; P4 owns the new award kinds and the
+  `activity_events` rebuild; P5 owns certificates.
 
 ## Startup and seed sequence
 

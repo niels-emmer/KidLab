@@ -49,7 +49,9 @@ databases. Revision 7 added the Make half (`make_template_id` +
 `alternative_template_ids`); revision 8 rewrote every lesson body to name its
 linked mission(s) and primary Make. Revision 9 adds the Road grouping
 (`chapter_slug`, `chapter_position`, `required_challenge_slugs`, `hero_art`) from
-`data/road.ts`. The current seed is 19 lessons / 34 challenges.
+`data/road.ts`; revision 10 moves the art keys to the P2a convention
+(`lesson/<slug>`, `chapter/<slug>`). The current seed is 19 lessons / 34
+challenges.
 
 **`CONTENT_REVISION`** guards *authored text*, which has to overwrite rows that
 already exist. Inserting a row that is already present is a no-op, so without
@@ -119,9 +121,11 @@ Rules for editing the map:
   `1..n`; every chapter has a status id from the ladder and a non-empty art key;
   every lesson has a non-empty `heroArt`. `check:road` fails CI otherwise, and the
   seed throws at boot.
-- `heroArt` / `chapter.art` are registry keys (`lessons/<slug>`,
-  `chapters/<slug>`). P1 renders a local poster fallback; P2 supplies the SVG
-  files at the same keys.
+- `heroArt` / `chapter.art` are registry keys (`lesson/<slug>`,
+  `chapter/<slug>`). A missing key renders the local `RoadPoster`; P2a ships
+  chapter 1 as inline SVG data in `apps/web/src/assets/road/art.ts`, and
+  `npm --prefix apps/web run check:art` guards the registry. See
+  `docs/ROAD-ART.md`.
 - Changing a chapter, position, gate or status is a content change: edit
   `road.ts`, bump `CONTENT_REVISION`, update `docs/PLAN-ROAD.md`, and run
   `npm --prefix apps/api run check:road`.
@@ -468,6 +472,7 @@ cd apps/web && npx tsc --noEmit && npm run build
 npm --prefix apps/api run check:content   # links resolve; each lesson names its mission + Make
 npm --prefix apps/web run check:templates # gallery, API mirror, retired ids
 npm --prefix apps/web run check:flow      # Learn → Play → Make contract
+npm --prefix apps/web run check:art       # art keys, alt text, palette, no remote refs
 ```
 
 **Fresh install + assertion matrix** — boot against a throwaway `DATA_DIR` and

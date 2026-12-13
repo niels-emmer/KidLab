@@ -88,7 +88,7 @@ export const ROAD_CHAPTERS: RoadChapter[] = [
     ord: 1,
     statusId: 'tinkerer',
     accent: 'sky',
-    art: 'chapters/wake-up-robot',
+    art: 'chapter/wake-up-robot',
   },
   {
     slug: 'lines-and-boxes',
@@ -97,7 +97,7 @@ export const ROAD_CHAPTERS: RoadChapter[] = [
     ord: 2,
     statusId: 'box-builder',
     accent: 'mint',
-    art: 'chapters/lines-and-boxes',
+    art: 'chapter/lines-and-boxes',
   },
   {
     slug: 'think-in-rules',
@@ -106,7 +106,7 @@ export const ROAD_CHAPTERS: RoadChapter[] = [
     ord: 3,
     statusId: 'rule-keeper',
     accent: 'grape',
-    art: 'chapters/think-in-rules',
+    art: 'chapter/think-in-rules',
   },
   {
     slug: 'make-it-move',
@@ -115,7 +115,7 @@ export const ROAD_CHAPTERS: RoadChapter[] = [
     ord: 4,
     statusId: 'loop-tamer',
     accent: 'sunshine',
-    art: 'chapters/make-it-move',
+    art: 'chapter/make-it-move',
   },
   {
     slug: 'build-real-things',
@@ -124,7 +124,7 @@ export const ROAD_CHAPTERS: RoadChapter[] = [
     ord: 5,
     statusId: 'bug-hunter',
     accent: 'coral',
-    art: 'chapters/build-real-things',
+    art: 'chapter/build-real-things',
   },
   {
     slug: 'teach-the-machine',
@@ -133,7 +133,7 @@ export const ROAD_CHAPTERS: RoadChapter[] = [
     ord: 6,
     statusId: 'coding-wizard',
     accent: 'bubblegum',
-    art: 'chapters/teach-the-machine',
+    art: 'chapter/teach-the-machine',
   },
 ];
 
@@ -148,95 +148,95 @@ export const LESSON_ROAD: Record<string, LessonRoad> = {
     chapterSlug: 'wake-up-robot',
     position: 1,
     requiredChallengeSlugs: ['rule-cat-and-mouse', 'rule-sun-or-lamp'],
-    heroArt: 'lessons/rules-around-you',
+    heroArt: 'lesson/rules-around-you',
   },
   'turtle-first-steps': {
     chapterSlug: 'wake-up-robot',
     position: 2,
     requiredChallengeSlugs: ['turtle-reach-star', 'turtle-around-wall'],
-    heroArt: 'lessons/turtle-first-steps',
+    heroArt: 'lesson/turtle-first-steps',
   },
   'turtle-repeat': {
     chapterSlug: 'wake-up-robot',
     position: 3,
     requiredChallengeSlugs: ['turtle-draw-square'],
-    heroArt: 'lessons/turtle-repeat',
+    heroArt: 'lesson/turtle-repeat',
   },
   // Chapter 2 · Lines & Boxes
   'order-matters': {
     chapterSlug: 'lines-and-boxes',
     position: 1,
     requiredChallengeSlugs: ['order-morning-routine', 'order-dance-moves'],
-    heroArt: 'lessons/order-matters',
+    heroArt: 'lesson/order-matters',
   },
   'html-is-boxes': {
     chapterSlug: 'lines-and-boxes',
     position: 2,
     requiredChallengeSlugs: ['boxes-basic', 'boxes-card'],
-    heroArt: 'lessons/html-is-boxes',
+    heroArt: 'lesson/html-is-boxes',
   },
   // Chapter 3 · Think in Rules
   'truth-and-rules': {
     chapterSlug: 'think-in-rules',
     position: 1,
     requiredChallengeSlugs: ['rules-of-the-world'],
-    heroArt: 'lessons/truth-and-rules',
+    heroArt: 'lesson/truth-and-rules',
   },
   'when-then': {
     chapterSlug: 'think-in-rules',
     position: 2,
     requiredChallengeSlugs: ['cat-and-the-door'],
-    heroArt: 'lessons/when-then',
+    heroArt: 'lesson/when-then',
   },
   otherwise: {
     chapterSlug: 'think-in-rules',
     position: 3,
     requiredChallengeSlugs: ['otherwise'],
-    heroArt: 'lessons/otherwise',
+    heroArt: 'lesson/otherwise',
   },
   'and-or-not': {
     chapterSlug: 'think-in-rules',
     position: 4,
     requiredChallengeSlugs: ['both-at-once', 'badge-day'],
-    heroArt: 'lessons/and-or-not',
+    heroArt: 'lesson/and-or-not',
   },
   // Chapter 4 · Make It Move
   'step-by-step': {
     chapterSlug: 'make-it-move',
     position: 1,
     requiredChallengeSlugs: ['order-the-steps'],
-    heroArt: 'lessons/step-by-step',
+    heroArt: 'lesson/step-by-step',
   },
   'when-it-happens': {
     chapterSlug: 'make-it-move',
     position: 2,
     requiredChallengeSlugs: ['when-it-happens'],
-    heroArt: 'lessons/when-it-happens',
+    heroArt: 'lesson/when-it-happens',
   },
   'again-and-again': {
     chapterSlug: 'make-it-move',
     position: 3,
     requiredChallengeSlugs: ['again-and-again'],
-    heroArt: 'lessons/again-and-again',
+    heroArt: 'lesson/again-and-again',
   },
   'remembering-things': {
     chapterSlug: 'make-it-move',
     position: 4,
     requiredChallengeSlugs: ['remembering-things'],
-    heroArt: 'lessons/remembering-things',
+    heroArt: 'lesson/remembering-things',
   },
   // Chapter 5 · Build Real Things
   'how-apps-work': {
     chapterSlug: 'build-real-things',
     position: 1,
     requiredChallengeSlugs: ['add-a-rain-button'],
-    heroArt: 'lessons/how-apps-work',
+    heroArt: 'lesson/how-apps-work',
   },
   'game-loop-physics': {
     chapterSlug: 'build-real-things',
     position: 2,
     requiredChallengeSlugs: ['count-your-bounces'],
-    heroArt: 'lessons/game-loop-physics',
+    heroArt: 'lesson/game-loop-physics',
   },
   'logic-state-debugging': {
     chapterSlug: 'build-real-things',
@@ -246,26 +246,26 @@ export const LESSON_ROAD: Record<string, LessonRoad> = {
       'bug-hunt-2-greedy-branch',
       'bug-hunt-3-missing-element',
     ],
-    heroArt: 'lessons/logic-state-debugging',
+    heroArt: 'lesson/logic-state-debugging',
   },
   // Chapter 6 · Teach the Machine
   'how-ai-learns': {
     chapterSlug: 'teach-the-machine',
     position: 1,
     requiredChallengeSlugs: ['teach-it-doubt'],
-    heroArt: 'lessons/how-ai-learns',
+    heroArt: 'lesson/how-ai-learns',
   },
   'prompt-engineering': {
     chapterSlug: 'teach-the-machine',
     position: 2,
     requiredChallengeSlugs: ['rewrite-the-prompt'],
-    heroArt: 'lessons/prompt-engineering',
+    heroArt: 'lesson/prompt-engineering',
   },
   'first-agentic-build': {
     chapterSlug: 'teach-the-machine',
     position: 3,
     requiredChallengeSlugs: ['power-ups-and-scoreboard'],
-    heroArt: 'lessons/first-agentic-build',
+    heroArt: 'lesson/first-agentic-build',
   },
 };
 

@@ -19,7 +19,7 @@ import type { LucideIcon } from "lucide-react";
 import { api, type Road, type RoadLesson } from "@/lib/api";
 import { useProfile } from "@/contexts/ProfileProvider";
 import { Progress } from "@/components/Progress";
-import { RoadPoster } from "@/components/RoadPoster";
+import { RoadArt } from "@/components/RoadArt";
 import { SectionArt } from "@/components/Art";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -169,9 +169,14 @@ export function RoadPage() {
           aria-label="Your current status"
           className="mb-5 flex flex-wrap items-center gap-4 rounded-3xl border-[3px] border-accent-sunshine/70 bg-accent-sunshine-soft p-5"
         >
-          <span className="flex size-14 items-center justify-center rounded-2xl bg-card ring-2 ring-accent-sunshine/60" aria-hidden>
-            <Trophy className="size-7 text-[hsl(var(--accent-sunshine))]" />
-          </span>
+          <RoadArt
+            artKey={`status/${road.status.id}`}
+            fallbackIcon={Trophy}
+            fallbackAccent="sunshine"
+            fallbackLabel={`${road.status.name} badge`}
+            ratio="1 / 1"
+            className="size-14 shrink-0"
+          />
           <div className="min-w-0 flex-1">
             <p className="text-lg font-extrabold">
               You're already a {road.status.name} — {chaptersDone} chapter{chaptersDone === 1 ? "" : "s"} done!
@@ -190,7 +195,14 @@ export function RoadPage() {
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="inline-flex items-center gap-2 text-lg font-extrabold">
-            <Trophy className="size-5 text-[hsl(var(--accent-sunshine))]" />
+            <RoadArt
+              artKey={`status/${road.status.id}`}
+              fallbackIcon={Trophy}
+              fallbackAccent="sunshine"
+              fallbackLabel={`${road.status.name} badge`}
+              ratio="1 / 1"
+              className="size-9 shrink-0"
+            />
             {road.status.name}
           </p>
           <p className="text-sm font-bold text-muted-foreground">
@@ -241,12 +253,13 @@ export function RoadPage() {
               )}
             >
               <div className="flex flex-wrap items-center gap-3 border-b border-border p-4 sm:p-5">
-                <RoadPoster
-                  icon={Icon}
-                  accent={chapter.accent}
-                  label={`${chapter.title}: ${chapter.themeLine}`}
-                  caption={`Chapter ${chapter.order}`}
-                  ratio="16 / 9"
+                <RoadArt
+                  artKey={chapter.art}
+                  fallbackIcon={Icon}
+                  fallbackAccent={chapter.accent}
+                  fallbackLabel={`${chapter.title}: ${chapter.themeLine}`}
+                  fallbackCaption={`Chapter ${chapter.order}`}
+                  ratio="3 / 1"
                   className="w-28 shrink-0 sm:w-36"
                 />
                 <div className="min-w-0 flex-1">

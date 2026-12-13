@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { SectionArt } from "@/components/Art";
 import { Progress } from "@/components/Progress";
+import { RoadArt } from "@/components/RoadArt";
 import { makeRouteLabel } from "@/lib/flow";
 import { cn } from "@/lib/utils";
 
@@ -37,12 +38,7 @@ export function tierName(tier: LessonTier): string {
   return tier === "explorer" ? "Explorer" : "Builder";
 }
 
-const TILE_TONES = [
-  "bg-accent-sky-soft text-[hsl(var(--accent-sky))]",
-  "bg-accent-mint-soft text-[hsl(var(--accent-mint))]",
-  "bg-accent-grape-soft text-[hsl(var(--accent-grape))]",
-  "bg-accent-sunshine-soft text-[hsl(var(--accent-sunshine))]",
-];
+const ACCENTS = ["sky", "mint", "grape", "sunshine"] as const;
 
 function stateChip(state: RoadLessonState | undefined) {
   if (state === "mastered")
@@ -100,9 +96,14 @@ function LessonCard({
       )}
     >
       <div className="flex items-start justify-between gap-3">
-        <span className={cn("flex size-14 items-center justify-center rounded-2xl", TILE_TONES[index % TILE_TONES.length])}>
-          {state === "locked" ? <Lock className="size-7" /> : <BookOpen className="size-7" />}
-        </span>
+        <RoadArt
+          artKey={`lesson/${lesson.slug}`}
+          fallbackIcon={state === "locked" ? Lock : BookOpen}
+          fallbackAccent={ACCENTS[index % ACCENTS.length]}
+          fallbackLabel={`Illustration for ${lesson.title}`}
+          ratio="1 / 1"
+          className="size-14 shrink-0"
+        />
         <div className="flex flex-wrap items-center justify-end gap-2">
           {stateChip(state)}
           {lesson.kind === "unplugged" ? <Badge variant="mint">🌿 Unplugged</Badge> : null}
@@ -256,12 +257,22 @@ export function LearnPage() {
           {groups.ordered.map(({ chapter, lessons: chapterLessons }) => (
             <section key={chapter.slug} aria-label={`Chapter ${chapter.order}: ${chapter.title}`}>
               <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-muted-foreground">
-                    Chapter {chapter.order}
-                  </p>
-                  <h2 className="text-xl font-extrabold tracking-tight">{chapter.title}</h2>
-                  <p className="text-sm font-semibold text-muted-foreground">{chapter.themeLine}</p>
+                <div className="flex min-w-0 items-center gap-3">
+                  <RoadArt
+                    artKey={chapter.art}
+                    fallbackIcon={BookOpen}
+                    fallbackAccent={chapter.accent}
+                    fallbackLabel={`${chapter.title}: ${chapter.themeLine}`}
+                    ratio="3 / 1"
+                    className="w-24 shrink-0 sm:w-32"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-muted-foreground">
+                      Chapter {chapter.order}
+                    </p>
+                    <h2 className="text-xl font-extrabold tracking-tight">{chapter.title}</h2>
+                    <p className="text-sm font-semibold text-muted-foreground">{chapter.themeLine}</p>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <Progress value={chapter.progress.percent} className="w-24" aria-label={`${chapter.title} progress`} />

@@ -24,7 +24,7 @@ import { Markdown } from "@/components/Markdown";
 import { Diagram } from "@/components/Diagram";
 import { ReadAloud } from "@/components/ReadAloud";
 import { Breadcrumb } from "@/components/AppShell";
-import { RoadPoster } from "@/components/RoadPoster";
+import { RoadArt } from "@/components/RoadArt";
 import { GateExercise } from "@/components/GateExercise";
 import { Progress } from "@/components/Progress";
 import { ErrorState, LoadingState } from "@/components/States";
@@ -150,6 +150,28 @@ function findRoadLesson(road: Road | null, slug: string): RoadLesson | null {
     if (lesson) return lesson;
   }
   return null;
+}
+
+/**
+ * P2a lesson anatomy: pull the first prose paragraph out of the reviewed body as
+ * "The big idea" and leave the rest as the read-along. Headings, lists, quotes,
+ * code and tables stay in the body; only the opening paragraph moves.
+ */
+function splitBigIdea(contentMd: string): { idea: string; rest: string } {
+  const stripped = stripLeadingHeading(contentMd).trim();
+  const blocks = stripped.split(/\n{2,}/);
+  const isProse = (block: string): boolean => {
+    const text = block.trim();
+    if (!text) return false;
+    if (/^#{1,6}\s/.test(text)) return false;
+    if (/^([-*+]\s|\d+\.\s|>\s|```|\|)/.test(text)) return false;
+    return true;
+  };
+  const index = blocks.findIndex(isProse);
+  if (index < 0) return { idea: "", rest: stripped };
+  const idea = blocks[index].trim();
+  const rest = [...blocks.slice(0, index), ...blocks.slice(index + 1)].join("\n\n").trim();
+  return { idea, rest };
 }
 
 export function LessonDetailPage() {
@@ -321,6 +343,7 @@ export function LessonDetailPage() {
   const isUnplugged = lesson.kind === "unplugged";
   const readText = `${lesson.title}. ${lesson.summary}`;
   const missionBySlug = new Map(challenges.map((challenge) => [challenge.slug, challenge]));
+  const { idea, rest } = splitBigIdea(lesson.contentMd);
 
   const makeButton =
     make.primary.state === "starter" ? (
@@ -372,12 +395,13 @@ export function LessonDetailPage() {
         </div>
       ) : null}
 
-      {/* Hero illustration slot — a poster until P2 ships the real SVG. */}
-      <RoadPoster
-        icon={isUnplugged ? BookOpen : Sparkles}
-        accent={chapter?.accent ?? "sky"}
-        label={`Illustration for ${lesson.title}`}
-        caption={position ? `Lesson ${position}` : undefined}
+      {/* Hero illustration — a real P2a asset or the RoadPoster fallback. */}
+      <RoadArt
+        artKey={lesson.heroArt ?? `lesson/${lesson.slug}`}
+        fallbackIcon={isUnplugged ? BookOpen : Sparkles}
+        fallbackAccent={chapter?.accent ?? "sky"}
+        fallbackLabel={`Illustration for ${lesson.title}`}
+        fallbackCaption={position ? `Lesson ${position}` : undefined}
         className="w-full"
       />
 
@@ -402,25 +426,61 @@ export function LessonDetailPage() {
         <p className="max-w-2xl text-[19px] text-muted-foreground">{lesson.summary}</p>
       </header>
 
-      <section className="mt-6">
-        <Markdown>{stripLeadingHeading(lesson.contentMd)}</Markdown>
-      </section>
+      {idea ? (
+        <section
+          aria-label="The big idea"
+          className="mt-6 rounded-3xl border-[3px] border-accent-sky/50 bg-accent-sky-soft p-5 sm:p-6"
+        >
+          <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#0B3A55] dark:text-accent-sky">
+            The big idea
+          </p>
+          <div className="mt-2 text-[18px] font-semibold leading-relaxed text-foreground">
+            <Markdown>{idea}</Markdown>
+          </div>
+        </section>
+      ) : null}
 
       {hasVideo || lesson.diagram ? (
-        <aside className="mt-6 space-y-5">
+        <section
+          aria-label="Watch it happen"
+          className="mt-5 rounded-3xl border-[3px] border-border bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))] sm:p-6"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h2 className="text-sm font-extrabold uppercase tracking-widest text-muted-foreground">
+              Watch it happen
+            </h2>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-muted-foreground">
+              <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1">
+                <span className="flex size-5 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground">1</span>
+                Set up
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1">
+                <span className="flex size-5 items-center justify-center rounded-full bg-accent-coral text-[10px] text-[#1B1206]">2</span>
+                The rule
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1">
+                <span className="flex size-5 items-center justify-center rounded-full bg-accent-mint text-[10px] text-[#0B4A30]">3</span>
+                What happens
+              </span>
+            </div>
+          </div>
           {hasVideo ? (
-            <section aria-label="Lesson video">
-              <h2 className="mb-2 text-sm font-extrabold uppercase tracking-widest text-muted-foreground">Watch</h2>
+            <div className="mt-3">
               <VideoSection lesson={lesson} />
-            </section>
+            </div>
           ) : null}
           {lesson.diagram ? (
-            <section aria-label="Lesson diagram">
-              <h2 className="mb-2 text-sm font-extrabold uppercase tracking-widest text-muted-foreground">How it works</h2>
+            <div className="mt-3">
               <Diagram diagram={lesson.diagram} />
-            </section>
+            </div>
           ) : null}
-        </aside>
+        </section>
+      ) : null}
+
+      {rest ? (
+        <section aria-label="Read the lesson" className="mt-6">
+          <Markdown>{rest}</Markdown>
+        </section>
       ) : null}
 
       {/* The gate */}
@@ -476,10 +536,10 @@ export function LessonDetailPage() {
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {nextLesson ? (
-                      <Button asChild size="lg">
+                      <Button asChild size="lg" className="h-auto max-w-full whitespace-normal py-3 text-left">
                         <Link to={`/learn/${nextLesson.slug}`}>
-                          Next: {nextLesson.title}
-                          <ArrowRight className="size-5" />
+                          <span className="min-w-0">Next: {nextLesson.title}</span>
+                          <ArrowRight className="size-5 shrink-0" />
                         </Link>
                       </Button>
                     ) : (

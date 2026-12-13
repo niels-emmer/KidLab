@@ -1,9 +1,9 @@
 # PLAN — Road to Coding (KidLab 2.0)
 
-**Status:** **P0 (foundations) + P1 (the gated road) implemented** on
-`feat/road-2.0`, cut from `origin/main` (`fd04517`). P2–P5 are **not started**.
-This file records what shipped, what is deliberately deferred, and the decisions
-still owed before P2.
+**Status:** **P0 (foundations) + P1 (the gated road) + P2a (lesson anatomy and
+chapter 1 art) implemented** on `feat/road-2.0`, cut from `origin/main`
+(`fd04517`). P2b–P5 are **not started**. This file records what shipped, what is
+deliberately deferred, and the decisions still owed before P2b.
 
 Source of truth: the approved proposal
 `road-to-coding-proposal.md` (sections 3, 4, 9, 12, 13).
@@ -101,6 +101,33 @@ exercise-then-understand reach the same state. P4 hangs the
 
 ---
 
+## 2a. What P2a delivered (lesson anatomy + chapter 1 art)
+
+- **Lesson anatomy** — the lesson page now opens with the chapter strip, the
+  illustrated hero, the title/promise, **The big idea** (the first prose
+  paragraph lifted out of the reviewed body), **Watch it happen** (the existing
+  diagram/video plus the 1-2-3 setup/rule/outcome legend), the rest of the
+  reviewed content, then the unchanged **“I understand, let me try now”** gate
+  and exercise stage. The first paragraph is shown once, in the big-idea card.
+  No Q&A slot was built.
+- **Art system** — `apps/web/src/assets/road/art.ts` is the single inline-SVG
+  registry; `components/RoadArt.tsx` renders it; `components/RoadPoster.tsx` is
+  the fallback. Keys are `lesson/<slug>`, `chapter/<slug>`, `status/<id>`.
+  The style and rules live in `docs/ROAD-ART.md` ("Paper Path"): 2-tone accent
+  tokens, 3 px rounded strokes, no text, no remote/embedded assets.
+- **Chapter 1 only** — `lesson/rules-around-you`, `lesson/turtle-first-steps`,
+  `lesson/turtle-repeat`, `chapter/wake-up-robot`, `status/tinkerer` (the sprout).
+  The other 32 keys deliberately fall back.
+- **Wiring** — lesson hero, `/road` chapter banner and status badge (summary +
+  progress card), `/learn` chapter header and lesson thumbnails. The API seed
+  keys moved to the same convention (`CONTENT_REVISION` 10).
+- **Gate** — `npm --prefix apps/web run check:art` (in CI) asserts every key
+  resolves to art or the fallback, P2a coverage, alt text, palette, viewBox,
+  no text/image shapes and no remote reference. A fallback is still proven by
+  temporarily removing a key.
+- **Responsive fix** — the long "Next: <title>" button now wraps; the embedded
+  exercise stage no longer overflows at 390 px.
+
 ## 3. Deliberate deviations from the proposal
 
 | Proposal | Shipped | Why |
@@ -136,7 +163,7 @@ Booting the new build against it produced:
 
 | Phase | Still to build |
 |---|---|
-| **P2 · Make it legible** | 19 lesson heroes, 6 chapter banners, 7 status badges, the full lesson anatomy (section order from proposal §7), `roadArt.ts` registry and the real-art path in place of `RoadPoster`. |
+| **P2 · Make it legible** | **P2a shipped:** the lesson anatomy and chapter 1 art (3 heroes, 1 banner, the Tinkerer badge), the art registry/renderer/fallback, `docs/ROAD-ART.md`, and `check:art`. **P2b still owes:** the other 18 lesson heroes, 5 chapter banners, 6 status badges, and any anatomy polish the parent approves after seeing the style. |
 | **P3 · Ask about this lesson** | `POST /api/lessons/:slug/ask`, suggestion chips, per-lesson cap, offline FAQ, `mentor_logs.lesson_slug`, parent log tab. |
 | **P4 · Points & status** | New `activity_events` kinds (`lesson_mastered`, `chapter`, `road`) via the one-time table rebuild, caps (project/agent-test), awards hung off `ensureLessonMastery`, scoreboard status, release-day grandfather summary. |
 | **P5 · Certificates** | `certificates` table, chapter overlay, `/certificates[/:id]`, print CSS, final certificate, parent print path. |
