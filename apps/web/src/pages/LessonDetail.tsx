@@ -17,15 +17,10 @@ import { api, type AppConfig, type ChallengeSummary, type Lesson, type Road, typ
 import { getTemplate, type StarterTemplate } from "@/lib/templates";
 import { LESSON_FLOW, MAKE_FROM_STARTER, isPendingTemplate } from "@/lib/flow";
 import {
-  LESSON_COMPLETE_HEADING,
-  LESSON_COMPLETE_LINE,
   LESSON_CONCEPT_TITLE,
-  LESSON_GATE_HEADING,
-  LESSON_GATE_RESUME,
-  LESSON_GATE_RESUME_LINE,
-  LESSON_GATE_START,
   exercisesVisible,
   lessonGateAction,
+  lessonGateCopy,
 } from "@/lib/lessonGate";
 import { useProfile } from "@/contexts/ProfileProvider";
 import { useToast } from "@/components/ui/toast";
@@ -282,6 +277,7 @@ export function LessonDetailPage() {
   const allGatesPassed = gates.length === 0 || gatesDone === gates.length;
   const mastered = !locked && understood && allGatesPassed;
   const gateAction = lessonGateAction({ locked, understood, mastered });
+  const gateCopy = lessonGateCopy(gateAction);
   const showExercises = exercisesVisible({ locked, understood });
 
   // Flatten the road once for the next lesson, in road order.
@@ -485,10 +481,10 @@ export function LessonDetailPage() {
                 <div className="rounded-3xl border-[3px] border-success/50 bg-success-soft p-5 sm:p-6">
                   <h2 className="inline-flex items-center gap-2 text-2xl font-extrabold text-success">
                     <CheckCircle2 className="size-6" />
-                    {LESSON_COMPLETE_HEADING}
+                    {gateCopy.heading}
                   </h2>
                   <p className="mt-1 text-[16px] font-semibold text-foreground">
-                    {LESSON_COMPLETE_LINE}
+                    {gateCopy.line}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {nextLesson ? (
@@ -513,9 +509,9 @@ export function LessonDetailPage() {
                 </div>
               ) : (
                 <div className="rounded-3xl border-[3px] border-accent-coral/60 bg-accent-coral-soft p-5 text-center sm:p-6">
-                  <h2 className="text-2xl font-extrabold">{LESSON_GATE_HEADING}</h2>
+                  <h2 className="text-2xl font-extrabold">{gateCopy.heading}</h2>
                   <p className="mx-auto mt-1 max-w-md text-[17px] font-semibold text-foreground">
-                    {gateAction === "resume" ? LESSON_GATE_RESUME_LINE : LESSON_GATE_START}
+                    {gateCopy.line}
                   </p>
                   {gateAction === "resume" ? (
                     <Button
@@ -524,7 +520,7 @@ export function LessonDetailPage() {
                       className="mt-4 w-full sm:w-auto"
                       onClick={goToExercises}
                     >
-                      {LESSON_GATE_RESUME}
+                      {gateCopy.button}
                       <ArrowRight className="size-5" />
                     </Button>
                   ) : (
@@ -535,7 +531,7 @@ export function LessonDetailPage() {
                       disabled={marking}
                     >
                       {marking ? <Loader2 className="size-5 animate-spin" /> : <Unlock className="size-5" />}
-                      {LESSON_GATE_START}
+                      {gateCopy.button}
                     </Button>
                   )}
                 </div>

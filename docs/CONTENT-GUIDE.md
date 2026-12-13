@@ -289,6 +289,13 @@ So a starter's `html` must **not** contain `<!doctype>`, `<html>`, `<head>`,
 trailing script leniently, but it is wrong and it teaches boilerplate before
 concepts — exactly the problem Stage 1 exists to fix.
 
+### Lesson video is deferred in 2.1
+
+The lesson page no longer renders a video player, and the parent editor no longer
+offers `videoUrl` or `videoPath`. The API and database fields remain for a future
+phase; do not advertise or add a lesson video until a player returns. Local
+`/media/*` serving is unchanged.
+
 ### Authoring a Studio template
 
 A template is a `StarterTemplate` in `apps/web/src/lib/templates.ts`: a `ProjectFiles`
