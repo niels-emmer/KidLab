@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS profiles (
   tier TEXT NOT NULL CHECK (tier IN ('explorer','builder')),
   daily_ai_limit INTEGER NOT NULL DEFAULT 50,
   is_preview INTEGER NOT NULL DEFAULT 0,
+  -- P4: has this profile seen the one-time "you're already a <status>" card?
+  road_summary_seen INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
 
@@ -190,7 +192,7 @@ CREATE TABLE IF NOT EXISTS settings (
 CREATE TABLE IF NOT EXISTS activity_events (
   id TEXT PRIMARY KEY,
   profile_id TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('lesson','challenge','project','version','agent_test','streak')),
+  kind TEXT NOT NULL CHECK (kind IN ('lesson','challenge','project','version','agent_test','streak','lesson_mastered','chapter','road')),
   slug TEXT NOT NULL,
   points INTEGER NOT NULL,
   meta TEXT,
@@ -266,6 +268,11 @@ export const COLUMN_MIGRATIONS: Array<{ table: string; column: string; ddl: stri
     table: 'profiles',
     column: 'is_preview',
     ddl: 'ALTER TABLE profiles ADD COLUMN is_preview INTEGER NOT NULL DEFAULT 0',
+  },
+  {
+    table: 'profiles',
+    column: 'road_summary_seen',
+    ddl: 'ALTER TABLE profiles ADD COLUMN road_summary_seen INTEGER NOT NULL DEFAULT 0',
   },
   {
     table: 'lessons',

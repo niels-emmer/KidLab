@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, gte, lt } from 'drizzle-orm';
 import { getDb, getSqlite, schema, type DB } from '../db';
+import { ROAD_AWARDS_CUTOVER_KEY } from '../db/migrations';
 import { previewProfileIds } from './preview';
+import { ROAD_CHAPTERS, type RoadStatus } from '../data/road';
+import { deriveRoadStatus } from './roadStatus';
 import { getSetting, setSetting } from './store';
 
 /**
@@ -19,7 +22,16 @@ import { getSetting, setSetting } from './store';
  */
 
 export type ScoreWindow = 'week' | 'month' | 'all';
-export type ActivityKind = 'lesson' | 'challenge' | 'project' | 'version' | 'agent_test' | 'streak';
+export type ActivityKind =
+  | 'lesson'
+  | 'challenge'
+  | 'project'
+  | 'version'
+  | 'agent_test'
+  | 'streak'
+  | 'lesson_mastered'
+  | 'chapter'
+  | 'road';
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'lesson',
@@ -28,16 +40,24 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'version',
   'agent_test',
   'streak',
+  'lesson_mastered',
+  'chapter',
+  'road',
 ];
 
 /** Authoritative award table. Keep in sync with `docs/GAMIFICATION.md`. */
 export const POINTS = {
+  // Historical: the pre-2.0 lesson read. New understands do not pay; the
+  // backfill still reconstructs old rows from 1.6 progress.
   lesson: 20,
   challenge: 30,
   project: 10,
   version: 5,
   agent_test: 15,
   streak: 5,
+  lesson_mastered: 60,
+  chapter: 100,
+  road: 250,
 } as const;
 
 export const CHAMPION_BONUS = 50;
@@ -213,10 +233,106 @@ export function awardProgress(
   return awardEvent({ profileId, kind, slug, at, meta: title ? { title } : {} });
 }
 
+/**
+ * Create a project: 10 points, **once per profile per UTC day** (P4). The first
+ * project of the day pays; blank-project spam after it pays 0.
+ */
 export function awardProject(profileId: string, projectId: string, title: string, at = Date.now()): boolean {
-  return awardEvent({ profileId, kind: 'project', slug: projectId, at, meta: { projectId, title } });
+  const dayStart = startOfUtcDayMs(at);
+  const dayEnd = dayStart + DAY_MS;
+  const today = getDb()
+    .select()
+    .from(schema.activityEvents)
+    .where(
+      and(
+        eq(schema.activityEvents.profileId, profileId),
+        gte(schema.activityEvents.createdAt, dayStart),
+        lt(schema.activityEvents.createdAt, dayEnd),
+      ),
+    )
+    .all()
+    .filter((event) => event.kind === 'project').length;
+  if (today >= 1) return false;
+  return awardEvent({
+    profileId,
+    kind: 'project',
+    slug: projectId,
+    at,
+    meta: { projectId, title, day: utcDateKey(at) },
+  });
 }
 
+/**
+ * A passed agentic test: 15 points, **once per profile per UTC day** (P4), keyed
+ * by the day only so testing three projects in one day still pays once.
+ */
+export function awardAgentTest(
+  profileId: string,
+  projectId: string | null,
+  title: string | null,
+  at = Date.now(),
+): boolean {
+  const day = utcDateKey(at);
+  return awardEvent({
+    profileId,
+    kind: 'agent_test',
+    slug: day,
+    at,
+    meta: { projectId, title, day },
+  });
+}
+
+/** A path lesson mastered: 60 points, once per lesson. */
+export function awardLessonMastered(
+  profileId: string,
+  lesson: { slug: string; title: string },
+  at = Date.now(),
+): boolean {
+  return awardEvent({
+    profileId,
+    kind: 'lesson_mastered',
+    slug: lesson.slug,
+    at,
+    meta: { title: lesson.title, lessonSlug: lesson.slug },
+  });
+}
+
+/** A completed chapter: 100 points, once per chapter. */
+export function awardChapter(
+  profileId: string,
+  chapter: { slug: string; title: string },
+  at = Date.now(),
+): boolean {
+  return awardEvent({
+    profileId,
+    kind: 'chapter',
+    slug: chapter.slug,
+    at,
+    meta: { title: chapter.title, chapterSlug: chapter.slug },
+  });
+}
+
+/** The whole road: 250 points, once. */
+export function awardRoad(profileId: string, at = Date.now()): boolean {
+  return awardEvent({
+    profileId,
+    kind: 'road',
+    slug: 'v2',
+    at,
+    meta: { title: 'Road to Coding' },
+  });
+}
+
+/**
+ * The P4 no-retro-pay boundary. A path award is only written when the evidence
+ * that completed it is at or after this marker; anything older is grandfathered
+ * from 1.6. The marker is set once at boot (`db/migrations.ts`).
+ */
+export function roadAwardsCutoverAt(db: DB = getDb()): number {
+  const record = getSetting<{ at?: unknown }>(db, ROAD_AWARDS_CUTOVER_KEY);
+  const at = Number(record?.at);
+  return Number.isFinite(at) ? at : 0;
+}
 /** A real file change, at most twice per profile per UTC day. */
 export function awardVersion(
   profileId: string,
@@ -245,23 +361,6 @@ export function awardVersion(
     slug: `${projectId}:${at}`,
     at,
     meta: { projectId, title, day: utcDateKey(at) },
-  });
-}
-
-/** A passed agentic test, once per project per UTC day. */
-export function awardAgentTest(
-  profileId: string,
-  projectId: string | null,
-  title: string | null,
-  at = Date.now(),
-): boolean {
-  const day = utcDateKey(at);
-  return awardEvent({
-    profileId,
-    kind: 'agent_test',
-    slug: `${projectId ?? 'none'}:${day}`,
-    at,
-    meta: { projectId, title, day },
   });
 }
 
@@ -447,7 +546,10 @@ function computeBadges(profileId: string, now: number): BadgeResult {
   }
 
   const earned: Record<string, number | null> = {
-    'first-lesson': firstAt(events, 'lesson'),
+    'first-lesson':
+      [firstAt(events, 'lesson'), firstAt(events, 'lesson_mastered')]
+        .filter((value): value is number => value !== null)
+        .sort((a, b) => a - b)[0] ?? null,
     'first-challenge': firstAt(events, 'challenge'),
     'first-project': firstAt(events, 'project'),
     'first-test': firstAt(events, 'agent_test'),
@@ -460,7 +562,7 @@ function computeBadges(profileId: string, now: number): BadgeResult {
   const streakDays = currentStreak(events, now);
   const count = (kind: ActivityKind) => events.filter((e) => e.kind === kind).length;
   const progressOf = (id: string): number => {
-    if (id === 'first-lesson') return count('lesson');
+    if (id === 'first-lesson') return count('lesson') + count('lesson_mastered');
     if (id === 'first-challenge') return count('challenge');
     if (id === 'first-project') return count('project');
     if (id === 'first-test') return count('agent_test');
@@ -518,6 +620,8 @@ export interface ScorePlayer {
   rank: number;
   streakDays: number;
   isMe: boolean;
+  /** P4: derived from completed chapters, never from points. */
+  status: RoadStatus;
 }
 
 export interface ScoreboardPayload {
@@ -535,6 +639,7 @@ export interface ScoreboardPayload {
     streakDays: number;
     badges: BadgeView[];
     nextBadge: NextBadgeView | null;
+    status: RoadStatus;
   };
   players: ScorePlayer[];
   champion: { profileId: string; name: string; weekStart: string; points: number } | null;
@@ -623,6 +728,7 @@ export function buildScoreboard(me: ProfileRow, window: ScoreWindow, now = Date.
     rank: row.rank,
     streakDays: streakMap.get(row.profile.id) ?? 0,
     isMe: row.profile.id === me.id,
+    status: deriveRoadStatus(row.profile.id).status,
   }));
 
   const leaderboardEnabled = getLeaderboardEnabled(db);
@@ -659,6 +765,7 @@ export function buildScoreboard(me: ProfileRow, window: ScoreWindow, now = Date.
       streakDays: badgeInfo.streakDays,
       badges: badgeInfo.badges,
       nextBadge: badgeInfo.nextBadge,
+      status: deriveRoadStatus(me.id).status,
     },
     players,
     champion,
@@ -699,10 +806,23 @@ const KIND_FALLBACK: Record<ActivityKind, string> = {
   version: 'Saved version',
   agent_test: 'Agent test',
   streak: 'Active day',
+  lesson_mastered: 'Lesson mastered',
+  chapter: 'Chapter complete',
+  road: 'Road complete',
 };
 
 function emptyByKind(): Record<ActivityKind, number> {
-  return { lesson: 0, challenge: 0, project: 0, version: 0, agent_test: 0, streak: 0 };
+  return {
+    lesson: 0,
+    challenge: 0,
+    project: 0,
+    version: 0,
+    agent_test: 0,
+    streak: 0,
+    lesson_mastered: 0,
+    chapter: 0,
+    road: 0,
+  };
 }
 
 /** Titles for events backfilled before we stored a title in `meta`. */
@@ -711,12 +831,16 @@ function titleResolver(): (event: EventRow) => string {
   const lessons = new Map(db.select().from(schema.lessons).all().map((l) => [l.slug, l.title]));
   const challenges = new Map(db.select().from(schema.challenges).all().map((c) => [c.slug, c.title]));
   const projects = new Map(db.select().from(schema.projects).all().map((p) => [p.id, p.title]));
+  const chapters = new Map(ROAD_CHAPTERS.map((chapter) => [chapter.slug, chapter.title]));
   return (event) => {
     const meta = (event.meta ?? {}) as Record<string, unknown>;
     if (typeof meta.title === 'string' && meta.title.trim()) return meta.title;
     if (event.kind === 'lesson') return lessons.get(event.slug) ?? KIND_FALLBACK.lesson;
     if (event.kind === 'challenge') return challenges.get(event.slug) ?? KIND_FALLBACK.challenge;
     if (event.kind === 'project') return projects.get(event.slug) ?? KIND_FALLBACK.project;
+    if (event.kind === 'lesson_mastered') return lessons.get(event.slug) ?? KIND_FALLBACK.lesson_mastered;
+    if (event.kind === 'chapter') return chapters.get(event.slug) ?? KIND_FALLBACK.chapter;
+    if (event.kind === 'road') return KIND_FALLBACK.road;
     if (typeof meta.projectId === 'string') {
       const projectTitle = projects.get(meta.projectId);
       if (projectTitle) {
@@ -769,7 +893,7 @@ export function buildTimeline(profile: ProfileRow, window: ScoreWindow, now = Da
 
     byKind[event.kind] += 1;
     points += event.points;
-    if (event.kind === 'lesson') lessons += 1;
+    if (event.kind === 'lesson' || event.kind === 'lesson_mastered') lessons += 1;
     if (event.kind === 'challenge') challenges += 1;
     if (event.kind === 'project') projects += 1;
     activeDays.add(date);

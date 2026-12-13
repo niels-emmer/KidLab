@@ -1,9 +1,10 @@
 # PLAN — Road to Coding (KidLab 2.0)
 
 **Status:** **P0 (foundations) + P1 (the gated road) + P2 (anatomy and art) +
-P3 (lesson Q&A) implemented** on `feat/road-2.0`, cut from `origin/main`
-(`fd04517`). P4–P5 are **not started**. This file records what shipped, what is
-deliberately deferred, and the decisions still owed before P4.
+P3 (lesson Q&A) + P4 (points, status, grandfathering) implemented** on
+`feat/road-2.0`, cut from `origin/main` (`fd04517`). P5 is **not started**.
+This file records what shipped, what is deliberately deferred, and the decisions
+still owed before P5.
 
 Source of truth: the approved proposal
 `road-to-coding-proposal.md` (sections 3, 4, 9, 12, 13).
@@ -161,6 +162,30 @@ exercise-then-understand reach the same state. P4 hangs the
   screenshots for the box/chips/counter/answer/cap/offline, plus the parent
   setting and mentor log.
 
+## 2c. What P4 delivered (points, status, grandfathering)
+
+- **Awards** — `lesson_mastered` 60, `chapter` 100, `road:v2` 250, written only
+  by `ensureLessonMastery()` on a real transition and unique on
+  `(profile, kind, slug)`. Re-reads/replays pay 0. The old `lesson` 20 is
+  historical/backfill only.
+- **Caps** — project 10 at 1/profile/UTC day; agent test 15 at 1/profile/UTC day
+  (slug `<day>`); version 2/day, streak 35/week and champion 50/week unchanged;
+  a non-road challenge pass still pays 30 once.
+- **No retro-pay** — `road_awards_cutover_v1` is written at the first P4 boot and
+  compared with each lesson's latest progress evidence; older evidence is
+  grandfathered and writes no path event. `activity_events` is rebuilt once to
+  add the new CHECK kinds, preserving every row and index; existing totals,
+  windows, champions and the backfill sentinel are untouched.
+- **Status** — `deriveRoadStatus` from completed chapters, surfaced on the
+  scoreboard (player chips + the child's status card), Home greeting, and the
+  Grown-ups kids list. Sorting, points and privacy are unchanged.
+- **Summary** — `profiles.road_summary_seen` plus idempotent
+  `POST /api/road/summary-seen`; `/api/road` returns `showStatusSummary`; a
+  second device and a fresh noob profile do not see a dismissed card.
+- **Evidence** — new P4 tests for every award/cap/cutover/status/marker plus a
+  1.6-fixture migration test; light/dark 390/1280 screenshots of Home, the
+  trophy board and the summary card.
+
 ## 3. Deliberate deviations from the proposal
 
 | Proposal | Shipped | Why |
@@ -198,12 +223,12 @@ Booting the new build against it produced:
 |---|---|
 | **P2 · Make it legible** | **Complete (P2a + P2b):** the lesson anatomy, the full 32-key art set (19 heroes, 6 banners, 7 badges), the registry/renderer/fallback, `docs/ROAD-ART.md`, the Noob/Tinkerer correction, and `check:art` requiring every key. |
 | **P3 · Ask about this lesson** | **Shipped:** `POST /api/lessons/:slug/ask`, the per-lesson/daily/AI caps, offline FAQ, `mentor_logs.kind` + `lesson_slug`, curated chips, the lesson ask box, and the parent setting. |
-| **P4 · Points & status** | New `activity_events` kinds (`lesson_mastered`, `chapter`, `road`) via the one-time table rebuild, caps (project/agent-test), awards hung off `ensureLessonMastery`, scoreboard status, release-day grandfather summary. |
+| **P4 · Points & status** | **Shipped:** the `lesson_mastered` / `chapter` / `road` awards, the cutover/no-retro-pay migration, the project/agent-test caps, derived status on the board/Home/ Grown-ups, and the server-side summary marker. |
 | **P5 · Certificates** | `certificates` table, chapter overlay, `/certificates[/:id]`, print CSS, final certificate, parent print path. |
 
 ---
 
-## 6. Decisions owed before P4
+## 6. Decisions owed before P5
 
 1. **Code gates** — keep the link-out, or invest in an embedded editor? Embedding
    is the bigger job and overlaps the challenge page.

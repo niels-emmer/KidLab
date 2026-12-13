@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { api, type Road, type RoadLesson } from "@/lib/api";
-import { useProfile } from "@/contexts/ProfileProvider";
 import { Progress } from "@/components/Progress";
 import { RoadArt } from "@/components/RoadArt";
 import { SectionArt } from "@/components/Art";
@@ -38,10 +37,6 @@ const CHAPTER_ICONS: Record<string, LucideIcon> = {
 
 function chapterIcon(slug: string): LucideIcon {
   return CHAPTER_ICONS[slug] ?? MapIcon;
-}
-
-function statusSeenKey(profileId: string): string {
-  return `road-status-seen:${profileId}`;
 }
 
 function NodeIcon({ state }: { state: RoadLesson["state"] }) {
@@ -68,7 +63,6 @@ function chapterStateBadge(state: string) {
 }
 
 export function RoadPage() {
-  const { profile } = useProfile();
   const [road, setRoad] = React.useState<Road | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -90,29 +84,20 @@ export function RoadPage() {
     void load();
   }, [load]);
 
-  // One summary card on the first visit after an upgrade: statuses are derived
-  // from real evidence, so a 1.6 child may already be a Rule Keeper. Never a
-  // modal avalanche (proposal §9).
+  // One summary card on the first visit after an upgrade. The server owns the
+  // per-profile "seen" marker, so a second device never sees it again; a fresh
+  // profile (noob) never gets it.
   React.useEffect(() => {
-    if (!road || !profile) return;
-    if (road.status.id === "noob") return;
-    try {
-      if (window.localStorage.getItem(statusSeenKey(profile.id))) return;
-    } catch {
-      return;
-    }
-    setShowSummary(true);
-  }, [road, profile]);
+    if (road?.showStatusSummary) setShowSummary(true);
+  }, [road]);
 
-  function dismissSummary() {
-    if (profile) {
-      try {
-        window.localStorage.setItem(statusSeenKey(profile.id), "1");
-      } catch {
-        /* private mode: just hide it this session */
-      }
-    }
+  async function dismissSummary() {
     setShowSummary(false);
+    try {
+      await api.markRoadSummarySeen();
+    } catch {
+      /* keep it dismissed locally; the next visit can retry */
+    }
   }
 
   const resumeLesson = React.useMemo(() => {
@@ -183,7 +168,7 @@ export function RoadPage() {
             </p>
             <p className="text-sm text-muted-foreground">Your old progress counts. Keep going where you left off.</p>
           </div>
-          <Button variant="outline" onClick={dismissSummary}>
+          <Button variant="outline" onClick={() => void dismissSummary()}>
             Nice!
           </Button>
         </section>

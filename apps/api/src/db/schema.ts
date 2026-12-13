@@ -27,6 +27,8 @@ export const profiles = sqliteTable('profiles', {
   dailyAiLimit: integer('daily_ai_limit').notNull().default(50),
   /** Hidden profiles used by the parent's "view as" preview; never listed. */
   isPreview: integer('is_preview', { mode: 'boolean' }).notNull().default(false),
+  /** P4: whether this profile has dismissed the one-time status summary. */
+  roadSummarySeen: integer('road_summary_seen', { mode: 'boolean' }).notNull().default(false),
   createdAt: integer('created_at').notNull(),
 });
 
@@ -258,14 +260,35 @@ export const settings = sqliteTable('settings', {
   value: text('value', { mode: 'json' }).notNull(),
 });
 
-export type ActivityKind = 'lesson' | 'challenge' | 'project' | 'version' | 'agent_test' | 'streak';
+export type ActivityKind =
+  | 'lesson'
+  | 'challenge'
+  | 'project'
+  | 'version'
+  | 'agent_test'
+  | 'streak'
+  | 'lesson_mastered'
+  | 'chapter'
+  | 'road';
 
 export const activityEvents = sqliteTable(
   'activity_events',
   {
     id: text('id').primaryKey(),
     profileId: text('profile_id').notNull(),
-    kind: text('kind', { enum: ['lesson', 'challenge', 'project', 'version', 'agent_test', 'streak'] }).notNull(),
+    kind: text('kind', {
+      enum: [
+        'lesson',
+        'challenge',
+        'project',
+        'version',
+        'agent_test',
+        'streak',
+        'lesson_mastered',
+        'chapter',
+        'road',
+      ],
+    }).notNull(),
     slug: text('slug').notNull(),
     points: integer('points').notNull(),
     meta: text('meta', { mode: 'json' }),

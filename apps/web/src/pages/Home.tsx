@@ -42,13 +42,6 @@ const DESTINATIONS = [
   },
 ];
 
-function greeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
-}
-
 export function HomePage() {
   const { profile } = useProfile();
   const [recent, setRecent] = React.useState<ProjectSummary | null>(null);
@@ -139,7 +132,8 @@ export function HomePage() {
   const remaining = Math.max(limit - used, 0);
   const ratio = limit > 0 ? Math.min(used / limit, 1) : 0;
   const atLimit = limit > 0 && remaining === 0;
-  const greetingText = `${greeting()}, ${profile.name}! What do you want to make today?`;
+  const statusName = board?.me.status?.name;
+  const greetingText = `Hi ${profile.name}${statusName ? ` — ${statusName}` : ""}! What do you want to make today?`;
   const gapToNext = board?.leaderboardEnabled
     ? (() => {
         const index = board.players.findIndex((player) => player.isMe);
@@ -177,7 +171,7 @@ export function HomePage() {
               Your home base
             </p>
             <h1 className="mt-3 text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">
-              {greeting()}, {profile.name}! 👋
+              Hi {profile.name}{statusName ? ` — ${statusName}` : ""}! 👋
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-3">
               <p className="text-[17px] text-muted-foreground">What do you want to make today?</p>

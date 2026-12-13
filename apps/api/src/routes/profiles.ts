@@ -15,6 +15,7 @@ import { createProfileSchema, patchProfileSchema } from '../lib/validate';
 import { dayKey, getUsageCount } from '../lib/store';
 import { findAccountById } from '../lib/accounts';
 import { randomUUID } from 'node:crypto';
+import { deriveRoadStatus } from '../lib/roadStatus';
 
 function toProfile(p: typeof schema.profiles.$inferSelect, used: number) {
   return {
@@ -37,6 +38,8 @@ function toAdminProfile(p: typeof schema.profiles.$inferSelect, used: number) {
     accountId: account?.id ?? null,
     username: account?.username ?? null,
     email: account?.email ?? null,
+    /** P4: status is derived from completed chapters, never from points. */
+    status: deriveRoadStatus(p.id).status,
   };
 }
 

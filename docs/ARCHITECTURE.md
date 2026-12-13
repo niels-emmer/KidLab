@@ -46,6 +46,8 @@ apps/api/
   src/env.ts              Startup env parsing; `paths.sqlite`, `paths.media`.
   src/db/index.ts         initDb/getDb/getSqlite; WAL, foreign_keys, busy_timeout=5000.
   src/db/ddl.ts           Idempotent CREATE TABLE IF NOT EXISTS statements.
+  src/db/migrations.ts    One-time SQLite rebuilds: activity_events kinds +
+                          the road awards cutover marker.
   src/db/schema.ts        Drizzle table definitions (source of truth for query shapes).
   src/db/seed.ts          seedIfNeeded(): sentinels v1/v2 + CONTENT_REVISION revisions.
   src/data/curriculum.ts  Stage 2 seeds (modules 14-19), starter code inline.
@@ -75,6 +77,7 @@ apps/api/
   src/lib/pin.ts          scrypt hash / timingSafeEqual verify.
   src/lib/gamification.ts server-authoritative points, ISO weeks, caps, badges,
                           backfill and weekly-champion sweep.
+  src/lib/roadStatus.ts   The single status derivation from completed chapters.
   src/lib/store.ts        settings helpers, dayKey, ai_usage counters.
   src/lib/validate.ts     Zod schemas for every request body.
   src/lib/http.ts         fail/notFound/badRequest, requireParent, toIso.
@@ -129,7 +132,7 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | Table | Columns |
 | --- | --- |
 | `accounts` | `id` PK · `username` (unique, lowercase) · `email` null (unique when set) · `password_hash` · `password_salt` · `role` CHECK(kid,parent) · timestamps |
-| `profiles` | `id` PK · `account_id` null (unique when set) · `name` · `avatar` · `tier` CHECK(explorer,builder) · `daily_ai_limit` INT default 50 · `is_preview` INT default 0 (hidden view-as profile) · `created_at` INT |
+| `profiles` | `id` PK · `account_id` null (unique when set) · `name` · `avatar` · `tier` CHECK(explorer,builder) · `daily_ai_limit` INT default 50 · `is_preview` INT default 0 (hidden view-as profile) · `road_summary_seen` INT default 0 (P4 server marker) · `created_at` INT |
 | `sessions` | `id` PK (SHA-256 of the cookie token) · `account_id` (idx) · `created_at` · `last_seen_at` · `expires_at` (idx) |
 | `invites` | `id` PK · `code_hash` (unique) · `name` · `avatar` · `tier` · `email` null · `profile_id` null (claim target) · `created_by` · timestamps · `used_at` · `used_by` · `revoked_at` |
 | `password_resets` | `id` PK · `account_id` (idx) · `token_hash` (unique) · `created_at` · `expires_at` · `used_at` |
@@ -141,7 +144,7 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | `project_versions` | `id` PK · `project_id` (idx) · `label` · `files` JSON · `created_at` |
 | `mentor_logs` | `id` PK · `profile_id` (idx) · `mode` (mentor mode, or `lesson`) · `kind` (`mentor|lesson`, default mentor) · `provider` · `code` JSON · `question` null · `lesson_slug` null · `reply` · `created_at` |
 | `ai_usage` | `id` PK · `profile_id` · `day` TEXT `YYYY-MM-DD` · `count` INT — unique `(profile_id, day)` |
-| `activity_events` | `id` PK · `profile_id` (idx) · `kind` CHECK(lesson,challenge,project,version,agent_test,streak) · `slug` · `points` INT · `meta` JSON null · `created_at` (idx) — unique `(profile_id, kind, slug)` |
+| `activity_events` | `id` PK · `profile_id` (idx) · `kind` CHECK(lesson,challenge,project,version,agent_test,streak,lesson_mastered,chapter,road) · `slug` · `points` INT · `meta` JSON null · `created_at` (idx) — unique `(profile_id, kind, slug)`; the P4 kinds are added by a one-time table rebuild in `db/migrations.ts` |
 | `weekly_champions` | `week_start` TEXT `YYYY-MM-DD` PK · `profile_id` · `points` INT · `awarded_at` |
 | `settings` | `key` PK · `value` JSON — holds `parent_pin` (legacy only), `daily_ai_limit_default`, `leaderboard_enabled`, `runtime_config`, `activity_backfill_v1`, `seeded_v1`, `seeded_v2`, `content_revision`, `setup_complete` |
 
@@ -172,7 +175,7 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | DELETE | `/api/invites/:id` | Revoke an unused invite | **Parent** |
 | GET | `/api/invites/:code` | Preview a live invite | — |
 | POST | `/api/invites/:code/accept` | `{username,password}` → join or claim | — |
-| GET | `/api/profiles` | Profiles plus login status, sorted by `createdAt` | **Parent** |
+| GET | `/api/profiles` | Profiles plus login status and derived `status`, sorted by `createdAt` | **Parent** |
 | POST | `/api/profiles` | Create a (login-less) profile | **Parent** |
 | PATCH | `/api/profiles/:id` | Rename / avatar / tier / limit | **Parent** |
 | DELETE | `/api/profiles/:id` | Cascade delete profile, account, projects, logs, progress | **Parent** |
@@ -189,7 +192,8 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | GET | `/api/progress` | `{challenges,lessons}` for the session profile | session |
 | POST | `/api/progress` | `{kind,slug}` mark; a locked lesson is `409 lesson_locked` | session |
 | POST | `/api/progress/import` | One-time localStorage import (no lock check) | session |
-| GET | `/api/road` | Derived road: chapters, lesson states, resume, status, progress | session |
+| GET | `/api/road` | Derived road: chapters, lesson states, resume, status, progress, `showStatusSummary` | session |
+| POST | `/api/road/summary-seen` | Idempotently dismiss the grandfathered status card for this profile | session |
 | GET | `/api/lessons` | `?tier=` filter (includes `both`); each row has `challengeSlugs`, `makeTemplateId`, `alternativeTemplateIds`, `chapterSlug`, `chapterPosition`, `requiredChallengeSlugs`, `heroArt` | — |
 | GET | `/api/lessons/:slug` | Full lesson incl. `starter`, `challengeSlugs` and the road fields; adds `ask` (`used/limit/remaining`) when a learner session is present | — |
 | POST | `/api/lessons/:slug/ask` | Lesson Q&A; locked `409`, caps `429` with `remaining`, offline `503`; returns reply + counter | session |
@@ -202,7 +206,7 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | POST | `/api/mentor` | Hint; rate limit; daily cap only for LLM | session |
 | GET | `/api/mentor/logs` | `?profileId=`, newest first | **Parent** |
 | POST | `/api/agent` | `plan` / `diff` / `test` stage; optional `projectId` | own profile |
-| GET | `/api/scoreboard` | `?window=week/month/all`; player rows, me, champion | learner profile |
+| GET | `/api/scoreboard` | `?window=week/month/all`; player rows (each with derived `status`), me, champion | learner profile |
 | GET | `/api/scoreboard/timeline` | `?window=`; per-day events and totals | learner profile |
 | GET | `/api/scoreboard/badges` | Earned/locked badge shelf | learner profile |
 | GET/PUT | `/api/parent/settings` | AI limit, leaderboard, runtime LLM/SMTP/links/session/proxy/sandbox/rate overrides | **Parent** |
@@ -309,11 +313,51 @@ chips from `lib/lessonQuestions.ts`, 280-char input, visible counter, aria-live
 answer, cap/offline states) and the new "Lesson questions per lesson" field in
 Grown-ups → Settings. The daily ceiling is read-only at 12.
 
+## Points, status and the cutover (P4)
+
+The authoritative award table is `lib/gamification.ts` `POINTS` (full table in
+[docs/GAMIFICATION.md](GAMIFICATION.md)): `lesson_mastered` 60, `chapter` 100,
+`road` 250, `challenge` 30, `project` 10 (1/profile/UTC day), `version` 5
+(2/day), `agent_test` 15 (1/profile/UTC day, slug `<day>`), `streak` 5
+(35/week), champion 50/week. `lesson` 20 remains for backfill/history only; a new
+"understand" press pays 0 and the 60-point mastery award lands when the gates
+also pass.
+
+`ensureLessonMastery()` writes `lesson_mastered`, then `chapter` and `road` when
+the map says they are complete. Every award is unique on
+`(profile_id, kind, slug)`, so re-reads/replays pay 0. On a real transition the
+helper is called from both entry points (`POST /api/progress` and a passed
+challenge check).
+
+**No retro-pay.** `db/migrations.ts` writes
+`settings.road_awards_cutover_v1` at the first boot after P4. The mastery helper
+compares the lesson's latest evidence (`progress.created_at` of the understand
+row and its last gate pass) with that marker; evidence before it is grandfathered
+and never writes a path event. A lesson completed after the cutover pays
+normally. `db/migrations.ts` also rebuilds `activity_events` once behind
+`schema_activity_kinds_v2` to add the new CHECK kinds, copying every row and
+recreating all indexes. Existing events, career/weekly/monthly totals, the
+backfill sentinel and `weekly_champions` are unchanged.
+
+**Status.** `lib/roadStatus.ts` `deriveRoadStatus(profileId)` is the single
+derivation: a chapter is complete when every lesson in it is understood and every
+required gate passed; status is the highest completed chapter's `statusId`, or
+`noob`. It is used by `/api/road`, `buildScoreboard` (a `status` on each player
+and `me`), `GET /api/profiles` (the parent kids list) and the Home greeting.
+Sorting, points, preview/demo filtering and privacy are unchanged.
+
+**Grandfather summary.** `GET /api/road` returns `showStatusSummary` when the
+profile has a non-`noob` status and `profiles.road_summary_seen` is false. The
+Road page dismisses it through the idempotent `POST /api/road/summary-seen`, so a
+second device never shows the card again; a fresh `noob` profile never sees it.
+
 ## Startup and seed sequence
 
 1. `start()` → `initDb()`: create `DATA_DIR`, `DATA_DIR/media`, open
    `kidlab.sqlite`, set WAL / `foreign_keys` / `busy_timeout`, run `DDL` (which
-   also creates `activity_events` and `weekly_champions` on an older database).
+   also creates `activity_events` and `weekly_champions` on an older database),
+   apply `COLUMN_MIGRATIONS` + `POST_MIGRATION_DDL`, then run
+   `migrateActivityKinds()` and `ensureRoadAwardsCutover()` (P4).
 2. `seedIfNeeded()` runs in generations, all idempotent:
    - **v1** (`seeded_v1`): demo profiles (`prof_alex` builder 🚀, `prof_sam`
      explorer 🐣) and linked demo accounts **only when `SEED_DEMO_PROFILES` is

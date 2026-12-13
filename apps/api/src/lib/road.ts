@@ -7,6 +7,13 @@ import {
   STATUS_LADDER,
   type RoadStatus,
 } from '../data/road';
+import {
+  awardChapter,
+  awardLessonMastered,
+  awardRoad,
+  roadAwardsCutoverAt,
+} from './gamification';
+import { deriveRoadStatus } from './roadStatus';
 
 /**
  * Derived Road to Coding state (KidLab 2.0, P1).
@@ -147,12 +154,65 @@ export function evaluateLessonMastery(
 }
 
 /**
- * The single helper both entry points call. It never writes: mastery is derived,
- * so understanding and a gate can arrive in either order and the result is the
- * same. Returns the evaluated state so a route can report `mastered` if it wants.
+ * The single helper both entry points call. It never writes a progress row, but
+ * it does materialise the path awards on a real transition: `lesson_mastered`
+ * (60), then `chapter` (100) and `road` (250) when the map says they are done.
+ *
+ * **No retro-pay.** A lesson whose latest evidence (the understand row or its
+ * last gate pass) predates the P4 cutover marker is grandfathered and returns
+ * before any award is attempted. A lesson completed after the cutover pays
+ * normally. The unique `(profile, kind, slug)` index makes every retry a no-op.
  */
 export function ensureLessonMastery(profileId: string, slug: string): LessonMastery {
-  return evaluateLessonMastery(profileId, slug);
+  const mastery = evaluateLessonMastery(profileId, slug);
+  if (!mastery.mastered) return mastery;
+
+  const rows = lessonRows();
+  const row = rows.get(slug);
+  if (!row) return mastery;
+  // Only authored road lessons earn path points. A lesson a parent added with
+  // POST /api/lessons has no chapter and is intentionally outside the road.
+  const roadLesson = LESSON_ROAD[slug];
+  if (!roadLesson) return mastery;
+
+  const evidenceAt = lessonEvidenceAt(profileId, slug, row);
+  if (evidenceAt === null || evidenceAt < roadAwardsCutoverAt()) return mastery;
+
+  const sets = progressSets(profileId);
+  const chapter = ROAD_CHAPTERS.find((candidate) => candidate.slug === roadLesson.chapterSlug) ?? null;
+  const at = Date.now();
+  awardLessonMastered(profileId, { slug, title: row.title }, at);
+
+  if (chapter && chapterComplete(profileId, chapter.slug, rows, sets)) {
+    awardChapter(profileId, { slug: chapter.slug, title: chapter.title }, at);
+    if (ROAD_CHAPTERS.every((candidate) => chapterComplete(profileId, candidate.slug, rows, sets))) {
+      awardRoad(profileId, at);
+    }
+  }
+  return mastery;
+}
+
+/** The latest evidence timestamp for a mastered lesson (understand or last gate). */
+function lessonEvidenceAt(profileId: string, slug: string, row: LessonRow): number | null {
+  const progress = getDb()
+    .select()
+    .from(schema.progress)
+    .where(eq(schema.progress.profileId, profileId))
+    .all();
+  const understood = progress.find((entry) => entry.kind === 'lesson' && entry.slug === slug);
+  if (!understood) return null;
+  let latest = understood.createdAt;
+  for (const gate of row.requiredChallengeSlugs) {
+    const passed = progress.find((entry) => entry.kind === 'challenge' && entry.slug === gate);
+    if (!passed) return null;
+    latest = Math.max(latest, passed.createdAt);
+  }
+  return latest;
+}
+
+function chapterComplete(profileId: string, chapterSlug: string, rows: Map<string, LessonRow>, sets: ProgressSets): boolean {
+  const slugs = ROAD_LESSON_ORDER.filter((slug) => rows.get(slug)?.chapterSlug === chapterSlug);
+  return slugs.length > 0 && slugs.every((slug) => evaluateLessonMastery(profileId, slug, rows, sets).mastered);
 }
 
 /** Slugs of the seeded lessons that list `challengeSlug` as a required gate. */
@@ -296,11 +356,7 @@ export function buildRoad(profileId: string): RoadView {
     };
   });
 
-  const completedStatuses = chapterViews
-    .filter((chapter) => chapter.state === 'complete')
-    .sort((a, b) => a.order - b.order)
-    .map((chapter) => chapter.statusId);
-  const status = statusFor(completedStatuses[completedStatuses.length - 1] ?? STATUS_LADDER[0].id);
+  const status = deriveRoadStatus(profileId).status;
 
   const nextChapter = chapterViews.find((chapter) => chapter.state !== 'complete') ?? null;
   const nextStatus = nextChapter

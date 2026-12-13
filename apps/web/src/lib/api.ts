@@ -192,6 +192,8 @@ export interface Road {
     stepTotal: number;
   } | null;
   chapters: RoadChapter[];
+  /** P4: show the one-time grandfathered status card for this profile. */
+  showStatusSummary: boolean;
 }
 
 export interface ChallengeCheckSpec {
@@ -614,6 +616,8 @@ export interface AdminProfile extends Profile {
   accountId: string | null;
   username: string | null;
   email: string | null;
+  /** P4: derived from completed chapters. */
+  status: RoadStatus;
 }
 
 export interface Invite {
@@ -868,7 +872,16 @@ export interface FamilyStats {
 
 export type ScoreWindow = "week" | "month" | "all";
 
-export type ActivityKind = "lesson" | "challenge" | "project" | "version" | "agent_test" | "streak";
+export type ActivityKind =
+  | "lesson"
+  | "challenge"
+  | "project"
+  | "version"
+  | "agent_test"
+  | "streak"
+  | "lesson_mastered"
+  | "chapter"
+  | "road";
 
 export interface ScoreBadge {
   id: string;
@@ -893,6 +906,8 @@ export interface ScorePlayer {
   rank: number;
   streakDays: number;
   isMe: boolean;
+  /** P4: derived from completed chapters. */
+  status: RoadStatus;
 }
 
 export interface Scoreboard {
@@ -910,6 +925,7 @@ export interface Scoreboard {
     streakDays: number;
     badges: ScoreBadge[];
     nextBadge: NextBadge | null;
+    status: RoadStatus;
   };
   players: ScorePlayer[];
   champion: { profileId: string; name: string; weekStart: string; points: number } | null;
@@ -1148,6 +1164,7 @@ export const api = {
     request<{ ok: true; mastered: boolean | null }>("/progress", jsonBody({ kind, slug })),
   /** The derived Road state for this profile (chapters, states, resume, status). */
   getRoad: () => request<Road>("/road"),
+  markRoadSummarySeen: () => request<{ ok: true }>("/road/summary-seen", { method: "POST" }),
   importProgress: (body: { challenges?: string[]; lessons?: string[] }) =>
     request<{ ok: true; imported: number }>("/progress/import", jsonBody(body)),
 

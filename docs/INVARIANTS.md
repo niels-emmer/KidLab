@@ -516,3 +516,46 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
   `apps/api/src/routes/mentor.ts` (log `kind`), `apps/api/src/routes/parent.ts`
   (`lesson_questions_per_lesson`), `apps/web/src/components/LessonAsk.tsx`,
   `apps/web/src/lib/lessonQuestions.ts`.
+
+### INV-28 — Path points are real transitions only; status comes from chapters
+
+- **Rule.** The path awards are `lesson_mastered:<lesson>` **60**,
+  `chapter:<chapter>` **100** and `road:v2` **250**. They are inserted only by
+  `ensureLessonMastery()` on a real transition, from both entry points already
+  wired (`POST /api/progress` and a passed challenge), and the unique
+  `(profile, kind, slug)` index makes replays and re-reads pay 0. The legacy
+  `lesson` 20 event is historical/backfill only; a new "I understand" press does
+  not pay it. A new project pays at most **1 per profile per UTC day**;
+  `agent_test` is keyed by `<YYYY-MM-DD>` so it pays at most **1 per profile per
+  day** regardless of projects; `version` stays 2/day, `streak` 35/week and the
+  champion 50/week. Every existing event, career/weekly/monthly total and
+  `weekly_champions` row is unchanged by migration.
+  **No retro-pay.** `settings.road_awards_cutover_v1` is written at the first
+  boot after P4. A path award is attempted only when the lesson's latest evidence
+  (its understand row or last gate pass) is at or after the marker; a profile
+  grandfathered into mastery/chapters/road at upgrade receives **zero** new
+  events. A lesson completed after the cutover pays normally. The
+  `activity_events` CHECK is rebuilt once behind `schema_activity_kinds_v2`,
+  copying every row and recreating the indexes.
+  **Status is derived from completed chapters, never from points.**
+  `deriveRoadStatus(profileId)` is the single derivation used by `/api/road`,
+  the scoreboard, the parent kids list and Home; scoreboard sorting/scoring and
+  preview/privacy rules are unchanged. The grandfathered summary card uses the
+  server-side `profiles.road_summary_seen` marker and idempotent
+  `POST /api/road/summary-seen`; `/api/road` returns `showStatusSummary`, a fresh
+  `noob` profile never sees it, and a second device does not see a dismissed card
+  again.
+- **Why.** Paying on the understand click, or retro-paying 1.6 progress, rewards
+  attendance or history rather than the work; a points-derived status lets a
+  grinder look identical to a learner. The cutover setting, unique indexes and
+  one-time rebuild make the migration honest and idempotent.
+- **Where.** `apps/api/src/lib/gamification.ts` (`POINTS`, `awardProject`,
+  `awardAgentTest`, `awardLessonMastered`, `awardChapter`, `awardRoad`,
+  `roadAwardsCutoverAt`, `buildScoreboard`),
+  `apps/api/src/lib/road.ts` (`ensureLessonMastery`, `lessonEvidenceAt`),
+  `apps/api/src/lib/roadStatus.ts` (`deriveRoadStatus`),
+  `apps/api/src/lib/progress.ts` (lesson reads no longer pay),
+  `apps/api/src/db/migrations.ts`, `apps/api/src/db/ddl.ts` / `schema.ts`,
+  `apps/api/src/routes/road.ts`, `apps/api/src/routes/profiles.ts`,
+  `apps/web/src/pages/Home.tsx`, `Scoreboard.tsx`, `Road.tsx`,
+  `pages/parent/ProfilesTab.tsx`.

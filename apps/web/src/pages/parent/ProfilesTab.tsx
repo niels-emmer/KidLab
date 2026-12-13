@@ -220,6 +220,7 @@ export function ProfilesTab() {
                 <Badge variant={profile.tier === "explorer" ? "accent" : "default"}>
                   {tierLabel(profile.tier)}
                 </Badge>
+                <Badge variant="secondary">{profile.status.name}</Badge>
                 <div className="flex items-center gap-1">
                   {profile.hasAccount ? (
                     <Button
