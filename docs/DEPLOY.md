@@ -147,7 +147,7 @@ docker compose -f docker/docker-compose.homeserver.yml up -d --build
 #   PROXY_NETWORK=my-proxy docker compose -f docker/docker-compose.homeserver.yml up -d --build
 #   KIDLAB_VOLUME=kidlab-data-2 docker volume create kidlab-data-2
 #   KIDLAB_VOLUME=kidlab-data-2 docker compose -f docker/docker-compose.homeserver.yml up -d --build
-#   KIDLAB_IMAGE=kidlab:2.1.0 docker compose -f docker/docker-compose.homeserver.yml up -d --build
+#   KIDLAB_IMAGE=kidlab:2.1.1 docker compose -f docker/docker-compose.homeserver.yml up -d --build
 
 # 4. Read the first-run setup token from the log.
 docker compose -f docker/docker-compose.homeserver.yml logs kidlab | grep 'KIDLAB FIRST-RUN SETUP TOKEN'
@@ -259,7 +259,7 @@ Infrastructure keys (optional `.env`, read by Compose):
 | `KIDLAB_DATA` | `./data` (relative to `docker/`) | Host data directory for local compose |
 | `PROXY_NETWORK` | `proxy-net` | External network joined by the home-server compose file |
 | `KIDLAB_VOLUME` | `kidlab-data` | External data volume used by the home-server compose file (must exist) |
-| `KIDLAB_IMAGE` | `kidlab:local` | Image run by the home-server compose file, e.g. `kidlab:2.1.0` |
+| `KIDLAB_IMAGE` | `kidlab:local` | Image run by the home-server compose file, e.g. `kidlab:2.1.1` |
 | `SETUP_TOKEN` | *(empty)* | Optional headless first-run token; used and printed while setup is pending |
 
 Application settings that can also be changed in **Grown-ups → Settings**:
@@ -271,7 +271,7 @@ Application settings that can also be changed in **Grown-ups → Settings**:
 | `NODE_ENV` | `development` | `production` disables CORS (environment only) |
 | `WEB_ORIGIN` | `http://localhost:5173` | Allowed CORS origin in development (environment only) |
 | `WEB_DIST` | *(empty)* | Override the built SPA directory; empty auto-probes `apps/web/dist` (environment only) |
-| `APP_VERSION` | `2.1.0` | Version reported by `/api/health` and `/api/config` (environment only) |
+| `APP_VERSION` | `2.1.1` | Version reported by `/api/health` and `/api/config` (environment only) |
 | `APP_URL` | *(empty)* | Public base URL used in invite and reset links, e.g. `https://kidlab.example.org` |
 | `SESSION_TTL_DAYS` | `30` | Rolling session-cookie lifetime |
 | `COOKIE_SECURE` | `false` | Force the `Secure` cookie flag (auto-on when `APP_URL` is https) |
@@ -404,9 +404,9 @@ git merge --ff-only <release-branch>
 git push origin main
 
 # 3. Tag the release commit and publish notes.
-git tag -a v2.1.0 -m "KidLab 2.1.0"
-git push origin v2.1.0
-gh release create v2.1.0 --notes-from-tag
+git tag -a v2.1.1 -m "KidLab 2.1.1"
+git push origin v2.1.1
+gh release create v2.1.1 --notes-from-tag
 ```
 
 Do not tag from an unmerged branch, and do not move an existing tag. The

@@ -209,7 +209,7 @@ export function RoadPage() {
         <div className="sticky bottom-[74px] z-20 mt-4 md:static md:mt-5">
           <Link
             to={`/learn/${resume.lessonSlug}`}
-            className="focus-ring flex min-h-14 items-center justify-between gap-3 rounded-3xl border-[3px] border-accent-coral bg-accent-coral px-5 py-3 text-[#1B1206] shadow-[0_6px_0_hsl(var(--primary-strong))] transition-transform hover:-translate-y-0.5"
+            className="focus-ring flex min-h-14 items-center justify-between gap-3 rounded-3xl border-[3px] border-accent-coral bg-accent-coral px-5 py-3 text-[#1B1206] shadow-[var(--shadow-button)] transition-transform hover:-translate-y-0.5 hover:shadow-[var(--shadow-button-hover)]"
           >
             <span className="min-w-0">
               <span className="block text-xs font-extrabold uppercase tracking-[0.14em] opacity-80">
