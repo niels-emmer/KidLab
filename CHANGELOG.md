@@ -7,6 +7,77 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-13
+
+**Road to Coding.** KidLab now has a gated, three-stage road: six chapters, 19
+lessons and 26 exercises, with a status ladder earned from completed chapters and
+keepsake certificates. Existing family data upgrades in place with no reset and
+no retroactive points.
+
+### Added
+
+- **Road to Coding.** Six chapters (Wake Up, Robot → Teach the Machine), 19
+  existing lessons grouped in dependency order, and 26 gating exercises. Lessons
+  unlock in order, show a resume point, and stay readable when locked. Status is
+  `noob → tinkerer → box-builder → rule-keeper → loop-tamer → bug-hunter →
+  coding-wizard`, derived from completed chapters, never from points.
+- **Paper Path art.** 32 local SVGs (19 lesson heroes, 6 chapter banners, 7
+  status badges) with a registry, renderer and poster fallback; no CDN or remote
+  asset. `check:art` requires every key.
+- **Lesson Q&A.** “Ask about this lesson” with three curated chips, an offline
+  FAQ, and server-enforced caps (3 lifetime per lesson, 12 per day across the
+  profile, plus the existing AI cap). Logged as `mentor_logs.kind = 'lesson'`;
+  the per-lesson cap is a Grown-ups setting.
+- **Path economy.** Mastery pays 60, a chapter 100 and the whole road 250.
+  Repeats/re-reads pay 0. Project creation is capped at 1 per profile per UTC
+  day, agent tests at 1 per profile per day (keyed by day only), versions at 2
+  per day, streaks at 35 per ISO week, and the weekly champion stays 50. A
+  challenge outside the road still pays 30 once.
+- **Status surfaces.** A status chip per player and the child’s own status card
+  on the trophy board, “Hi Sam — Tinkerer” on Home, and a status chip in the
+  Grown-ups kids list. Scoreboard sorting, points and privacy are unchanged.
+- **Certificates.** A chapter certificate is issued once when every remaining
+  lesson and gate is complete; the final certificate lands with the road. Serial
+  `KIDLAB-<year>-<4 digits>`, issue-time name/status/title snapshots, a
+  once-per-chapter overlay with the server-side `seen_at` marker, a
+  `/certificates` shelf, an A4/Letter single-page print view, and a Grown-ups
+  reprint path.
+- **Migration sentinels.** `schema_activity_kinds_v2`, `road_awards_cutover_v1`
+  and `certificates_backfill_v1`. Grandfathered chapters get certificates at the
+  cutover date (marked seen); no old evidence retro-pays.
+
+### Changed
+
+- A new “I understand” press no longer pays the legacy 20-point lesson event; the
+  60-point `lesson_mastered` award lands only once the gates also pass. The old
+  `lesson` kind remains for backfill/history and is still counted by the timeline
+  and parent stats.
+- The one-time “you’re already a <status>” card is grandfathered-only: it requires
+  the latest completed chapter’s evidence to predate the P4 cutover, so a status
+  earned in 2.0 is never described as “already” earned.
+- Parent stats now count `lesson_mastered` alongside historical `lesson` events,
+  so Grown-ups → Stats reports finished lessons correctly.
+- Dependencies upgraded from `fd04517` (TypeScript 7, React Markdown 10,
+  tailwind-merge 3, and the other Dependabot updates) are included.
+
+### Fixed
+
+- Deleting a lesson no longer splits “chapter complete” into two answers: the
+  road, status and certificate issuance share one chapter-membership rule
+  (authored order filtered to existing lessons; an empty chapter is never
+  complete).
+
+### Migration and backup
+
+The upgrade is in place and additive. **Back up** `${DATA_DIR}/kidlab.sqlite`
+(with `-wal`/`-shm`) and `${DATA_DIR}/media` first. On first boot the app adds the
+P4 columns and the `certificates` table, rebuilds `activity_events` once behind
+`schema_activity_kinds_v2` while preserving every row and index, writes
+`road_awards_cutover_v1`, then runs the activity and certificate backfills.
+Existing points, weekly/monthly totals, the backfill sentinel and
+`weekly_champions` are unchanged. Deploy and rollback order:
+[`docs/PLAN-ROAD.md` §7](docs/PLAN-ROAD.md).
+
 ## [1.6.1] - 2026-12-11
 
 Sandbox work now survives reloads, and lesson prose names the mission and Make a
