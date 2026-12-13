@@ -302,9 +302,98 @@ test('a challenge pass outside the road pays 30 once; repeats pay 0', () => {
   assert.equal(rows[0].points, 30);
 });
 
-test('the status summary marker is server-side and idempotent', async () => {
+test('a deleted lesson cannot split road, status and certificates', async () => {
+  const profileId = createProfile('Deletion Kid');
+  const lesson = getDb()
+    .select()
+    .from(schema.lessons)
+    .where(eq(schema.lessons.slug, 'turtle-repeat'))
+    .all()[0];
+  assert.ok(lesson, 'seeded lesson exists');
+
+  try {
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: `/api/lessons/${lesson.id}`,
+      cookies: { kidlab_session: parentCookie },
+    });
+    assert.equal(deleted.statusCode, 200, deleted.body);
+
+    // The two remaining chapter-1 lessons now complete the chapter.
+    masterLesson(profileId, 'rules-around-you');
+    masterLesson(profileId, 'turtle-first-steps');
+
+    const road = buildRoad(profileId);
+    const chapter = road.chapters.find((candidate) => candidate.slug === 'wake-up-robot');
+    assert.ok(chapter);
+    assert.equal(chapter.state, 'complete');
+    assert.deepEqual(chapter.progress, { done: 2, total: 2, percent: 100 });
+    assert.equal(chapter.lessons.length, 2);
+    assert.ok(!chapter.lessons.some((entry) => entry.slug === 'turtle-repeat'));
+
+    // Status advances with the road, not with the authored six-lesson map.
+    assert.equal(road.status.id, 'tinkerer');
+    assert.equal(deriveRoadStatus(profileId).status.id, 'tinkerer');
+
+    // The chapter award and its certificate agree with that completion.
+    assert.equal(
+      events(profileId).filter((event) => event.kind === 'chapter' && event.slug === 'wake-up-robot').length,
+      1,
+    );
+    const certificate = getDb()
+      .select()
+      .from(schema.certificates)
+      .where(eq(schema.certificates.profileId, profileId))
+      .all()
+      .find((row) => row.chapterSlug === 'wake-up-robot');
+    assert.ok(certificate, 'a completed chapter earns a certificate');
+    const payload = certificate.payload as { lessons: Array<{ slug: string }>; lessonCount: number };
+    assert.deepEqual(
+      payload.lessons.map((entry) => entry.slug),
+      ['rules-around-you', 'turtle-first-steps'],
+    );
+    assert.equal(payload.lessonCount, 2);
+  } finally {
+    const stillThere = getDb()
+      .select()
+      .from(schema.lessons)
+      .where(eq(schema.lessons.slug, 'turtle-repeat'))
+      .all();
+    if (stillThere.length === 0) getDb().insert(schema.lessons).values(lesson).run();
+  }
+});
+
+test('the status summary is grandfathered-only, server-side and idempotent', async () => {
+  const cutover = roadAwardsCutoverAt();
+  const old = cutover - 86_400_000;
+
+  // A noob profile never sees a summary.
+  const noob = await app.inject({
+    method: 'GET',
+    url: '/api/road',
+    cookies: { kidlab_session: alexCookie },
+  });
+  assert.equal(JSON.parse(noob.body).showStatusSummary, false);
+
+  // A status earned *in* 2.0 is not "already" anything: no grandfather card.
   for (const slug of ['rules-around-you', 'turtle-first-steps', 'turtle-repeat']) {
-    masterLesson('prof_sam', slug);
+    masterLesson('prof_alex', slug);
+  }
+  const earned = await app.inject({
+    method: 'GET',
+    url: '/api/road',
+    cookies: { kidlab_session: alexCookie },
+  });
+  const earnedBody = JSON.parse(earned.body);
+  assert.equal(earnedBody.status.id, 'tinkerer');
+  assert.equal(earnedBody.showStatusSummary, false);
+
+  // A profile that was already a Tinkerer before the cutover gets the card once.
+  for (const slug of ['rules-around-you', 'turtle-first-steps', 'turtle-repeat']) {
+    insertProgress('prof_sam', 'lesson', slug, old);
+    for (const gate of LESSON_ROAD[slug].requiredChallengeSlugs) {
+      insertProgress('prof_sam', 'challenge', gate, old);
+    }
   }
   const first = await app.inject({
     method: 'GET',
@@ -336,14 +425,6 @@ test('the status summary marker is server-side and idempotent', async () => {
     cookies: { kidlab_session: secondCookie },
   });
   assert.equal(again.statusCode, 200);
-
-  // A fresh profile never sees it.
-  const fresh = await app.inject({
-    method: 'GET',
-    url: '/api/road',
-    cookies: { kidlab_session: alexCookie },
-  });
-  assert.equal(JSON.parse(fresh.body).showStatusSummary, false);
 });
 
 test('parent stats count mastered lessons and keep historical lesson events', () => {

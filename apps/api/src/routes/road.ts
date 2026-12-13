@@ -3,6 +3,8 @@ import { eq } from 'drizzle-orm';
 import { getDb, schema } from '../db';
 import { fail, requireSession, activeProfile } from '../lib/http';
 import { buildRoad } from '../lib/road';
+import { chapterCompletedAt } from '../lib/roadStatus';
+import { roadAwardsCutoverAt } from '../lib/gamification';
 
 /**
  * `GET /api/road` — the only new read the Road page needs (KidLab 2.0 P1).
@@ -11,7 +13,9 @@ import { buildRoad } from '../lib/road';
  *
  * P4 adds a server-side `showStatusSummary` marker: the one-time "you're already
  * a <status>" card is dismissed per profile, so a second device never sees it
- * again. A fresh profile (noob) never sees it.
+ * again. It is only for a **grandfathered** status: the latest completed
+ * chapter's evidence must predate the P4 cutover. A fresh 2.0 completion is not
+ * "already" anything and never sees it; a noob profile never sees it either.
  */
 export async function roadRoutes(app: FastifyInstance): Promise<void> {
   app.get('/road', async (req, reply) => {
@@ -22,9 +26,15 @@ export async function roadRoutes(app: FastifyInstance): Promise<void> {
       return fail(reply, 403, 'profile_required', 'This account has no learner profile');
     }
     const road = buildRoad(profile.id);
+    const lastComplete = road.chapters.filter((chapter) => chapter.state === 'complete').pop() ?? null;
+    const completedAt = lastComplete ? chapterCompletedAt(profile.id, lastComplete.slug) : null;
+    const grandfathered =
+      road.status.id !== 'noob' &&
+      completedAt !== null &&
+      completedAt < roadAwardsCutoverAt();
     return {
       ...road,
-      showStatusSummary: !profile.roadSummarySeen && road.status.id !== 'noob',
+      showStatusSummary: !profile.roadSummarySeen && grandfathered,
     };
   });
 

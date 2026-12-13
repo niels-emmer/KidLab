@@ -14,7 +14,7 @@ import {
   roadAwardsCutoverAt,
 } from './gamification';
 import { ensureChapterCertificate, ensureFinalCertificate } from './certificates';
-import { deriveRoadStatus } from './roadStatus';
+import { chapterLessonSlugs, deriveRoadStatus } from './roadStatus';
 
 /**
  * Derived Road to Coding state (KidLab 2.0, P1).
@@ -216,7 +216,10 @@ function lessonEvidenceAt(profileId: string, slug: string, row: LessonRow): numb
 }
 
 function chapterComplete(profileId: string, chapterSlug: string, rows: Map<string, LessonRow>, sets: ProgressSets): boolean {
-  const slugs = ROAD_LESSON_ORDER.filter((slug) => rows.get(slug)?.chapterSlug === chapterSlug);
+  // The shared chapter-membership rule: authored order filtered to lessons that
+  // still exist. This is the same rule `deriveRoadStatus` and certificates use,
+  // so deleting a lesson cannot make the road and status disagree.
+  const slugs = chapterLessonSlugs(chapterSlug);
   return slugs.length > 0 && slugs.every((slug) => evaluateLessonMastery(profileId, slug, rows, sets).mastered);
 }
 
@@ -331,12 +334,12 @@ export function buildRoad(profileId: string): RoadView {
     ? rows.get(resumeLesson.slug)?.chapterSlug ?? null
     : null;
   const resumeChapterLessonCount = resumeChapterSlug
-    ? order.filter((slug) => rows.get(slug)?.chapterSlug === resumeChapterSlug).length
+    ? chapterLessonSlugs(resumeChapterSlug).length
     : 0;
 
   const chapterViews: RoadChapterView[] = chapters.map((chapter) => {
-    const chapterLessonSlugs = order.filter((slug) => rows.get(slug)?.chapterSlug === chapter.slug);
-    const lessonViewsForChapter = chapterLessonSlugs
+    const chapterSlugs = chapterLessonSlugs(chapter.slug);
+    const lessonViewsForChapter = chapterSlugs
       .map((slug) => lessonViews.get(slug))
       .filter((view): view is RoadLessonView => Boolean(view));
     const done = lessonViewsForChapter.filter((view) => view.state === 'mastered').length;

@@ -544,7 +544,9 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
   server-side `profiles.road_summary_seen` marker and idempotent
   `POST /api/road/summary-seen`; `/api/road` returns `showStatusSummary`, a fresh
   `noob` profile never sees it, and a second device does not see a dismissed card
-  again.
+  again. The card is **grandfathered-only**: it requires the latest completed
+  chapter's evidence to predate `road_awards_cutover_v1`, so a status earned in
+  2.0 is never described as "already" earned.
 - **Why.** Paying on the understand click, or retro-paying 1.6 progress, rewards
   attendance or history rather than the work; a points-derived status lets a
   grinder look identical to a learner. The cutover setting, unique indexes and
@@ -602,3 +604,25 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
   `apps/web/src/pages/Certificates.tsx`, `CertificatePrint.tsx`,
   `apps/web/src/pages/parent/CertificatesTab.tsx`, `apps/web/src/index.css`
   (print sheet).
+
+### INV-30 — "Chapter complete" has one definition: remaining road lessons
+
+- **Rule.** Chapter membership is defined only by
+  `chapterLessonSlugs(chapterSlug)` in `lib/roadStatus.ts`: the authored
+  `LESSON_ROAD` order filtered to slugs that still exist in the `lessons` table.
+  `buildRoad` / `ensureLessonMastery`'s `chapterComplete`, `deriveRoadStatus`,
+  `chapterCompleted` and the certificate payload builder all use that one helper.
+  A chapter with **no remaining lessons is never complete**, so a parent deleting
+  an entire chapter cannot make it award or divide by zero; deleting one lesson
+  shrinks the chapter to its remaining lessons everywhere at once. Road state,
+  status, the 100-point `chapter` award and the chapter certificate must agree
+  for the same profile and chapter, with no second membership rule.
+- **Why.** A parent can delete a lesson (`DELETE /api/lessons/:id`). When the road
+  used existing lesson rows but status/certificates used the authored map, a
+  deletion left a chapter that paid 100 points and showed complete on `/road`
+  while the scoreboard said `noob` and the certificate could never issue. One
+  helper removes that split.
+- **Where.** `apps/api/src/lib/roadStatus.ts` (`existingLessonSlugs`,
+  `chapterLessonSlugs`, `deriveRoadStatus`, `chapterCompleted`,
+  `chapterCompletedAt`), `apps/api/src/lib/road.ts` (`chapterComplete`,
+  `buildRoad`), `apps/api/src/lib/certificates.ts` (`chapterLessons`).

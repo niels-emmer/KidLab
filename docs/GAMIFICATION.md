@@ -84,11 +84,20 @@ bug-hunter → coding-wizard` (proposal §5). `lib/roadStatus.ts`
 when every lesson in it is understood and every required gate passed; the status
 is the highest completed chapter's `statusId`, and `noob` otherwise.
 
+Chapter membership is one rule everywhere: `chapterLessonSlugs()` (authored
+order, filtered to lessons that still exist) is shared by the road, status and
+certificate issuance. Deleting a lesson shrinks the chapter consistently; an
+empty chapter is never complete (INV-30).
+
 It is surfaced on the trophy board (a status chip per player plus the child's own
 status card), the Home greeting ("Hi Sam — Tinkerer"), and the Grown-ups kids
 list. It is **not** shown on the lesson CTA, which always names the next action.
 Scoreboard sorting and point totals are unchanged; the status fields are
 additive. Preview/demo profiles keep their existing privacy rules.
+
+The one-time "you're already a <status>" summary is **grandfathered-only**: it
+appears only when the latest completed chapter's evidence predates the P4
+cutover. A status earned in 2.0 is never labelled "already" and never shows it.
 
 ## No retro-pay and the grandfather migration
 

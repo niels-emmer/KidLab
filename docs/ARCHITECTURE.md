@@ -350,11 +350,14 @@ recreating all indexes. Existing events, career/weekly/monthly totals, the
 backfill sentinel and `weekly_champions` are unchanged.
 
 **Status.** `lib/roadStatus.ts` `deriveRoadStatus(profileId)` is the single
-derivation: a chapter is complete when every lesson in it is understood and every
-required gate passed; status is the highest completed chapter's `statusId`, or
-`noob`. It is used by `/api/road`, `buildScoreboard` (a `status` on each player
-and `me`), `GET /api/profiles` (the parent kids list) and the Home greeting.
-Sorting, points, preview/demo filtering and privacy are unchanged.
+derivation: a chapter is complete when every remaining lesson in it is
+understood and every required gate passed; status is the highest completed
+chapter's `statusId`, or `noob`. It is used by `/api/road`, `buildScoreboard` (a
+`status` on each player and `me`), `GET /api/profiles` (the parent kids list) and
+the Home greeting. Sorting, points, preview/demo filtering and privacy are
+unchanged. `chapterLessonSlugs()` is the one membership rule (authored order
+filtered to lessons that still exist), shared with `buildRoad` and certificate
+issuance; an empty chapter is never complete (INV-30).
 
 **Grandfather summary.** `GET /api/road` returns `showStatusSummary` when the
 profile has a non-`noob` status and `profiles.road_summary_seen` is false. The
@@ -382,7 +385,9 @@ example `KIDLAB-2026-0007`). `nextSerial()` reads the highest serial for that ye
 and adds one; the unique serial index turns a concurrent collision into a retry
 with the next number rather than a duplicate.
 
-**Grandfathering.** `backfillCertificates()` runs once behind
+**Grandfathering.** The chapter payload lists only remaining lessons via
+`chapterLessonSlugs()`, so a deleted lesson is not printed as awarded.
+`backfillCertificates()` runs once behind
 `settings.certificates_backfill_v1` at boot. For every non-preview profile it
 issues a certificate for each **already completed** chapter (and the final if
 every chapter is complete). A chapter completed after the P4 cutover (there is a

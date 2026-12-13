@@ -8,7 +8,7 @@ import {
   type RoadStatus,
 } from '../data/road';
 import { roadAwardsCutoverAt } from './gamification';
-import { allChaptersCompleted, chapterCompleted } from './roadStatus';
+import { allChaptersCompleted, chapterCompleted, chapterLessonSlugs } from './roadStatus';
 import { getSetting, setSetting } from './store';
 
 /**
@@ -104,10 +104,13 @@ function lessonTitles(): Map<string, string> {
 }
 
 function chapterLessons(chapterSlug: string, titles: Map<string, string>): CertificateLesson[] {
-  return Object.entries(LESSON_ROAD)
-    .filter(([, road]) => road.chapterSlug === chapterSlug)
-    .sort(([, a], [, b]) => a.position - b.position)
-    .map(([slug]) => ({ slug, title: titles.get(slug) ?? slug }));
+  // Same chapter-membership rule as the road and status: authored order,
+  // filtered to lessons that still exist. A deleted lesson is not awarded, so
+  // it must not appear on the keepsake either.
+  return chapterLessonSlugs(chapterSlug).map((slug) => ({
+    slug,
+    title: titles.get(slug) ?? slug,
+  }));
 }
 
 function chapterPayload(chapterSlug: string): ChapterCertificatePayload | null {
