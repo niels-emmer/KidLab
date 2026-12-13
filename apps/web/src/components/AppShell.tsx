@@ -97,7 +97,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 to={DESKTOP_EXTRA_NAV.to}
                 className={({ isActive }) =>
                   cn(
-                    "focus-ring ml-1 flex min-h-12 items-center gap-2 whitespace-nowrap rounded-xl border-2 border-border px-4 text-[15px] font-bold transition-colors",
+                    // Only show the fifth link once the four-tab header plus this
+                    // item and the account cluster fit; below ~1060 px it pushed
+                    // the profile/sound/theme controls off-screen (768–1049).
+                    "focus-ring ml-1 hidden min-h-12 items-center gap-2 whitespace-nowrap rounded-xl border-2 border-border px-4 text-[15px] font-bold transition-colors min-[1060px]:flex",
                     isActive
                       ? "border-accent-coral/50 bg-card text-foreground shadow-e1"
                       : "text-muted-foreground hover:bg-card hover:text-foreground",
