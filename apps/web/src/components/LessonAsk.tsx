@@ -22,12 +22,12 @@ const MAX_QUESTION = 280;
 
 function LessonFaq({
   summary,
-  diagramTitle,
+  hasConcept,
   exerciseSlug,
   exerciseTitle,
 }: {
   summary: string;
-  diagramTitle?: string | null;
+  hasConcept?: boolean;
   exerciseSlug?: string | null;
   exerciseTitle?: string | null;
 }) {
@@ -47,13 +47,13 @@ function LessonFaq({
           </summary>
           <p className="mt-1 text-sm text-muted-foreground">{summary}</p>
         </details>
-        {diagramTitle ? (
+        {hasConcept ? (
           <details className="py-2">
             <summary className="focus-ring cursor-pointer rounded-md py-1 font-bold">
-              Where is the worked example?
+              Where can I see an example?
             </summary>
             <p className="mt-1 text-sm text-muted-foreground">
-              Look at “{diagramTitle}” in Watch it happen above.
+              Look at the examples in “A closer look”, just under “The big idea”.
             </p>
           </details>
         ) : null}
@@ -82,7 +82,7 @@ function LessonFaq({
 export function LessonAsk({
   slug,
   summary,
-  diagramTitle,
+  hasConcept,
   exerciseSlug,
   exerciseTitle,
   llmConfigured,
@@ -90,7 +90,7 @@ export function LessonAsk({
 }: {
   slug: string;
   summary: string;
-  diagramTitle?: string | null;
+  hasConcept?: boolean;
   exerciseSlug?: string | null;
   exerciseTitle?: string | null;
   llmConfigured: boolean;
@@ -175,7 +175,7 @@ export function LessonAsk({
     return (
       <LessonFaq
         summary={summary}
-        diagramTitle={diagramTitle}
+        hasConcept={hasConcept}
         exerciseSlug={exerciseSlug}
         exerciseTitle={exerciseTitle}
       />

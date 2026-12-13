@@ -143,7 +143,7 @@ manual and transactional in `routes/profiles.ts`). Timestamps are epoch **ms**
 | `password_resets` | `id` PK · `account_id` (idx) · `token_hash` (unique) · `created_at` · `expires_at` · `used_at` |
 | `login_attempts` | `id` PK · `username` · `ip` · `success` INT · `at` (idx on username+ip+at) |
 | `progress` | `id` PK · `profile_id` · `kind` CHECK(challenge,lesson) · `slug` · `created_at` — unique `(profile_id, kind, slug)` |
-| `lessons` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` CHECK(explorer,builder,both) · `ord` (idx) · `content_md` · `diagram` JSON null · `video_url` null · `video_path` null · `starter` JSON · `kind` CHECK(code,unplugged) default `code` · `challenge_slugs` JSON default `[]` (lesson → mission) · `make_template_id` null (gallery id or `starter`) · `alternative_template_ids` JSON default `[]` · `chapter_slug` null · `chapter_position` null · `required_challenge_slugs` JSON default `[]` · `hero_art` null · `created_at` |
+| `lessons` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` CHECK(explorer,builder,both) · `ord` (idx) · `content_md` · `diagram` JSON null · `video_url` null · `video_path` null · `starter` JSON · `kind` CHECK(code,unplugged) default `code` · `challenge_slugs` JSON default `[]` (lesson → mission) · `make_template_id` null (gallery id or `starter`) · `alternative_template_ids` JSON default `[]` · `chapter_slug` null · `chapter_position` null · `required_challenge_slugs` JSON default `[]` · `hero_art` null · `concept` JSON null (2.1: `{intro,headers,rows}`) · `created_at` |
 | `challenges` | `id` PK · `slug` (unique idx) · `title` · `summary` · `tier` · `ord` (idx) · `instructions_md` · `starter_files` JSON · `hints` JSON · `checks` JSON · `kind` (`code,ruleworld,choice,turtle,builder,sequence,htmllab`) default `code` · `puzzle` JSON null · `make_template_id` null (overrides the kind default) · `created_at` |
 | `projects` | `id` PK · `profile_id` (idx) · `title` · `template` · `files` JSON · `source_kind` CHECK(lesson,challenge,template) default `template` · `source_slug` null (lesson/challenge slug or gallery id) · `created_at` · `updated_at` |
 | `project_versions` | `id` PK · `project_id` (idx) · `label` · `files` JSON · `created_at` |
@@ -204,12 +204,12 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | POST | `/api/certificates/:id/seen` | Record the overlay dismissal (idempotent); owner or parent | own profile / **Parent** |
 | GET | `/api/certificates/:id` | The print payload; owner or parent, never another kid | own profile / **Parent** |
 | GET | `/api/parent/certificates` | `?profileId=`; kids plus issued certificates for the Grown-ups tab | **Parent** |
-| GET | `/api/lessons` | `?tier=` filter (includes `both`); each row has `challengeSlugs`, `makeTemplateId`, `alternativeTemplateIds`, `chapterSlug`, `chapterPosition`, `requiredChallengeSlugs`, `heroArt` | — |
-| GET | `/api/lessons/:slug` | Full lesson incl. `starter`, `challengeSlugs` and the road fields; adds `ask` (`used/limit/remaining`) when a learner session is present | — |
+| GET | `/api/lessons` | `?tier=` filter (includes `both`); each row has `challengeSlugs`, `makeTemplateId`, `alternativeTemplateIds`, `chapterSlug`, `chapterPosition`, `requiredChallengeSlugs`, `heroArt`, `concept` | — |
+| GET | `/api/lessons/:slug` | Full lesson incl. `starter`, `challengeSlugs`, the road fields and the 2.1 `concept` block; adds `ask` (`used/limit/remaining`) when a learner session is present | — |
 | POST | `/api/lessons/:slug/ask` | Lesson Q&A; locked `409`, caps `429` with `remaining`, offline `503`; returns reply + counter | session |
 | POST/PUT/DELETE | `/api/lessons[/:id]` | Write lessons; optional `challengeSlugs` validated against real challenges | **Parent** |
 | GET | `/api/challenges` | `?tier=` filter; includes `completed` | — |
-| GET | `/api/challenges/:slug` | Full challenge; answer keys stripped | — |
+| GET | `/api/challenges/:slug` | Full challenge; hidden answer fields stripped, code `checks` return `{id,label}` only | — |
 | POST | `/api/challenges/:slug/simulate` | Body per kind; ungraded trace/state preview | — |
 | POST | `/api/challenges/:slug/check` | Grade by `kind`; records a pass | session |
 | POST | `/api/run` | Run JS/Python; rate limit `RATE_LIMIT_RUN_MAX`/min | session |
@@ -236,8 +236,9 @@ scoreboards, mentor logs, and stats.
 
 `check` requires a session; `simulate` is public. Both accept a superset of
 fields keyed by `kind`; grading always reads the full puzzle from the database
-and `publicPuzzle()` strips answer keys (`answer`, `options[].correct`,
-`correctOrder`).
+and `publicPuzzle()` strips the hidden answer fields (`answer`,
+`options[].correct`, `correctOrder`). Code challenges return their `checks` as
+`{ id, label }` only; the expected patterns stay server-side.
 
 | kind | `check` / `simulate` body | `simulate` response |
 | --- | --- | --- |
@@ -263,8 +264,9 @@ The **state** is derived on every `GET /api/road` from this profile's `progress`
 rows; nothing is stored, so a 1.6 profile is grandfathered by evidence and no
 retro-pay is possible.
 
-- `progress(kind='lesson')` means "the child pressed *I understand*" (written on
-  click, never on mount). `progress(kind='challenge')` means a gate passed.
+- `progress(kind='lesson')` means "the child passed the lesson gate" (written on
+  the *Let's do some exercises* press, never on mount).
+  `progress(kind='challenge')` means a gate passed.
 - A lesson is **mastered** when both proofs exist. `ensureLessonMastery()` — the
   single predicate in `lib/road.ts` — is called from both entry points
   (`POST /api/progress` and a passed `/api/challenges/:slug/check`) and is
@@ -285,6 +287,30 @@ retro-pay is possible.
   rendered by `RoadArt` with `RoadPoster` as the deliberate-missing-key fallback
   (`docs/ROAD-ART.md`, `check:art` requires every key). P4 owns the new award
   kinds and the `activity_events` rebuild; P5 owns certificates.
+
+## Lesson page anatomy (2.1)
+
+The lesson page order is fixed: hero → title/summary → **The big idea** →
+**A closer look** → the rest of `contentMd` (ending in **Remember**) → the ask
+box → the gate → the exercises → the Make (when mastered).
+
+- **A closer look** is `lessons.concept` (`{intro, headers, rows}`), authored in
+  `apps/api/src/data/lesson-concepts.ts` and seeded under `CONTENT_REVISION` 11.
+  It renders a real table (`th scope="col"`, zebra rows, 16–18 px); a 3-column
+  table becomes labelled cards below `sm` so the page never overflows at 390 px.
+- The **Watch it happen** diagram/video box is gone in 2.1. `lesson.diagram`
+  stays in the payload (the Q&A tutor uses its title as the public key idea), but
+  no lesson page renders it.
+- The **gate** (`apps/web/src/lib/lessonGate.ts`) is always present on an
+  unlocked lesson until mastery. `lessonGateAction()` returns `understand`
+  (heading *Understand the lesson?* + button *Let's do some exercises*),
+  `resume` when understood but not mastered (heading + *Go to my exercises* that
+  scrolls/focuses the list), `complete` when mastered (compact *Lesson complete*
+  with Next/Back), and `hidden` only while locked. This is what keeps a
+  grandfathered 1.6 read from silently hiding the gate.
+- `exercisesVisible()` gates the exercise list on `understood`, so pressing the
+  gate reveals it in place. The ask box sits above the gate and stays usable
+  before and after understanding.
 
 ## Lesson Q&A — "Ask about this lesson" (P3)
 
@@ -436,7 +462,9 @@ header/footer is the only thing the print dialog must turn off.
      `lessons.challenge_slugs` so an unplugged lesson's "Go to Play" opens its own
      mission. Revisions 7–8 added the Make half and the learning-flow prose pass;
      revision 9 adds the Road grouping (`chapter_slug`, `chapter_position`,
-     `required_challenge_slugs`, `hero_art`) from `data/road.ts`.
+     `required_challenge_slugs`, `hero_art`) from `data/road.ts`; revision 10
+     moves the art keys to `lesson/<slug>` / `chapter/<slug>`; revision 11 adds
+     the "A closer look" concept block (`lessons.concept`).
    - **demo top-up**: if demo mode is on and no parent account exists, link the
      Alex/Sam profiles to demo accounts so an older dev database can log in.
    Total seed: **19 lessons, 34 challenges** (8 code, 7 rule world, 4 choice,

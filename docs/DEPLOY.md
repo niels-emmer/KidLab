@@ -19,6 +19,74 @@ when run from `docker/`).
 > `docker/data` directory, so the app boots to the setup wizard and looks like
 > data loss.
 
+## Local / LAN install (one command)
+
+For a laptop, a trusted home network, or a first look, the installer clones the
+repository, builds the container, starts it, and prints the one-time setup
+token. No `.env` file is required.
+
+macOS / Linux / WSL:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/niels-emmer/KidLab/main/install.sh | bash
+```
+
+Windows (PowerShell 5.1+ / 7+):
+
+```powershell
+irm https://raw.githubusercontent.com/niels-emmer/KidLab/main/install.ps1 | iex
+```
+
+It installs to `~/kidlab` (`%USERPROFILE%\kidlab`), publishes port **3000**, and
+prints the URL and first-run token. Open the URL, enter the token, create the
+one parent account, then invite kids. Re-running is safe: it pulls `main`,
+rebuilds, and never deletes the data directory or volume. If setup is already
+complete it says so and does not print a stale token.
+
+Prefer to inspect first? Clone and run the installer locally:
+
+```bash
+git clone https://github.com/niels-emmer/KidLab.git kidlab
+cd kidlab
+./install.sh --port 3000
+```
+
+Installer options (identical on both platforms):
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--dir PATH` | `~/kidlab` / `%USERPROFILE%\kidlab` | Install directory |
+| `--port N` | `3000` | LAN port to publish |
+| `--lan` | default | Serve directly on the LAN |
+| `--proxy` | — | Run behind a reverse proxy, no host port |
+| `--proxy-network NAME` | `proxy-net` | External proxy network |
+| `--data PATH` | `<dir>/data` | LAN data directory (SQLite + media) |
+| `--create-network` | off | Create `--proxy-network` if missing |
+| `--no-start` | off | Clone/configure only |
+| `--help` | — | Show usage |
+
+The scripts require git; they do not download a tarball when git is missing.
+
+### Manual local Docker (no installer)
+
+```bash
+git clone https://github.com/niels-emmer/KidLab.git
+cd KidLab
+mkdir -p docker/data            # Linux: sudo chown -R 1000:1000 docker/data
+docker compose -f docker/docker-compose.yml up -d --build
+docker compose -f docker/docker-compose.yml logs kidlab | grep 'KIDLAB FIRST-RUN SETUP TOKEN'
+```
+
+Open **http://localhost:3000**. The local compose file publishes
+`${KIDLAB_PORT:-3000}` and bind-mounts `${KIDLAB_DATA:-./data}` (which resolves
+to `docker/data`). For the home-server shape use
+`docker/docker-compose.homeserver.yml`; see the topology and first-deploy
+sections below.
+
+The image builds the SPA, builds the API, prunes dev dependencies, installs
+`python3` for the Python sandbox, and runs as the non-root `node` user. A
+healthcheck polls `GET /api/health`.
+
 ## Home-server topology
 
 ```
@@ -79,7 +147,7 @@ docker compose -f docker/docker-compose.homeserver.yml up -d --build
 #   PROXY_NETWORK=my-proxy docker compose -f docker/docker-compose.homeserver.yml up -d --build
 #   KIDLAB_VOLUME=kidlab-data-2 docker volume create kidlab-data-2
 #   KIDLAB_VOLUME=kidlab-data-2 docker compose -f docker/docker-compose.homeserver.yml up -d --build
-#   KIDLAB_IMAGE=kidlab:1.5.0 docker compose -f docker/docker-compose.homeserver.yml up -d --build
+#   KIDLAB_IMAGE=kidlab:2.1.0 docker compose -f docker/docker-compose.homeserver.yml up -d --build
 
 # 4. Read the first-run setup token from the log.
 docker compose -f docker/docker-compose.homeserver.yml logs kidlab | grep 'KIDLAB FIRST-RUN SETUP TOKEN'
@@ -181,6 +249,86 @@ constructed, and the demo flag is read at the next boot. Restart the container
 after changing either. `PORT`, `DATA_DIR`, `NODE_ENV`, `WEB_DIST`, and
 `APP_VERSION` are read at startup only and have no settings-UI counterpart.
 
+### Environment reference
+
+Infrastructure keys (optional `.env`, read by Compose):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `KIDLAB_PORT` | `3000` | Host port published by the local compose file (not an app setting) |
+| `KIDLAB_DATA` | `./data` (relative to `docker/`) | Host data directory for local compose |
+| `PROXY_NETWORK` | `proxy-net` | External network joined by the home-server compose file |
+| `KIDLAB_VOLUME` | `kidlab-data` | External data volume used by the home-server compose file (must exist) |
+| `KIDLAB_IMAGE` | `kidlab:local` | Image run by the home-server compose file, e.g. `kidlab:2.1.0` |
+| `SETUP_TOKEN` | *(empty)* | Optional headless first-run token; used and printed while setup is pending |
+
+Application settings that can also be changed in **Grown-ups → Settings**:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP port (environment only) |
+| `DATA_DIR` | `./data` (`/data` in Docker) | SQLite database + media location (environment only) |
+| `NODE_ENV` | `development` | `production` disables CORS (environment only) |
+| `WEB_ORIGIN` | `http://localhost:5173` | Allowed CORS origin in development (environment only) |
+| `WEB_DIST` | *(empty)* | Override the built SPA directory; empty auto-probes `apps/web/dist` (environment only) |
+| `APP_VERSION` | `2.1.0` | Version reported by `/api/health` and `/api/config` (environment only) |
+| `APP_URL` | *(empty)* | Public base URL used in invite and reset links, e.g. `https://kidlab.example.org` |
+| `SESSION_TTL_DAYS` | `30` | Rolling session-cookie lifetime |
+| `COOKIE_SECURE` | `false` | Force the `Secure` cookie flag (auto-on when `APP_URL` is https) |
+| `TRUST_PROXY` | `false` | Trust `X-Forwarded-For`: the reverse-proxy hop count (e.g. `1`) or `true`; restart required |
+| `SMTP_HOST` | *(empty)* | SMTP server; empty with `SMTP_FROM` disables email |
+| `SMTP_PORT` | `587` | SMTP port (`465` implies implicit TLS) |
+| `SMTP_SECURE` | `false` | Implicit TLS (also forced for port 465) |
+| `SMTP_USER` / `SMTP_PASS` | *(empty)* | SMTP credentials (omit for an open relay) |
+| `SMTP_FROM` | *(empty)* | From address, e.g. `KidLab <kidlab@example.org>` |
+| `SEED_DEMO_PROFILES` | `false` in production, `true` in development | Seed demo accounts `parent`/`alex`/`sam` (password `demo1234`) and skip the first-run wizard |
+| `LLM_BASE_URL` | *(empty)* | OpenAI-compatible **API root**; KidLab appends `/chat/completions` |
+| `LLM_API_KEY` | *(empty)* | API key; required for LLM mode (any non-empty value for Ollama) |
+| `LLM_MODEL` | *(empty)* | Model id, e.g. `llama3.1` or `gpt-4o-mini` |
+| `RATE_LIMIT_RUN_MAX` | `60` | `/api/run` requests per minute |
+| `RATE_LIMIT_MENTOR_MAX` | `30` | `/api/mentor` requests per minute |
+| `SANDBOX_TIMEOUT_MS` | `3000` | Sandbox wall-clock timeout |
+| `SANDBOX_MAX_MEMORY_MB` | `64` | V8 old-space cap for the JS sandbox |
+
+### Optional SMTP (invite and reset email)
+
+Set these in **Grown-ups → Settings**, or in `.env` and restart, to let KidLab
+email invites and password-reset links:
+
+```dotenv
+SMTP_HOST=smtp.example.org
+SMTP_PORT=587
+SMTP_USER=kidlab@example.org
+SMTP_PASS=…
+SMTP_FROM=KidLab <kidlab@example.org>
+APP_URL=https://kidlab.example.org   # used to build invite/reset links
+```
+
+Leave `SMTP_HOST` and `SMTP_FROM` empty to disable email; invite codes can still
+be created and typed by hand. Settings has a **Send test email** button.
+
+### Optional LLM mentor
+
+KidLab is fully functional offline. To enable a real model, set these in
+**Grown-ups → Settings**, or in `.env` and restart (Ollama example):
+
+```dotenv
+LLM_BASE_URL=http://host.docker.internal:11434/v1
+LLM_API_KEY=ollama
+LLM_MODEL=llama3.1
+```
+
+`LLM_BASE_URL` is the **API root**, not the full endpoint: KidLab appends
+`/chat/completions` itself. A URL like `…/v1/chat/completions` becomes
+`…/v1/chat/completions/chat/completions` and silently falls back to offline
+hints. Set both `LLM_API_KEY` and `LLM_MODEL` or the mentor stays offline.
+
+Use `http://host.docker.internal:11434/v1` when Ollama runs on the host and
+KidLab in Docker. On Linux, add
+`extra_hosts: ["host.docker.internal:host-gateway"]` to the compose service. Any
+OpenAI-compatible API root works: `https://api.openai.com/v1` with a real key,
+LM Studio, vLLM, and so on.
+
 ## Upgrades
 
 ```bash
@@ -256,9 +404,9 @@ git merge --ff-only <release-branch>
 git push origin main
 
 # 3. Tag the release commit and publish notes.
-git tag -a v1.5.0 -m "KidLab 1.5.0"
-git push origin v1.5.0
-gh release create v1.5.0 --notes-from-tag
+git tag -a v2.1.0 -m "KidLab 2.1.0"
+git push origin v2.1.0
+gh release create v2.1.0 --notes-from-tag
 ```
 
 Do not tag from an unmerged branch, and do not move an existing tag. The

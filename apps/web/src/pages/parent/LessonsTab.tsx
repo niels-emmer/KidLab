@@ -33,8 +33,6 @@ interface LessonForm {
   tier: LessonTier;
   order: string;
   contentMd: string;
-  videoUrl: string;
-  videoPath: string;
   starterTitle: string;
   html: string;
   css: string;
@@ -47,8 +45,6 @@ const EMPTY_FORM: LessonForm = {
   tier: "explorer",
   order: "0",
   contentMd: "",
-  videoUrl: "",
-  videoPath: "",
   starterTitle: "",
   html: '<main class="app">\n  <h1>Hello!</h1>\n</main>',
   css: ".app { font-family: system-ui, sans-serif; padding: 24px; }",
@@ -99,8 +95,6 @@ export function LessonsTab() {
       tier: lesson.tier,
       order: String(lesson.order),
       contentMd: lesson.contentMd,
-      videoUrl: lesson.videoUrl ?? "",
-      videoPath: lesson.videoPath ?? "",
       starterTitle: lesson.starter?.title ?? "",
       html: lesson.starter?.files.html ?? "",
       css: lesson.starter?.files.css ?? "",
@@ -121,8 +115,6 @@ export function LessonsTab() {
       tier: form.tier,
       order: Number(form.order) || 0,
       contentMd: form.contentMd,
-      videoUrl: form.videoUrl.trim() || null,
-      videoPath: form.videoPath.trim() || null,
       starter: {
         title: form.starterTitle.trim() || form.title.trim(),
         files: { html: form.html, css: form.css, js: form.js },
@@ -164,8 +156,7 @@ export function LessonsTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          Lessons appear in the Learn hub. Add markdown content, an optional video, and starter
-          code.
+          Lessons appear in the Learn hub. Add markdown content and starter code.
         </p>
         <Button onClick={openCreate}>
           <Plus className="size-4" />
@@ -217,8 +208,7 @@ export function LessonsTab() {
           <DialogHeader>
             <DialogTitle>{editing ? "Edit lesson" : "Add a lesson"}</DialogTitle>
             <DialogDescription>
-              Content is markdown. Video can be a YouTube link or a local media path like
-              /media/intro.mp4.
+              Content is markdown. The starter project gives kids something to open in the Studio.
             </DialogDescription>
           </DialogHeader>
 
@@ -281,27 +271,6 @@ export function LessonsTab() {
                 className="min-h-[160px] font-mono text-[13px]"
                 placeholder="# Lesson title&#10;&#10;Write the lesson here…"
               />
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="lesson-video-url">Video URL (YouTube or other)</Label>
-                <Input
-                  id="lesson-video-url"
-                  value={form.videoUrl}
-                  onChange={(event) => setForm((prev) => ({ ...prev, videoUrl: event.target.value }))}
-                  placeholder="https://youtu.be/…"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="lesson-video-path">Local media path</Label>
-                <Input
-                  id="lesson-video-path"
-                  value={form.videoPath}
-                  onChange={(event) => setForm((prev) => ({ ...prev, videoPath: event.target.value }))}
-                  placeholder="/media/intro.mp4"
-                />
-              </div>
             </div>
 
             <div className="rounded-xl border border-border p-4">

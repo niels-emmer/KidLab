@@ -272,18 +272,20 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
   `apps/api/src/routes/parent.ts` (`leaderboardEnabled`),
   `apps/web/src/pages/Scoreboard.tsx`.
 
-### INV-18 — Pre-code puzzles are no-typing, server-simulated, answer-key free
+### INV-18 — Pre-code puzzles are no-typing, server-simulated and hidden-answer free
 
 - **Rule.** The `turtle`, `builder` and `sequence` challenge kinds must be
   completable with taps and drags only — a drag interaction always has a tap or
   button fallback, and Explorer targets follow INV-11. The server is the only
   simulator and grader: `lib/ruleworld.ts` evaluates turtle programs, builder
   scenes and sequence orders deterministically, with no `eval` of user code and
-  bounded steps/commands. Answer keys never reach the client — `publicPuzzle()`
-  strips `SequencePuzzle.correctOrder` (turtle/builder carry no hidden answer;
-  their goal and targets are public). A pass records progress and the normal
-  30-point challenge event. Malformed submissions are rejected (`400`) or fail
-  closed, never crash.
+  bounded steps/commands. Hidden answer fields are stripped from the client
+  payload — `publicPuzzle()` removes `SequencePuzzle.correctOrder` (turtle and
+  builder carry no hidden answer; their goal and targets are public). Code
+  challenges expose their `checks` as `{ id, label }` only; the expected
+  patterns stay server-side. A pass records progress and the normal 30-point
+  challenge event. Malformed submissions are rejected (`400`) or fail closed,
+  never crash.
 - **Why.** A 6–8 year old may not type reliably, so a keyboard requirement is a
   hard stop. A client-side simulator or a leaked answer key turns a family game
   into a cheat surface, and unbounded simulation is a denial-of-service vector.
@@ -524,7 +526,7 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
   `ensureLessonMastery()` on a real transition, from both entry points already
   wired (`POST /api/progress` and a passed challenge), and the unique
   `(profile, kind, slug)` index makes replays and re-reads pay 0. The legacy
-  `lesson` 20 event is historical/backfill only; a new "I understand" press does
+  `lesson` 20 event is historical/backfill only; a new lesson-gate press does
   not pay it. A new project pays at most **1 per profile per UTC day**;
   `agent_test` is keyed by `<YYYY-MM-DD>` so it pays at most **1 per profile per
   day** regardless of projects; `version` stays 2/day, `streak` 35/week and the
@@ -607,6 +609,7 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
 
 ### INV-30 — "Chapter complete" has one definition: remaining road lessons
 
+
 - **Rule.** Chapter membership is defined only by
   `chapterLessonSlugs(chapterSlug)` in `lib/roadStatus.ts`: the authored
   `LESSON_ROAD` order filtered to slugs that still exist in the `lessons` table.
@@ -626,3 +629,38 @@ file-write path in the app and it never loosens the `sandbox` attribute or CSP.
   `chapterLessonSlugs`, `deriveRoadStatus`, `chapterCompleted`,
   `chapterCompletedAt`), `apps/api/src/lib/road.ts` (`chapterComplete`,
   `buildRoad`), `apps/api/src/lib/certificates.ts` (`chapterLessons`).
+
+### INV-31 — Every lesson teaches "A closer look", and its gate never hides
+
+- **Rule.** Every road lesson carries a complete `concept` block in its API
+  payload: `{ intro, headers, rows }` with a ≥40-character intro, 2–3 headers,
+  3–4 rows, every row exactly as wide as the header row, no duplicate or
+  placeholder rows and no cell over 60 characters. It is authored in
+  `apps/api/src/data/lesson-concepts.ts`, seeded into `lessons.concept`, and
+  rendered directly under The big idea as a titled **"A closer look"** block with
+  a real `<table>` (`th scope="col"`, zebra rows, 16–18 px). A 3-column table
+  stacks into labelled cards below `sm`; no layout causes page-level horizontal
+  overflow at 390 px. The lesson page shows **no** "Watch it happen" box: the
+  `diagram` data stays in the seed for the Q&A's public key idea, but the page
+  never renders it.
+  On an unlocked lesson the gate section is **always present until mastered**,
+  in the order content → Remember → ask → gate → exercises → Make. Its heading is
+  exactly **"Understand the lesson?"**; the first-time action is exactly
+  **"Let's do some exercises"** and records understood, revealing the exercises
+  in place. A lesson that is already understood but not mastered (including a 1.6
+  read grandfathered as understood) still shows the heading and a **"Go to my
+  exercises"** button that focuses the list; a mastered lesson shows a compact
+  **"Lesson complete"** state with Next/Back. Only a locked lesson hides the
+  section. The ask box sits above the gate and never consumes it. No
+  "I understand" copy exists in the app.
+- **Why.** A parent could not tell what "Watch it happen" meant, and a returning
+  child whose 1.6 lesson was grandfathered as understood saw no gate at all. A
+  concept paragraph plus concrete examples is the teaching step the big-idea
+  paragraph alone did not carry, and a gate that disappears with one stored flag
+  turns "understood but not practised" into a dead end.
+- **Where.** `apps/api/src/data/lesson-concepts.ts`,
+  `apps/api/src/data/curriculum.ts` (`LessonSeed.concept`),
+  `apps/api/src/db/{seed,ddl,schema}.ts` (`lessons.concept`,
+  `CONTENT_REVISION` 11), `apps/api/scripts/check-content.ts` (`conceptProblems`),
+  `apps/web/src/lib/lessonGate.ts`, `apps/web/src/pages/LessonDetail.tsx`,
+  `apps/web/test/lessonGate.test.ts`, `apps/api/test/lesson-clarity.test.ts`.

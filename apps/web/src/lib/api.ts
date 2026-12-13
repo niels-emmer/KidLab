@@ -75,6 +75,16 @@ export interface LessonStarter {
   files: ProjectFiles;
 }
 
+/**
+ * KidLab 2.1 "A closer look": a short concept paragraph plus a small examples
+ * table, rendered directly under "The big idea". Authored in the API seed.
+ */
+export interface LessonConcept {
+  intro: string;
+  headers: string[];
+  rows: string[][];
+}
+
 export interface Lesson {
   id: string;
   slug: string;
@@ -101,6 +111,8 @@ export interface Lesson {
   /** P3: per-profile Q&A state, present when the session has a learner profile. */
   ask?: LessonAskState;
   heroArt?: string | null;
+  /** KidLab 2.1 "A closer look" concept block. */
+  concept?: LessonConcept | null;
 }
 
 export interface ChallengeSummary {

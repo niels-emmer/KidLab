@@ -13,6 +13,9 @@
 //      apps/api/src/routes/config.ts, or the lesson starter's own title for a
 //      `starter` Make);
 //   7. no lesson body names a mission it does not link to (exact title match).
+//   8. every lesson has a complete "A closer look" concept block: an intro of at
+//      least 40 characters, 2-3 headers, 3-4 rows, every row as wide as the
+//      headers, short cells, and no duplicate or placeholder rows.
 //
 // The seed runs the link validator and throws at boot, so a bad mapping cannot
 // ship even if CI is skipped. Exit code 1 on any failure.
@@ -20,8 +23,10 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CHALLENGE_SEEDS, LESSON_CHALLENGE_LINKS, LESSON_SEEDS } from "../src/data/curriculum";
+import { LESSON_CONCEPTS, type LessonConcept } from "../src/data/lesson-concepts";
 import { LESSON_MAKE, MAKE_FROM_STARTER } from "../src/data/flow";
 import { validateLessonChallengeLinks } from "../src/lib/contentLinks";
+import { lessonConceptProblems } from "../src/lib/lessonConcepts";
 
 interface ProseLesson {
   slug: string;
@@ -183,6 +188,36 @@ function main(): void {
   console.log("------------------------");
   console.log(`${namedBoth}/${LESSON_SEEDS.length} lessons name a linked mission and their Make`);
 
+  // --- Concepts: every lesson has a complete "A closer look" block ----------
+  console.log("");
+  console.log("A closer look (concept paragraph + examples table)");
+  console.log("------------------------");
+  let conceptOk = 0;
+  for (const lesson of ordered) {
+    const problems = lessonConceptProblems(lesson.slug, lesson.concept);
+    if (problems.length === 0) {
+      conceptOk += 1;
+      const concept = lesson.concept!;
+      console.log(
+        `OK   ${lesson.slug} -> ${concept.rows.length} rows × ${concept.headers.length} columns`,
+      );
+    } else {
+      failures.push(...problems);
+      console.log(`FAIL ${lesson.slug}`);
+      for (const problem of problems) console.log(`     - ${problem}`);
+    }
+  }
+  console.log("------------------------");
+  console.log(`${conceptOk}/${LESSON_SEEDS.length} lessons have a complete concept block`);
+
+  const conceptKeys = new Set(Object.keys(LESSON_CONCEPTS));
+  for (const slug of seenLessons) {
+    if (!conceptKeys.has(slug)) failures.push(`lesson '${slug}' is missing from LESSON_CONCEPTS`);
+  }
+  for (const slug of conceptKeys) {
+    if (!seenLessons.has(slug)) failures.push(`LESSON_CONCEPTS key '${slug}' is not a lesson`);
+  }
+
   // Prove the prose checker rejects each bad shape, so the gate cannot pass by
   // accident. Synthetic lessons use a make entry that resolves to a real title.
   const probeChallenges = new Map([
@@ -229,6 +264,54 @@ function main(): void {
     console.log("OK   lesson naming an unlinked mission rejected");
   }
 
+  // Prove the concept gate rejects each bad shape.
+  const goodConcept: LessonConcept = {
+    intro: "A short paragraph that is definitely long enough to pass the gate.",
+    headers: ["WHEN", "THEN"],
+    rows: [
+      ["a", "b"],
+      ["c", "d"],
+      ["e", "f"],
+    ],
+  };
+  if (lessonConceptProblems("probe", goodConcept).length > 0) {
+    failures.push("concept self-test: a valid block was rejected");
+  }
+  const fewRows = lessonConceptProblems("probe", { ...goodConcept, rows: [["a", "b"], ["c", "d"]] });
+  if (!fewRows.some((problem) => problem.includes("need 3-4"))) {
+    failures.push("concept self-test: a 2-row block was accepted");
+  }
+  const shortIntro = lessonConceptProblems("probe", { ...goodConcept, intro: "Too short" });
+  if (!shortIntro.some((problem) => problem.includes("at least 40"))) {
+    failures.push("concept self-test: a short intro was accepted");
+  }
+  const raggedRow = lessonConceptProblems("probe", {
+    ...goodConcept,
+    rows: [["a", "b"], ["c"], ["e", "f"]],
+  });
+  if (!raggedRow.some((problem) => problem.includes("cells"))) {
+    failures.push("concept self-test: a ragged row was accepted");
+  }
+  const duplicateRow = lessonConceptProblems("probe", {
+    ...goodConcept,
+    rows: [["a", "b"], ["a", "b"], ["e", "f"]],
+  });
+  if (!duplicateRow.some((problem) => problem.includes("duplicates"))) {
+    failures.push("concept self-test: a duplicate row was accepted");
+  }
+  const placeholderRow = lessonConceptProblems("probe", {
+    ...goodConcept,
+    rows: [["a", "b"], ["TODO", "f"], ["e", "f"]],
+  });
+  if (!placeholderRow.some((problem) => problem.includes("placeholder"))) {
+    failures.push("concept self-test: a placeholder row was accepted");
+  }
+  const missingConcept = lessonConceptProblems("probe", undefined);
+  if (!missingConcept.some((problem) => problem.includes("no concept block"))) {
+    failures.push("concept self-test: a missing block was accepted");
+  }
+  console.log("OK   concept self-tests reject short, ragged, duplicate and placeholder blocks");
+
   // Prove the validator actually rejects the two link shapes we care about.
   const duplicateProbe = validateLessonChallengeLinks(
     [{ slug: "probe", challengeSlugs: ["boxes-basic", "boxes-basic"] }],
@@ -254,7 +337,9 @@ function main(): void {
     console.log(`${failures.length} problem(s) in lesson → challenge links.`);
     process.exit(1);
   }
-  console.log(`All ${LESSON_SEEDS.length} lessons link to real missions and name them in prose.`);
+  console.log(
+    `All ${LESSON_SEEDS.length} lessons link to real missions, name them in prose, and ship a concept block.`,
+  );
 }
 
 main();

@@ -19,6 +19,7 @@
 import { LOGIC_CHALLENGES, LOGIC_LESSONS } from './logic-curriculum';
 import { STAGE0_CHALLENGES, STAGE0_LESSONS } from './precode-curriculum';
 import { HTMLLAB_CHALLENGES, HTMLLAB_LESSONS } from './htmllab-curriculum';
+import { LESSON_CONCEPTS, type LessonConcept } from './lesson-concepts';
 import type { Puzzle } from '../lib/ruleworld';
 
 export interface StarterFiles {
@@ -71,6 +72,12 @@ export interface LessonSeed {
    * CHALLENGE_SEEDS — `lib/contentLinks.ts` enforces it at seed time and in CI.
    */
   challengeSlugs?: string[];
+  /**
+   * KidLab 2.1 "A closer look": a short concept paragraph plus an examples
+   * table, authored per lesson in `data/lesson-concepts.ts`. The seed writes it
+   * to `lessons.concept`; the page renders it under "The big idea".
+   */
+  concept?: LessonConcept;
 }
 
 export interface ChallengeSeed {
@@ -1652,6 +1659,7 @@ export const LESSON_SEEDS: LessonSeed[] = [
 ].map((l) => ({
   ...l,
   challengeSlugs: LESSON_CHALLENGE_LINKS[l.slug] ?? [],
+  concept: LESSON_CONCEPTS[l.slug],
 }));
 
 export const CHALLENGE_SEEDS: ChallengeSeed[] = [

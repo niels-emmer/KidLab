@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-13
+
+**Lesson clarity.** A parent-driven pass over the lesson page: the unclear “Watch
+it happen” box is gone, every lesson teaches its idea with a paragraph and
+concrete examples, and the exercise gate no longer disappears for a lesson that
+was understood long ago.
+
+### Added
+
+- **“A closer look”.** Every one of the 19 lessons has a two-sentence concept
+  paragraph and a 2–3 column, 3–4 row examples table (WHEN/THEN,
+  COMMAND/WHAT IT DOES, SYMBOL/MEANING, STEP/WHY, …), rendered directly under
+  The big idea with scoped headers, zebra rows and 16–18 px text. Three-column
+  tables stack into labelled cards at 390 px so the page never overflows.
+  Authored in `apps/api/src/data/lesson-concepts.ts` and seeded into the new
+  `lessons.concept` column under `CONTENT_REVISION` 11.
+- `check:content` now rejects a missing or malformed concept block, and the seed
+  refuses to boot on one; the web gate rules are covered by
+  `npm --prefix apps/web run test`.
+
+### Changed
+
+- **“Watch it happen” removed** from the lesson page. The lesson `diagram` data
+  stays in the seed (the Q&A uses its title as the public key idea), but no page
+  renders the box; no video replacement was added in this pass.
+- **Gate reordered and rewritten.** The page now runs content → Remember →
+  “Still unclear?” → **“Understand the lesson?”** → exercises → Make. The primary
+  button **“Let’s do some exercises”** records understood and reveals the
+  exercises in place. An already-understood but not-mastered lesson keeps the
+  section and a **“Go to my exercises”** button; a mastered lesson shows a compact
+  **“Lesson complete”** state with Next/Back. The ask box sits above the gate and
+  never consumes it.
+- Old “I understand” copy is removed everywhere (tests, docs, aria labels).
+
+### Fixed
+
+- A lesson opened in 1.6 is grandfathered as understood, but the exercise gate is
+  no longer hidden: the heading and a jump to the exercises stay visible until
+  the lesson is mastered.
+
+### Migration
+
+The upgrade is additive: `COLUMN_MIGRATIONS` adds `lessons.concept` and
+`CONTENT_REVISION` 11 backfills it on existing databases. No `progress`,
+project, point or certificate row is touched.
+
 ## [2.0.0] - 2026-12-13
 
 **Road to Coding.** KidLab now has a gated, three-stage road: six chapters, 19

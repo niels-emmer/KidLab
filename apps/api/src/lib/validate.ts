@@ -76,6 +76,25 @@ export const projectVersionSchema = z.object({
   label: z.string().max(120).optional(),
 });
 
+/** KidLab 2.1 "A closer look" block: a paragraph plus a small examples table. */
+const lessonConceptSchema = z
+  .object({
+    intro: z.string().min(1).max(600),
+    headers: z.array(z.string().min(1).max(40)).min(2).max(3),
+    rows: z.array(z.array(z.string().min(1).max(120)).min(2).max(3)).min(3).max(4),
+  })
+  .superRefine((concept, ctx) => {
+    concept.rows.forEach((row, index) => {
+      if (row.length !== concept.headers.length) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['rows', index],
+          message: `row ${index + 1} must have ${concept.headers.length} cells`,
+        });
+      }
+    });
+  });
+
 export const lessonBodySchema = z.object({
   slug: z.string().min(1).max(120),
   kind: z.enum(['code', 'unplugged']).optional(),
@@ -104,6 +123,8 @@ export const lessonBodySchema = z.object({
   makeTemplateId: z.string().min(1).max(60).nullable().optional(),
   /** Extra "another way" Make projects, in display order. */
   alternativeTemplateIds: z.array(z.string().min(1).max(60)).max(4).optional(),
+  /** "A closer look" concept block (recommended on every lesson, optional for parent-authored ones). */
+  concept: lessonConceptSchema.optional().nullable(),
 });
 
 export const lessonUpdateSchema = lessonBodySchema.partial();

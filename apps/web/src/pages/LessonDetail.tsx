@@ -16,12 +16,17 @@ import {
 import { api, type AppConfig, type ChallengeSummary, type Lesson, type Road, type RoadLesson } from "@/lib/api";
 import { getTemplate, type StarterTemplate } from "@/lib/templates";
 import { LESSON_FLOW, MAKE_FROM_STARTER, isPendingTemplate } from "@/lib/flow";
+import {
+  LESSON_CONCEPT_TITLE,
+  exercisesVisible,
+  lessonGateAction,
+  lessonGateCopy,
+} from "@/lib/lessonGate";
 import { useProfile } from "@/contexts/ProfileProvider";
 import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Markdown } from "@/components/Markdown";
-import { Diagram } from "@/components/Diagram";
 import { ReadAloud } from "@/components/ReadAloud";
 import { Breadcrumb } from "@/components/AppShell";
 import { RoadArt } from "@/components/RoadArt";
@@ -31,78 +36,6 @@ import { Progress } from "@/components/Progress";
 import { ErrorState, LoadingState } from "@/components/States";
 import { tierBadgeTone, tierName } from "@/pages/Learn";
 import { stripLeadingHeading } from "@/lib/utils";
-
-function youtubeId(rawUrl: string): string | null {
-  try {
-    const url = new URL(rawUrl);
-    if (url.hostname === "youtu.be" || url.hostname.endsWith("youtu.be")) {
-      return url.pathname.replace("/", "") || null;
-    }
-    if (url.hostname.includes("youtube.com") || url.hostname.includes("youtube-nocookie.com")) {
-      const v = url.searchParams.get("v");
-      if (v) return v;
-      const parts = url.pathname.split("/");
-      const embedIndex = parts.indexOf("embed");
-      if (embedIndex >= 0 && parts[embedIndex + 1]) return parts[embedIndex + 1];
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
-function VideoSection({ lesson }: { lesson: Lesson }) {
-  const [failedPath, setFailedPath] = React.useState(false);
-
-  if (lesson.videoPath && !failedPath) {
-    return (
-      <div className="overflow-hidden rounded-2xl border border-border bg-black">
-        <video
-          key={lesson.videoPath}
-          controls
-          preload="metadata"
-          className="aspect-video w-full"
-          onError={() => setFailedPath(true)}
-        >
-          <source src={lesson.videoPath} />
-          Your browser cannot play this video.
-        </video>
-      </div>
-    );
-  }
-
-  if (lesson.videoUrl) {
-    const id = youtubeId(lesson.videoUrl);
-    if (id) {
-      return (
-        <div className="overflow-hidden rounded-2xl border border-border bg-black">
-          <iframe
-            title={`Video for ${lesson.title}`}
-            src={`https://www.youtube-nocookie.com/embed/${id}`}
-            className="aspect-video w-full"
-            allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-          />
-        </div>
-      );
-    }
-    return (
-      <div className="overflow-hidden rounded-2xl border border-border bg-black">
-        <iframe
-          title={`Video for ${lesson.title}`}
-          src={lesson.videoUrl}
-          className="aspect-video w-full"
-          allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-          allowFullScreen
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
-      </div>
-    );
-  }
-
-  return null;
-}
 
 /** The one Make a lesson offers, after resolving the contract against the gallery. */
 type MakeTarget =
@@ -191,6 +124,7 @@ export function LessonDetailPage() {
   const [marking, setMarking] = React.useState(false);
   const [creating, setCreating] = React.useState(false);
   const [creatingStudio, setCreatingStudio] = React.useState(false);
+  const exercisesRef = React.useRef<HTMLElement | null>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -313,6 +247,14 @@ export function LessonDetailPage() {
     if (progress) setPassedGates(new Set(progress.challenges ?? []));
   }
 
+  /** An understood-but-unmastered lesson still shows the gate: jump to the list. */
+  function goToExercises() {
+    const target = exercisesRef.current;
+    if (!target) return;
+    target.scrollIntoView({ block: "start" });
+    target.focus({ preventScroll: true });
+  }
+
   if (loading) return <LoadingState label="Loading lesson…" />;
   if (error)
     return (
@@ -334,6 +276,9 @@ export function LessonDetailPage() {
   const gatesDone = gates.filter((gate) => passedGates.has(gate)).length;
   const allGatesPassed = gates.length === 0 || gatesDone === gates.length;
   const mastered = !locked && understood && allGatesPassed;
+  const gateAction = lessonGateAction({ locked, understood, mastered });
+  const gateCopy = lessonGateCopy(gateAction);
+  const showExercises = exercisesVisible({ locked, understood });
 
   // Flatten the road once for the next lesson, in road order.
   const flatLessons = road?.chapters.flatMap((item) => item.lessons) ?? [];
@@ -343,7 +288,6 @@ export function LessonDetailPage() {
   const make = resolveLessonMake(lesson);
   const starterTitle = lesson.starter?.title || lesson.title;
   const primaryTemplate = make.primary.state === "template" ? make.primary.template : null;
-  const hasVideo = Boolean(lesson.videoPath || lesson.videoUrl);
   const isUnplugged = lesson.kind === "unplugged";
   const readText = `${lesson.title}. ${lesson.summary}`;
   const missionBySlug = new Map(challenges.map((challenge) => [challenge.slug, challenge]));
@@ -412,12 +356,6 @@ export function LessonDetailPage() {
       <header className="mt-5 flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={tierBadgeTone(lesson.tier)}>{tierName(lesson.tier)}</Badge>
-          {hasVideo ? (
-            <Badge variant="sky">
-              <PlayCircle className="size-4" />
-              Video
-            </Badge>
-          ) : null}
           {isUnplugged ? <Badge variant="mint">🌿 Unplugged</Badge> : null}
           {mastered ? (
             <Badge variant="success">
@@ -444,40 +382,77 @@ export function LessonDetailPage() {
         </section>
       ) : null}
 
-      {hasVideo || lesson.diagram ? (
+      {lesson.concept ? (
         <section
-          aria-label="Watch it happen"
-          className="mt-5 rounded-3xl border-[3px] border-border bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))] sm:p-6"
+          aria-label={`${LESSON_CONCEPT_TITLE}: ${lesson.title}`}
+          className="mt-5 rounded-3xl border-[3px] border-accent-mint/50 bg-card p-5 shadow-[0_6px_0_hsl(var(--secondary))] sm:p-6"
         >
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 className="text-sm font-extrabold uppercase tracking-widest text-muted-foreground">
-              Watch it happen
-            </h2>
-            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-muted-foreground">
-              <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1">
-                <span className="flex size-5 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground">1</span>
-                Set up
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1">
-                <span className="flex size-5 items-center justify-center rounded-full bg-accent-coral text-[10px] text-[#1B1206]">2</span>
-                The rule
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1">
-                <span className="flex size-5 items-center justify-center rounded-full bg-accent-mint text-[10px] text-[#0B4A30]">3</span>
-                What happens
-              </span>
-            </div>
+          <h2 className="text-sm font-extrabold uppercase tracking-widest text-muted-foreground">
+            {LESSON_CONCEPT_TITLE}
+          </h2>
+          <p className="mt-2 text-[17px] leading-relaxed text-foreground sm:text-[18px]">
+            {lesson.concept.intro}
+          </p>
+          {/* A 3-column table is cramped on a phone, so each row becomes a
+              labelled card there and the real table starts at `sm`. A 2-column
+              table fits at 390 px and keeps its table shape everywhere. */}
+          {lesson.concept.headers.length >= 3 ? (
+            <ul className="mt-4 space-y-3 sm:hidden">
+              {lesson.concept.rows.map((row, rowIndex) => (
+                <li key={rowIndex} className="rounded-2xl border-2 border-border bg-background p-3">
+                  <dl className="space-y-2">
+                    {row.map((cell, cellIndex) => (
+                      <div key={cellIndex}>
+                        <dt className="text-[13px] font-extrabold uppercase tracking-wide text-muted-foreground">
+                          {lesson.concept!.headers[cellIndex]}
+                        </dt>
+                        <dd className="text-[16px] font-semibold text-foreground">{cell}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <div
+            className={`mt-4 overflow-x-auto ${
+              lesson.concept.headers.length >= 3 ? "hidden sm:block" : ""
+            }`}
+          >
+            <table
+              className={`w-full border-collapse text-[16px] sm:text-[17px] ${
+                lesson.concept.headers.length >= 3 ? "min-w-[30rem]" : ""
+              }`}
+            >
+              <thead>
+                <tr className="bg-secondary">
+                  {lesson.concept.headers.map((header) => (
+                    <th
+                      key={header}
+                      scope="col"
+                      className="border-2 border-border px-3 py-2 text-left text-[15px] font-extrabold uppercase tracking-wide text-secondary-foreground"
+                    >
+                      {header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {lesson.concept.rows.map((row, rowIndex) => (
+                  <tr key={rowIndex} className="even:bg-secondary/40">
+                    {row.map((cell, cellIndex) => (
+                      <td
+                        key={cellIndex}
+                        className="border-2 border-border px-3 py-2 align-top font-semibold text-foreground"
+                      >
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          {hasVideo ? (
-            <div className="mt-3">
-              <VideoSection lesson={lesson} />
-            </div>
-          ) : null}
-          {lesson.diagram ? (
-            <div className="mt-3">
-              <Diagram diagram={lesson.diagram} />
-            </div>
-          ) : null}
         </section>
       ) : null}
 
@@ -487,38 +462,90 @@ export function LessonDetailPage() {
         </section>
       ) : null}
 
-      {/* The gate, then the ask box, then the exercises (proposal §7 order). */}
+      {/* Content → Remember (inside `rest`) → ask → gate → exercises → Make. */}
       {!locked ? (
         <>
-          {!understood ? (
-            <section aria-label="Lesson gate" className="mt-8">
-              <div className="rounded-3xl border-[3px] border-accent-coral/60 bg-accent-coral-soft p-5 text-center sm:p-6">
-                <p className="text-sm font-extrabold uppercase tracking-[0.14em] text-[hsl(var(--primary-strong))]">
-                  Ready to try?
-                </p>
-                <p className="mx-auto mt-1 max-w-md text-[17px] font-semibold text-foreground">
-                  Say you understand, then do the exercises to finish this lesson.
-                </p>
-                <Button size="lg" className="mt-4 w-full sm:w-auto" onClick={() => void understand()} disabled={marking}>
-                  {marking ? <Loader2 className="size-5 animate-spin" /> : <Unlock className="size-5" />}
-                  I understand, let me try now
-                </Button>
-              </div>
-            </section>
-          ) : null}
-
           <LessonAsk
             slug={lesson.slug}
             summary={lesson.summary}
-            diagramTitle={lesson.diagram?.title ?? null}
+            hasConcept={Boolean(lesson.concept)}
             exerciseSlug={gates[0] ?? lesson.challengeSlugs?.[0] ?? null}
             exerciseTitle={missionBySlug.get(gates[0] ?? lesson.challengeSlugs?.[0] ?? "")?.title ?? null}
             llmConfigured={config?.llmConfigured ?? false}
             ask={lesson.ask ?? null}
           />
 
-          {understood ? (
-            <section aria-label="Lesson exercises" className="mt-6">
+          {gateAction !== "hidden" ? (
+            <section aria-label="Lesson gate" className="mt-6">
+              {gateAction === "complete" ? (
+                <div className="rounded-3xl border-[3px] border-success/50 bg-success-soft p-5 sm:p-6">
+                  <h2 className="inline-flex items-center gap-2 text-2xl font-extrabold text-success">
+                    <CheckCircle2 className="size-6" />
+                    {gateCopy.heading}
+                  </h2>
+                  <p className="mt-1 text-[16px] font-semibold text-foreground">
+                    {gateCopy.line}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {nextLesson ? (
+                      <Button asChild size="lg" className="h-auto max-w-full whitespace-normal py-3 text-left">
+                        <Link to={`/learn/${nextLesson.slug}`}>
+                          <span className="min-w-0">Next: {nextLesson.title}</span>
+                          <ArrowRight className="size-5 shrink-0" />
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button asChild size="lg">
+                        <Link to="/road">
+                          See my road
+                          <ArrowRight className="size-5" />
+                        </Link>
+                      </Button>
+                    )}
+                    <Button asChild variant="outline" size="lg">
+                      <Link to="/road">Back to the road</Link>
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-3xl border-[3px] border-accent-coral/60 bg-accent-coral-soft p-5 text-center sm:p-6">
+                  <h2 className="text-2xl font-extrabold">{gateCopy.heading}</h2>
+                  <p className="mx-auto mt-1 max-w-md text-[17px] font-semibold text-foreground">
+                    {gateCopy.line}
+                  </p>
+                  {gateAction === "resume" ? (
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      className="mt-4 w-full sm:w-auto"
+                      onClick={goToExercises}
+                    >
+                      {gateCopy.button}
+                      <ArrowRight className="size-5" />
+                    </Button>
+                  ) : (
+                    <Button
+                      size="lg"
+                      className="mt-4 w-full sm:w-auto"
+                      onClick={() => void understand()}
+                      disabled={marking}
+                    >
+                      {marking ? <Loader2 className="size-5 animate-spin" /> : <Unlock className="size-5" />}
+                      {gateCopy.button}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </section>
+          ) : null}
+
+          {showExercises ? (
+            <section
+              ref={exercisesRef}
+              tabIndex={-1}
+              aria-label="Lesson exercises"
+              className="mt-6 scroll-mt-24 outline-none"
+            >
               <div>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="inline-flex items-center gap-2 text-xl font-extrabold">
@@ -547,38 +574,11 @@ export function LessonDetailPage() {
                   ))}
                 </div>
 
-                {mastered ? (
-                  <div className="mt-4 rounded-3xl border-[3px] border-success/50 bg-success-soft p-5">
-                    <p className="text-xl font-extrabold text-success">Lesson done!</p>
-                    <p className="mt-1 text-[15px] text-muted-foreground">
-                      You understood it and passed every exercise.
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {nextLesson ? (
-                        <Button asChild size="lg" className="h-auto max-w-full whitespace-normal py-3 text-left">
-                          <Link to={`/learn/${nextLesson.slug}`}>
-                            <span className="min-w-0">Next: {nextLesson.title}</span>
-                            <ArrowRight className="size-5 shrink-0" />
-                          </Link>
-                        </Button>
-                      ) : (
-                        <Button asChild size="lg">
-                          <Link to="/road">
-                            See my road
-                            <ArrowRight className="size-5" />
-                          </Link>
-                        </Button>
-                      )}
-                      <Button asChild variant="outline" size="lg">
-                        <Link to="/road">Back to the road</Link>
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
+                {!mastered ? (
                   <p className="mt-3 text-sm font-semibold text-muted-foreground">
                     Pass every exercise above. A miss is normal — that is the loop doing its job.
                   </p>
-                )}
+                ) : null}
               </div>
             </section>
           ) : null}

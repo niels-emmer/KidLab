@@ -57,7 +57,7 @@ on a locked lesson. Status is derived from **completed chapters**, never points.
 
 ### Mastery (P1 has no economy)
 
-`progress(kind='lesson')` = "the child pressed *I understand*";
+`progress(kind='lesson')` = "the child passed the lesson gate";
 `progress(kind='challenge')` = "this gate passed". A lesson is mastered when both
 proofs exist. `ensureLessonMastery()` is **derived and idempotent**: it reads the
 two proofs and writes nothing, so understand-then-exercise and
@@ -75,8 +75,9 @@ exercise-then-understand reach the same state. P4 hangs the
 - `/learn` — the same card list, regrouped by chapter with the theme line and a
   lock/ready/done chip; tier filter kept and `?tier=` still honoured.
 - `/learn/:slug` — P1 shell: chapter strip, poster illustration slot (P2 fills
-  the real art), the reviewed content, the single primary CTA **“I understand,
-  let me try now”**, then the embedded exercise stage. Locked lessons render
+  the real art), the reviewed content, the single primary lesson gate (in 2.1 the
+  copy is **"Understand the lesson?" / "Let's do some exercises"**), then the
+  embedded exercise stage. Locked lessons render
   read-only with a lock ribbon and "Finish *<lesson>* to unlock" — never a 404.
 - Exercise stage — puzzle gates reuse the existing players (`RuleWorld`,
   `ChoicePuzzle`, `TurtlePuzzle`, `BuilderPuzzle`, `SequencePuzzle`,
@@ -106,11 +107,12 @@ exercise-then-understand reach the same state. P4 hangs the
 
 - **Lesson anatomy** — the lesson page now opens with the chapter strip, the
   illustrated hero, the title/promise, **The big idea** (the first prose
-  paragraph lifted out of the reviewed body), **Watch it happen** (the existing
-  diagram/video plus the 1-2-3 setup/rule/outcome legend), the rest of the
-  reviewed content, then the unchanged **“I understand, let me try now”** gate
-  and exercise stage. The first paragraph is shown once, in the big-idea card.
-  No Q&A slot was built.
+  paragraph lifted out of the reviewed body), then the rest of the reviewed
+  content, the ask box, the lesson gate and the exercise stage. The first
+  paragraph is shown once, in the big-idea card. No Q&A slot was built in P2a.
+  _Superseded in 2.1: P2a's **Watch it happen** diagram/video box is gone, **A
+  closer look** sits under The big idea, and the gate copy is now **"Understand
+  the lesson?" / "Let's do some exercises"** — see §2e._
 - **Art system** — `apps/web/src/assets/road/art.ts` is the single inline-SVG
   registry; `components/RoadArt.tsx` renders it; `components/RoadPoster.tsx` is
   the fallback. Keys are `lesson/<slug>`, `chapter/<slug>`, `status/<id>`.
@@ -213,6 +215,31 @@ exercise-then-understand reach the same state. P4 hangs the
   snapshot/backfill/scoping/cascade; headless PDFs at A4 and Letter (one page,
   no clipping); light/dark 390/1280 screenshots of the overlay, shelf and print
   view.
+
+## 2e. What the 2.1 lesson-clarity pass delivered (parent feedback)
+
+- **Watch it happen removed** — the diagram/video box is gone from the lesson
+  page. The lesson `diagram` data stays in the seed (the lesson Q&A still uses
+  its title as the public "key idea"), but no page shows the box. No video
+  replacement was added.
+- **A closer look** — every one of the 19 lessons has a concept paragraph and an
+  examples table in `apps/api/src/data/lesson-concepts.ts`, seeded into the new
+  `lessons.concept` JSON column under `CONTENT_REVISION` 11. The page renders it
+  directly under The big idea with `<th scope="col">`, zebra rows and 16–18 px
+  text. A 2-column table fits at 390 px; a 3-column table becomes labelled cards
+  below `sm` and a contained table above it, so the page never overflows.
+- **Gate reordered and rewired** — content → Remember → ask → **Understand the
+  lesson?** → exercises → Make. The primary button is **"Let's do some
+  exercises"** and records understood, revealing the exercises in place. An
+  already-understood, not-mastered lesson (including a 1.6 read grandfathered as
+  understood) still shows the heading and a **"Go to my exercises"** button; a
+  mastered lesson shows the compact **"Lesson complete"** state with Next/Back.
+  The old "I understand" copy is gone everywhere.
+- **Gates** — `check:content` now fails on a missing/short intro, wrong header or
+  row count, ragged/duplicate/placeholder rows, or an overlong cell.
+  `npm --prefix apps/web run test` covers the gate states and proves the old copy
+  and the Watch box are absent; the browser pass checks all 19 lesson pages at
+  390 px and screenshots light/dark at 390/1280.
 
 ## 3. Deliberate deviations from the proposal
 

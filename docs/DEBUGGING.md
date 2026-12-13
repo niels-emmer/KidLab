@@ -204,9 +204,10 @@ curl -i localhost:3000/media/your-file.mp4
 curl -s localhost:3000/api/config | jq '{media}'
 ```
 
-**Fix.** Copy the file into `media/` and reference it as `/media/your-file.mp4` in the
-lesson's `videoPath`. `GET /api/config` returns `media: true` only when the directory
-exists.
+**Fix.** Copy the file into `media/`. `GET /api/config` returns `media: true` only when the
+directory exists. The API still stores `videoUrl`/`videoPath` on a lesson, but 2.1
+does not render a lesson video player and the parent editor no longer exposes those
+fields; the media route remains available for local assets.
 
 ## 12. Seed changes don't show up after editing the curriculum
 
