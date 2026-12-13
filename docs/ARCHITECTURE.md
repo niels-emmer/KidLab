@@ -209,7 +209,7 @@ All JSON under `/api`. Errors: `{"error":{"code","message"}}`. Body limit 2 MB.
 | POST | `/api/lessons/:slug/ask` | Lesson Q&A; locked `409`, caps `429` with `remaining`, offline `503`; returns reply + counter | session |
 | POST/PUT/DELETE | `/api/lessons[/:id]` | Write lessons; optional `challengeSlugs` validated against real challenges | **Parent** |
 | GET | `/api/challenges` | `?tier=` filter; includes `completed` | — |
-| GET | `/api/challenges/:slug` | Full challenge; answer keys stripped | — |
+| GET | `/api/challenges/:slug` | Full challenge; hidden answer fields stripped, code `checks` return `{id,label}` only | — |
 | POST | `/api/challenges/:slug/simulate` | Body per kind; ungraded trace/state preview | — |
 | POST | `/api/challenges/:slug/check` | Grade by `kind`; records a pass | session |
 | POST | `/api/run` | Run JS/Python; rate limit `RATE_LIMIT_RUN_MAX`/min | session |
@@ -236,8 +236,9 @@ scoreboards, mentor logs, and stats.
 
 `check` requires a session; `simulate` is public. Both accept a superset of
 fields keyed by `kind`; grading always reads the full puzzle from the database
-and `publicPuzzle()` strips answer keys (`answer`, `options[].correct`,
-`correctOrder`).
+and `publicPuzzle()` strips the hidden answer fields (`answer`,
+`options[].correct`, `correctOrder`). Code challenges return their `checks` as
+`{ id, label }` only; the expected patterns stay server-side.
 
 | kind | `check` / `simulate` body | `simulate` response |
 | --- | --- | --- |

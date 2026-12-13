@@ -345,14 +345,16 @@ map (`LESSON_CHALLENGE_LINKS` in `apps/api/src/data/curriculum.ts`), and
 (`apps/web/src/lib/flow.ts`), which also proves every gallery template is
 referenced by a lesson.
 
-### Answer keys never reach the browser
+### Grading stays on the server
 
-`publicPuzzle()` in `routes/challenges.ts` strips `RWPuzzle.answer`, each
-`ChoicePuzzle.options[].correct`, and `SequencePuzzle.correctOrder`. Grading
-always reads the full puzzle from the database. Turtle and builder puzzles carry
-no hidden answer: their `goal` and targets are public by design. HTML-box puzzles
-also carry no hidden solution tree: the goal assertions and `styles.target` are
-public by design.
+Grading always reads the full challenge from the database. `publicPuzzle()` in
+`routes/challenges.ts` strips the hidden answer fields — `RWPuzzle.answer`, each
+`ChoicePuzzle.options[].correct`, and `SequencePuzzle.correctOrder` — before the
+payload is sent. Code challenges return their `checks` as `{ id, label }` only;
+the expected patterns and values stay server-side. Turtle and builder puzzles
+carry no hidden answer: their `goal` and targets are public by design. HTML-box
+puzzles also carry no hidden solution tree: the goal assertions and
+`styles.target` are public by design.
 
 If you add a new puzzle field that reveals the solution, strip it there too.
 

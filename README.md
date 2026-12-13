@@ -52,8 +52,8 @@ limits and settings. There is no cloud account.
 
 ## How a kid uses it
 
-- **Road.** Six chapters and 19 lessons, one step at a time. A lesson unlocks
-  only after the previous one is mastered.
+- **Road.** Six chapters and 19 lessons, one step at a time. A road lesson
+  unlocks only after the previous one is mastered.
 - **One gate per lesson.** Read the idea and examples, ask for help, then press
   **Let's do some exercises**; the exercises appear in place.
 - **Exercises must pass.** A lesson is mastered only when every gating exercise
@@ -66,19 +66,19 @@ limits and settings. There is no cloud account.
 ## Features
 
 - **A 6-chapter, 19-lesson road** with 26 gating exercises and **34 challenges**
-  across seven puzzle kinds; answer keys never reach the browser.
+  across seven puzzle kinds, with grading and point awards kept on the server.
 - **Four learning-flow sandboxes** — Turtle Studio, Step Sequencer, Rule
   Playground and Page Builder — plus a code editor with live preview.
 - **A real Studio:** 20 starter templates, per-template Explorer controls,
   console, autosave and version history.
-- **AI help that hints, never spoils.** Offline by default; point it at any
+- **AI help that aims to hint, not spoil.** Offline by default; point it at any
   OpenAI-compatible API. Per-lesson and per-day caps are enforced server-side.
 - **Points, status and certificates**, all server-awarded. The family board can
   be switched off while each child keeps their own score.
 - **A parent dashboard** for profiles, invites, lesson editing, mentor logs,
   certificates, family stats and runtime settings.
-- **Private by default.** Everything is local: no telemetry, analytics, external
-  fonts, CDNs or runtime third-party calls.
+- **Private by default.** No telemetry, analytics, external fonts or CDNs; no
+  third-party calls unless you opt in to an LLM or SMTP.
 
 ## Quick start
 
